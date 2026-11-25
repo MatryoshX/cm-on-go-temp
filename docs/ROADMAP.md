@@ -1,0 +1,245 @@
+# Credential Manager (`cm`) - Roadmap Proyek
+
+Versi dokumen: 1.0 | Dikunci: 25 November 2026 | Status: lihat bagian 12 (Pelacak status)
+
+Dokumen ini adalah acuan tunggal proyek. Nomor dan cakupan CP0-CP7 tidak berubah selama
+proyek berjalan (lihat bagian 9). Dokumen ini ditujukan untuk dibaca pemilik proyek dan
+juga oleh asisten AI yang membantu (lihat bagian 11).
+
+## 1. Ringkasan
+
+Tool portabel yang mirip password manager sekaligus generator password/PIN.
+Berjalan dari USB flashdisk di Windows tanpa instalasi. Data disimpan di vault terenkripsi.
+Untuk Android, credential dipindahkan dari PC lewat QR code atau diketik manual.
+
+## 2. Konteks pemilik proyek
+
+- Bukan programmer. Mengenal Python, Lua, dan Dart. Proyek sebelumnya dikerjakan dengan bantuan AI.
+- Windows 11, VSCode. Hasil akhir dijalankan di Windows.
+- Mobile: Android. Alur pemakaian: buka tool di PC/laptop, lalu pindahkan credential ke HP
+  (QR code atau ketik manual), terutama untuk password yang rumit.
+- Implikasi: kode dibuat sederhana, komentar berbahasa Indonesia, petunjuk langkah demi langkah,
+  dan setiap paket punya cara verifikasi yang jelas.
+
+## 3. Keputusan terkunci
+
+| Hal | Keputusan |
+|---|---|
+| Bahasa | Rust, edition 2021 |
+| OS target | Windows 10/11 x64 (MSVC toolchain). Linux/macOS di luar cakupan v1.0 |
+| Editor | VSCode + rust-analyzer |
+| Antarmuka | CLI (CP1-CP4), lalu UI web lokal di `127.0.0.1` (CP5). CLI tetap tersedia |
+| Kripto | Argon2id (master password menjadi kunci) + XChaCha20-Poly1305 (enkripsi vault) |
+| Parameter Argon2id | Diukur di CP2 agar membuka vault sekitar 1 detik di PC pemilik; disimpan di header vault |
+| Format vault | JSON terenkripsi dengan header berversi (magic, versi, parameter KDF, salt, nonce). Header ikut diautentikasi (AAD) |
+| Lokasi data | Folder `vault\` di sebelah folder `bin\` pada USB |
+| Pustaka utama | `clap`, `rpassword`, `rand` (OsRng), `argon2`, `chacha20poly1305`, `zeroize`, `serde`, `serde_json`, `tiny_http` (CP5), `arboard` dan `qrcode` (CP6) |
+| Versi program | CP0 = 0.0.0, CP1 = 0.1.0, ... CP6 = 0.6.0, CP7 = 1.0.0 |
+| Mobile | Tampilan mudah diketik (CP1) dan QR code di layar (CP6). Tanpa jaringan atau cloud |
+
+## 4. Model ancaman (apa yang dilindungi dan tidak)
+
+Dilindungi:
+- Flashdisk hilang, dicuri, atau dibaca orang lain (isi vault terenkripsi).
+- Password tertinggal di clipboard (auto-clear di CP6).
+
+Tidak dilindungi (batasan yang harus dipahami):
+- Komputer yang sudah terinfeksi keylogger atau malware.
+- Orang yang mengintip layar saat password ditampilkan.
+- Master password yang lemah.
+- Flashdisk rusak atau hilang tanpa backup (data hilang). Karena itu backup (CP6) wajib dibiasakan.
+
+## 5. Aturan keamanan yang tidak boleh dilanggar
+
+1. Tidak membuat algoritma kripto sendiri. Hanya primitif standar dari pustaka mapan.
+2. Password tidak pernah lewat argumen perintah (tersimpan di riwayat shell). Selalu lewat prompt tersembunyi.
+3. Rahasia tidak ditulis ke log, pesan error, atau file sementara.
+4. Tidak ada koneksi keluar. Server UI hanya di `127.0.0.1`. Tidak ada telemetri atau CDN.
+5. Penyimpanan vault harus atomik (tulis file sementara lalu rename) dan menyisakan `.bak`.
+6. Format vault berversi. Perubahan format wajib disertai migrasi.
+7. Dependensi dibatasi dan dikunci lewat `Cargo.lock`. Dependensi baru di luar daftar butuh alasan tertulis.
+8. Vault dan file rahasia tidak boleh masuk git.
+
+## 6. Struktur target (akhir CP7, indikatif)
+
+Nama file bisa disesuaikan tanpa mengubah cakupan CP.
+
+```
+credential-manager/
+  Cargo.toml, Cargo.lock
+  src/
+    main.rs          pintu masuk
+    generator.rs     CP1
+    vault/           CP2-CP3 (format, kripto, penyimpanan, entri)
+    cli.rs           CP3
+    web/             CP5 (server + aset HTML/JS)
+    security.rs      CP6 (auto-lock, clipboard, QR)
+  tests/             CP7 (tes integrasi)
+  scripts/           verify-cp0.ps1, build.ps1 (CP4)
+  docs/              ROADMAP.md, SETUP-WINDOWS.md, panduan lain
+  dist/              hasil build (tidak masuk git)
+```
+
+Isi USB (hasil CP4):
+
+```
+USB:\
+  bin\cm.exe
+  vault\vault.cmv     dibuat otomatis (ekstensi bisa berubah di CP2)
+  README.txt
+```
+
+## 7. Roadmap CP0-CP7
+
+Ukuran adalah perkiraan baris yang berubah per paket.
+
+### CP0 - Persiapan dan keputusan (versi 0.0.0)
+- Isi: panduan instal (`docs/SETUP-WINDOWS.md`), kerangka Cargo (program "Hello"), `.gitignore`,
+  README, skrip `scripts/verify-cp0.ps1`, dokumen ini.
+- Ukuran: dokumen saja, kode sekitar 10 baris.
+- Konsep Rust: cargo, `Cargo.toml`, `fn main`, `println!`.
+- Selesai bila: `cargo run` menampilkan `cm 0.0.0 - Credential Manager (CP0: toolchain OK)`,
+  `verify-cp0.ps1` semua `[OK]`, dan tag git `cp0` dibuat.
+
+### CP1 - Kerangka + generator password/PIN (versi 0.1.0, sekitar 250 baris)
+- Isi: modul `generator`; perintah `cm gen` dan `cm pin`; opsi panjang, jenis karakter,
+  `--no-symbols`, `--no-ambiguous` (mengecualikan `0/O`, `1/l/I`), `--group N` (dikelompokkan
+  per N karakter agar mudah diketik), `--count`; pengacakan dari OS tanpa bias; minimal satu
+  karakter dari tiap kelompok yang aktif; estimasi kekuatan (entropi) ditampilkan; tes otomatis.
+- Dependensi baru: `clap`, `rand`.
+- Konsep Rust: modul, `struct`, `Result`, `#[test]`, derive.
+- Selesai bila: `cargo test` lulus; `cm gen --length 20` menghasilkan 20 karakter;
+  `--no-ambiguous` tidak pernah menghasilkan karakter mirip; `cm pin --length 6` menghasilkan 6 digit.
+
+### CP2 - Format vault + enkripsi (versi 0.2.0, sekitar 400 baris)
+- Isi: `cm init` (buat vault, master password lewat prompt tersembunyi + konfirmasi); header
+  berversi; XChaCha20-Poly1305 dengan header sebagai AAD; tulis atomik + `.bak`; penghapusan
+  rahasia dari memori (`zeroize`); `cm check` untuk menguji pembukaan vault; tes untuk password
+  salah, file terpotong, dan header yang diubah.
+- Dependensi baru: `argon2`, `chacha20poly1305`, `zeroize`, `serde`, `serde_json`, `rpassword`.
+- Konsep Rust: `Vec<u8>` vs `String`, operator `?`, serde, `Drop`/`Zeroize`.
+- Selesai bila: init lalu check berhasil; password salah ditolak dengan pesan jelas; mengubah
+  satu byte file vault terdeteksi dan ditolak; seluruh tes lulus.
+
+### CP3 - Kelola kredensial lewat CLI (versi 0.3.0, sekitar 450 baris)
+- Isi: `cm add`, `list`, `show`, `search`, `edit`, `delete`, `passwd` (ganti master password);
+  entri berisi nama, username, password, URL, catatan, waktu dibuat/diubah; `--generate`
+  menghubungkan generator ke tambah/ubah; `show` menyembunyikan password kecuali `--reveal`.
+- Konsep Rust: `enum`, `match`, `Option`, koleksi `Vec` berisi `struct`, subperintah clap.
+- Selesai bila: siklus tambah, cari, ubah, hapus berjalan; data tetap ada setelah program ditutup;
+  setelah `passwd`, master password lama tidak bisa membuka vault; tes lulus.
+
+### CP4 - Build portable + tata letak USB (versi 0.4.0, sekitar 120 baris + skrip)
+- Isi: `scripts\build.ps1` (build release lalu menyusun `dist\USB\`); profil release (ukuran kecil);
+  path vault relatif terhadap lokasi `cm.exe` (aman di drive berhuruf apa pun) dengan opsi
+  `--vault <path>` sebagai pengganti; `README.txt` untuk USB; checksum SHA-256 untuk `cm.exe`.
+- Catatan: `cm.exe` tidak ditandatangani, jadi SmartScreen mungkin memperingatkan. Penandatanganan
+  kode di luar cakupan v1.0.
+- Konsep Rust: `std::env::current_exe`, `PathBuf`, `std::fs`, profil release.
+- Selesai bila: isi `dist\USB\` disalin ke flashdisk dan berjalan dari drive lain tanpa instalasi;
+  vault terbentuk di `vault\` pada flashdisk.
+
+### CP5 - UI web lokal (versi 0.5.0, sekitar 600 baris termasuk HTML/JS)
+- Isi: `cm ui` memulai server di `127.0.0.1` pada port acak lalu membuka browser; token sesi acak;
+  pemeriksaan header Host/Origin; layar buka vault, daftar dan pencarian, detail (password
+  tersembunyi + tombol salin), form tambah/ubah/hapus, generator (dengan mode mudah diketik);
+  seluruh aset HTML/CSS/JS di-embed di `cm.exe` (tanpa sumber eksternal); tombol "Kunci dan keluar".
+- Dependensi baru: `tiny_http`.
+- Konsep Rust: server HTTP sinkron, `include_str!`, state bersama (`Arc<Mutex>`), JSON.
+- Selesai bila: seluruh fungsi CP3 bisa dipakai dari browser; permintaan tanpa token atau dari
+  alamat lain ditolak; tidak ada permintaan jaringan keluar (diperiksa lewat tab Network browser).
+
+### CP6 - Hardening + fitur pemakaian (versi 0.6.0, sekitar 400 baris)
+- Isi: auto-lock saat idle (bawaan 5 menit, bisa diatur); auto-clear clipboard (bawaan 20 detik)
+  dengan pengecualian dari riwayat/cloud clipboard Windows bila didukung pustaka; password
+  ditampilkan sementara lalu tersembunyi otomatis; mode huruf besar untuk dibaca sambil mengetik;
+  QR code (terminal dan UI web) berisi password saja dan hilang otomatis; export terenkripsi
+  (password export terpisah) dan import dengan verifikasi; jeda bertahap setelah password salah berulang.
+- Catatan jujur: jeda percobaan hanya mencegah salah ketik berulang. Ia tidak melindungi dari
+  serangan offline pada salinan file vault; itu tugas Argon2id dan master password yang kuat.
+- Dependensi baru: `arboard`, `qrcode`.
+- Konsep Rust: `Instant`/`Duration`, thread, state penguncian.
+- Selesai bila: vault terkunci otomatis; clipboard terhapus sesuai waktu; QR terbaca kamera
+  Android dan hilang otomatis; hasil export bisa di-import kembali dengan utuh.
+
+### CP7 - Uji akhir + rilis (versi 1.0.0, sekitar 150 baris + dokumen)
+- Isi: tes integrasi di `tests/` (vault korup, penulisan terputus, password sangat panjang,
+  karakter Unicode, sekitar 1000 entri); `cargo fmt` dan `cargo clippy` bersih; panduan pemakaian
+  harian; panduan backup dan pemulihan; prosedur bila flashdisk hilang; `docs/RELEASE-CHECKLIST.md`;
+  paket rilis final beserta checksum.
+- Konsep Rust: tes integrasi, `clippy`, `rustfmt`.
+- Selesai bila: seluruh daftar periksa rilis lulus dan latihan memulihkan dari backup berhasil.
+
+## 8. Di luar cakupan v1.0
+
+Sinkronisasi cloud, ekstensi browser/autofill, aplikasi Android native, Linux/macOS/iOS,
+penandatanganan kode, TOTP/2FA, berbagi vault antar pengguna. Boleh dikerjakan setelah v1.0
+sebagai CP tambahan tanpa mengubah CP0-CP7.
+
+## 9. Aturan konsistensi roadmap
+
+1. Nomor, nama, dan cakupan CP0-CP7 tidak diubah selama proyek berjalan.
+2. Jika perlu perubahan atau ada masalah yang menuntut pekerjaan baru, tidak ada penyisipan atau
+   penomoran ulang. Dicatat sebagai CP tambahan (misalnya `CP3.1`) lengkap dengan alasannya,
+   lalu dicatat di bagian 13.
+3. Ukuran perubahan per CP dijaga terukur: tidak dipecah terlalu kecil dan tidak digabung terlalu besar.
+
+## 10. Format paket per CP
+
+Setiap CP dikirim sebagai satu zip dengan struktur:
+
+```
+cmN/
+  APPLY.md       cara penerapan, daftar file, cara verifikasi, cara kembali (baca dulu)
+  project/       file yang ditambah atau diubah, dengan struktur folder sama seperti proyek
+  cmN.patch      patch git (opsional, mulai CP1)
+```
+
+Cara menerapkan (ringkas): ekstrak zip, salin isi `project\` ke folder proyek (timpa jika ditanya),
+jalankan langkah verifikasi di `APPLY.md`, lalu `git add -A`, `git commit`, `git tag cpN`.
+Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commit).
+
+## 11. Aturan untuk asisten AI pada proyek ini
+
+- Baca dokumen ini di awal sesi dan patuhi nomor, cakupan, dan ukuran CP.
+- Satu CP menghasilkan satu paket sesuai format pada bagian 10.
+- Jaga kode sederhana: tanpa `unsafe`, tanpa async, fitur lanjutan seminimal mungkin; komentar berbahasa Indonesia.
+- Jelaskan istilah teknis dengan bahasa awam, dan sertakan "konsep Rust yang muncul" per CP.
+- Jangan menambah dependensi di luar daftar bagian 3 tanpa alasan tertulis.
+- Katakan dengan jujur apa yang sudah dan belum diuji (misalnya tes di Linux sandbox, bukan di Windows pemilik).
+- Jika menemukan masalah keamanan pada CP sebelumnya, laporkan dan usulkan CP tambahan.
+- Jangan pernah meminta pemilik proyek mengirim master password, isi vault, atau credential asli.
+
+## 12. Pelacak status
+
+| CP | Status | Tag git | Tanggal |
+|---|---|---|---|
+| CP0 | Paket dibuat, menunggu verifikasi pemilik | cp0 | 2026-11-25 |
+| CP1 | Belum | cp1 | |
+| CP2 | Belum | cp2 | |
+| CP3 | Belum | cp3 | |
+| CP4 | Belum | cp4 | |
+| CP5 | Belum | cp5 | |
+| CP6 | Belum | cp6 | |
+| CP7 | Belum | cp7 / v1.0.0 | |
+
+## 13. Catatan perubahan roadmap
+
+- 2026-11-25, v1.0: roadmap dikunci. Dibanding rencana awal di percakapan: target dipersempit ke
+  Windows karena memilih Rust (build lintas OS lebih repot); mobile = Android; fitur mudah diketik
+  ditempatkan di CP1 dan QR code di CP6.
+
+## 14. Glosarium singkat
+
+- **Vault**: file terenkripsi tempat semua credential disimpan.
+- **Master password**: satu password yang membuka vault. Jika lupa, data tidak bisa dipulihkan.
+- **Argon2id (KDF)**: cara mengubah master password menjadi kunci enkripsi dengan sengaja dibuat lambat dan
+  boros memori agar sulit ditebak massal.
+- **XChaCha20-Poly1305 (AEAD)**: algoritma yang mengenkripsi sekaligus menjamin data tidak diubah orang lain.
+- **Salt dan nonce**: angka acak pelengkap agar hasil enkripsi selalu unik dan aman.
+- **Zeroize**: menimpa data rahasia di memori dengan nol setelah selesai dipakai.
+- **Tulis atomik**: menyimpan lewat file sementara lalu mengganti file asli sekaligus, supaya file tidak rusak
+  jika proses terputus.
+- **Checkpoint (CP)**: satu tahap pekerjaan dengan paket sendiri dan kriteria "selesai bila".
+- **Kurva belajar**: seberapa berat usaha yang dibutuhkan untuk menjadi mahir pada sesuatu.
+- **Crate**: pustaka/paket kode di Rust. **Cargo**: pengelola proyek dan crate.

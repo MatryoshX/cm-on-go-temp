@@ -1,0 +1,10 @@
+# Hasil build Rust
+/target
+/dist
+
+# Jangan pernah commit vault atau file rahasia
+/vault/
+*.cmv
+*.bak
+*.key
+.env
