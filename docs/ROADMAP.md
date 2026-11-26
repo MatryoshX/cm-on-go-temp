@@ -189,10 +189,11 @@ sebagai CP tambahan tanpa mengubah CP0-CP7.
 Setiap CP dikirim sebagai satu zip dengan struktur:
 
 ```
-cmN/
-  APPLY.md       cara penerapan, daftar file, cara verifikasi, cara kembali (baca dulu)
-  project/       file yang ditambah atau diubah, dengan struktur folder sama seperti proyek
-  cmN.patch      patch git (opsional, mulai CP1)
+cm-cpN.zip
+  cm-cpN/
+    APPLY.md     cara penerapan, daftar file, cara verifikasi, cara kembali (baca dulu)
+    project/     file yang ditambah atau diubah, dengan struktur folder sama seperti proyek
+cm-cpN.patch     patch git, file terpisah (opsional, mulai CP1)
 ```
 
 Cara menerapkan (ringkas): ekstrak zip, salin isi `project\` ke folder proyek (timpa jika ditanya),
@@ -214,8 +215,8 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
 
 | CP | Status | Tag git | Tanggal |
 |---|---|---|---|
-| CP0 | Paket dibuat, menunggu verifikasi pemilik | cp0 | 2026-11-25 |
-| CP1 | Belum | cp1 | |
+| CP0 | Selesai (diverifikasi pemilik di Windows 11) | cp0 | 2026-11-25 |
+| CP1 | Paket dibuat, menunggu verifikasi pemilik | cp1 | 2026-11-25 |
 | CP2 | Belum | cp2 | |
 | CP3 | Belum | cp3 | |
 | CP4 | Belum | cp4 | |
@@ -228,6 +229,8 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
 - 2026-11-25, v1.0: roadmap dikunci. Dibanding rencana awal di percakapan: target dipersempit ke
   Windows karena memilih Rust (build lintas OS lebih repot); mobile = Android; fitur mudah diketik
   ditempatkan di CP1 dan QR code di CP6.
+- 2026-11-25, klarifikasi (cakupan CP tidak berubah): nama paket diselaraskan menjadi `cm-cpN.zip`
+  (sebelumnya tertulis `cmN/`), sesuai paket CP0 yang sudah dipakai.
 
 ## 14. Glosarium singkat
 
