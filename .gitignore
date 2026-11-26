@@ -6,5 +6,6 @@
 /vault/
 *.cmv
 *.bak
+*.tmp
 *.key
 .env

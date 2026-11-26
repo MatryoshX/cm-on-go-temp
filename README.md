@@ -4,7 +4,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP1** (generator password/PIN). Vault dan penyimpanan credential menyusul di CP2-CP3.
+**Status saat ini: CP2** (generator password/PIN, pembuatan dan pengujian vault terenkripsi). Pengelolaan credential menyusul di CP3.
 
 ## Dokumen penting
 
@@ -14,6 +14,7 @@ Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 | `docs/SETUP-WINDOWS.md` | Cara memasang Rust, Git, dan VSCode di Windows 11 |
 | `scripts/verify-cp0.ps1` | Skrip pengecekan lingkungan dan build |
 | `scripts/verify-cp1.ps1` | Skrip pengecekan generator (tes + uji perintah) |
+| `scripts/verify-cp2.ps1` | Skrip pengecekan vault (tes + uji `init`/`check` pada vault uji) |
 
 ## Pemakaian (CP1)
 
@@ -28,6 +29,18 @@ cargo run -- gen --help                       # daftar semua opsi
 
 Tanda `--` memisahkan opsi `cargo` dari opsi program `cm`. Setelah `cargo build`,
 program juga bisa dijalankan langsung: `.\target\debug\cm.exe gen --length 20`.
+
+## Pemakaian (CP2)
+
+```powershell
+cargo run -- init                  # buat vault di vault\vault.cmv (minta master password 2 kali)
+cargo run -- check                 # uji membuka vault; menampilkan parameter dan lama membuka
+cargo run -- init --target-ms 1500 # ukur ulang untuk target 1,5 detik (hanya untuk vault baru)
+cargo run -- --vault D:\x\v.cmv check   # pakai file vault lain
+```
+
+Master password selalu diminta lewat prompt tersembunyi, tidak pernah lewat argumen perintah.
+`init` tidak pernah menimpa vault yang sudah ada.
 
 ## Perintah dasar
 

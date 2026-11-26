@@ -216,8 +216,8 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
 | CP | Status | Tag git | Tanggal |
 |---|---|---|---|
 | CP0 | Selesai (diverifikasi pemilik di Windows 11) | cp0 | 2026-11-25 |
-| CP1 | Paket dibuat, menunggu verifikasi pemilik | cp1 | 2026-11-25 |
-| CP2 | Belum | cp2 | |
+| CP1 | Selesai (diverifikasi pemilik di Windows 11) | cp1 | 2026-11-26 |
+| CP2 | Paket dibuat, menunggu verifikasi pemilik | cp2 | 2026-11-26 |
 | CP3 | Belum | cp3 | |
 | CP4 | Belum | cp4 | |
 | CP5 | Belum | cp5 | |
@@ -231,6 +231,16 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
   ditempatkan di CP1 dan QR code di CP6.
 - 2026-11-25, klarifikasi (cakupan CP tidak berubah): nama paket diselaraskan menjadi `cm-cpN.zip`
   (sebelumnya tertulis `cmN/`), sesuai paket CP0 yang sudah dipakai.
+- 2026-11-26, klarifikasi CP2 (cakupan CP tidak berubah): opsi global `--vault <path>` dipakai sejak
+  CP2 karena verifikasi harus memakai vault uji, bukan vault asli; CP4 tetap yang mengubah lokasi
+  bawaan menjadi relatif terhadap `cm.exe`. Master password baru minimal 12 karakter. Pengukuran
+  Argon2id dilakukan otomatis oleh `cm init` (`--target-ms`, bawaan 1000). Batas atas parameter
+  Argon2id yang diterima saat membuka vault: 256 MiB, 100 iterasi, 8 jalur. Ditambah modul `clock`
+  (waktu dan tanggal) yang juga dipakai CP3. `*.tmp` masuk `.gitignore`. Profil dev mengoptimalkan
+  dependensi (`[profile.dev.package."*"]`) agar Argon2id di build debug sama cepat dengan build
+  rilis; tanpa itu pengukuran parameter menghasilkan iterasi terlalu sedikit. Pengingat untuk CP4:
+  profil release "ukuran kecil" harus dicek agar Argon2id tidak melambat, dan vault asli dibuat
+  dengan `cm.exe` hasil build final.
 
 ## 14. Glosarium singkat
 
