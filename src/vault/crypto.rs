@@ -20,8 +20,8 @@ pub type Key = Zeroizing<[u8; KEY_LEN]>;
 
 // Pengukuran memakai memori tetap 64 MiB.
 const CALIBRATION_MEMORY_KIB: u32 = 65_536;
-const MIN_ITERATIONS: u32 = 2;
-const MAX_ITERATIONS: u32 = 50;
+const MIN_CALIBRATED_ITERATIONS: u32 = 2;
+const MAX_CALIBRATED_ITERATIONS: u32 = 50;
 
 pub fn derive_key(
     password: &str,
@@ -57,8 +57,10 @@ pub fn calibrate(target: Duration) -> Result<KdfParams, VaultError> {
         let elapsed = start.elapsed().as_secs_f64().max(0.001);
         params.iterations = (f64::from(params.iterations) * target.as_secs_f64() / elapsed)
             .round()
-            .clamp(f64::from(MIN_ITERATIONS), f64::from(MAX_ITERATIONS))
-            as u32;
+            .clamp(
+                f64::from(MIN_CALIBRATED_ITERATIONS),
+                f64::from(MAX_CALIBRATED_ITERATIONS),
+            ) as u32;
     }
     Ok(params)
 }
@@ -105,41 +107,4 @@ pub fn decrypt(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const FAST: KdfParams = KdfParams {
-        memory_kib: 64,
-        iterations: 1,
-        parallelism: 1,
-    };
-
-    #[test]
-    fn kunci_bergantung_pada_password_dan_salt() {
-        let a = derive_key("satu", &[1; SALT_LEN], &FAST).unwrap();
-        assert_eq!(*a, *derive_key("satu", &[1; SALT_LEN], &FAST).unwrap());
-        assert_ne!(*a, *derive_key("dua", &[1; SALT_LEN], &FAST).unwrap());
-        assert_ne!(*a, *derive_key("satu", &[2; SALT_LEN], &FAST).unwrap());
-    }
-
-    #[test]
-    fn enkripsi_bolak_balik_dan_aad_wajib_sama() {
-        let key = derive_key("pw", &[0; SALT_LEN], &FAST).unwrap();
-        let nonce = [5; NONCE_LEN];
-        let sealed = encrypt(&key, &nonce, b"header", b"rahasia").unwrap();
-        assert_ne!(&sealed[..7], b"rahasia");
-        assert_eq!(
-            &**decrypt(&key, &nonce, b"header", &sealed).unwrap(),
-            b"rahasia"
-        );
-        assert!(decrypt(&key, &nonce, b"headeR", &sealed).is_err());
-    }
-
-    #[test]
-    fn kalibrasi_target_sangat_kecil_memakai_iterasi_minimum() {
-        let params = calibrate(Duration::from_millis(1)).unwrap();
-        assert_eq!(params.iterations, MIN_ITERATIONS);
-        assert_eq!(params.memory_kib, CALIBRATION_MEMORY_KIB);
-        assert!(params.validate().is_ok());
-    }
-}
+mod tests;

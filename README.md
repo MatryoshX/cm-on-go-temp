@@ -4,7 +4,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP2** (generator password/PIN, pembuatan dan pengujian vault terenkripsi). Pengelolaan credential menyusul di CP3.
+**Status saat ini: CP2.1** (generator password/PIN, pembuatan dan pengujian vault terenkripsi; kode dirapikan, tes di file terpisah). Pengelolaan credential menyusul di CP3.
 
 ## Dokumen penting
 
@@ -41,6 +41,11 @@ cargo run -- --vault D:\x\v.cmv check   # pakai file vault lain
 
 Master password selalu diminta lewat prompt tersembunyi, tidak pernah lewat argumen perintah.
 `init` tidak pernah menimpa vault yang sudah ada.
+
+## Struktur tes
+
+Tes unit ada di file terpisah di samping modulnya: `src/<modul>/tests.rs` (untuk `src/vault/mod.rs`
+tesnya di `src/vault/tests.rs`). Pembantu tes vault ada di `src/vault/test_support.rs`.
 
 ## Perintah dasar
 

@@ -14,24 +14,26 @@
 
 use super::VaultError;
 
-pub const MAGIC: &[u8; 8] = b"CMVAULT\0";
 pub const VERSION: u16 = 1;
 pub const SALT_LEN: usize = 16;
 pub const NONCE_LEN: usize = 24;
-pub const TAG_LEN: usize = 16;
-pub const HEADER_LEN: usize = 62;
+pub const HEADER_LEN: usize = AT_NONCE + NONCE_LEN;
 
-const AT_VERSION: usize = 8;
-const AT_MEMORY: usize = 10;
-const AT_ITERATIONS: usize = 14;
-const AT_PARALLELISM: usize = 18;
-const AT_SALT: usize = 22;
-const AT_NONCE: usize = 38;
+const MAGIC: &[u8; 8] = b"CMVAULT\0";
+const TAG_LEN: usize = 16;
+
+// Posisi tiap bidang di header; masing-masing berurutan setelah bidang sebelumnya.
+const AT_VERSION: usize = MAGIC.len();
+const AT_MEMORY: usize = AT_VERSION + 2;
+const AT_ITERATIONS: usize = AT_MEMORY + 4;
+const AT_PARALLELISM: usize = AT_ITERATIONS + 4;
+const AT_SALT: usize = AT_PARALLELISM + 4;
+const AT_NONCE: usize = AT_SALT + SALT_LEN;
 
 // Batas atas melindungi dari file yang sengaja dibuat agar program menghabiskan memori/waktu.
-pub const MAX_MEMORY_KIB: u32 = 262_144; // 256 MiB
-pub const MAX_ITERATIONS: u32 = 100;
-pub const MAX_PARALLELISM: u32 = 8;
+const MAX_MEMORY_KIB: u32 = 262_144; // 256 MiB
+const MAX_ITERATIONS: u32 = 100;
+const MAX_PARALLELISM: u32 = 8;
 
 /// Parameter Argon2id. Disimpan di header supaya vault tetap bisa dibuka
 /// walau parameter bawaan program berubah.
@@ -111,78 +113,4 @@ fn u32_at(bytes: &[u8], at: usize) -> u32 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn header() -> Header {
-        Header {
-            params: KdfParams {
-                memory_kib: 64,
-                iterations: 3,
-                parallelism: 1,
-            },
-            salt: [7; SALT_LEN],
-            nonce: [9; NONCE_LEN],
-        }
-    }
-
-    // Header + 16 byte "data" palsu, cukup untuk lolos pemeriksaan panjang.
-    fn file_with(header: &Header) -> Vec<u8> {
-        let mut file = header.to_bytes().to_vec();
-        file.extend_from_slice(&[0; TAG_LEN]);
-        file
-    }
-
-    #[test]
-    fn header_bolak_balik() {
-        let parsed = Header::parse(&file_with(&header())).unwrap();
-        assert_eq!(parsed.params.memory_kib, 64);
-        assert_eq!(parsed.params.iterations, 3);
-        assert_eq!(parsed.params.parallelism, 1);
-        assert_eq!(parsed.salt, [7; SALT_LEN]);
-        assert_eq!(parsed.nonce, [9; NONCE_LEN]);
-    }
-
-    #[test]
-    fn penanda_salah_dan_file_pendek_ditolak() {
-        let mut file = file_with(&header());
-        file[0] = b'X';
-        assert!(matches!(
-            Header::parse(&file),
-            Err(VaultError::InvalidFormat(_))
-        ));
-        assert!(Header::parse(b"").is_err());
-        let file = file_with(&header());
-        assert!(Header::parse(&file[..HEADER_LEN]).is_err());
-    }
-
-    #[test]
-    fn versi_tidak_dikenal_ditolak() {
-        let mut file = file_with(&header());
-        file[AT_VERSION] = 2;
-        assert!(matches!(
-            Header::parse(&file),
-            Err(VaultError::UnsupportedVersion(2))
-        ));
-    }
-
-    #[test]
-    fn parameter_di_luar_batas_ditolak() {
-        for (memory_kib, iterations, parallelism) in [
-            (MAX_MEMORY_KIB + 1, 3, 1),
-            (64, 0, 1),
-            (64, MAX_ITERATIONS + 1, 1),
-            (64, 3, 0),
-            (64, 3, MAX_PARALLELISM + 1),
-            (7, 3, 1),
-        ] {
-            let mut bad = header();
-            bad.params = KdfParams {
-                memory_kib,
-                iterations,
-                parallelism,
-            };
-            assert!(Header::parse(&file_with(&bad)).is_err());
-        }
-    }
-}
+mod tests;

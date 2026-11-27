@@ -190,6 +190,8 @@ fn run_init(vault_path: &Path, args: &InitArgs) -> Result<(), String> {
     if !(200..=10_000).contains(&args.target_ms) {
         return Err("--target-ms harus antara 200 dan 10000".to_string());
     }
+    // Periksa lebih dulu agar tidak meminta password untuk vault yang tidak akan dibuat.
+    // `vault::create` memeriksa lagi sebagai pengaman terakhir.
     if vault_path.exists() {
         return Err(vault::VaultError::AlreadyExists(vault_path.to_path_buf()).into());
     }

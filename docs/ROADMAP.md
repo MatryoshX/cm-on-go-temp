@@ -205,6 +205,8 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
 - Baca dokumen ini di awal sesi dan patuhi nomor, cakupan, dan ukuran CP.
 - Satu CP menghasilkan satu paket sesuai format pada bagian 10.
 - Jaga kode sederhana: tanpa `unsafe`, tanpa async, fitur lanjutan seminimal mungkin; komentar berbahasa Indonesia.
+- Tes unit ditulis di file terpisah (`#[cfg(test)] mod tests;` dengan isi di `<modul>/tests.rs`), bukan di file kode utama.
+- Kode bersih dan tidak "slop": komentar menjelaskan alasan (bukan mengulang kode), tanpa kode mati atau duplikasi, nama yang tidak menyesatkan, visibilitas (`pub`) secukupnya. `cargo clippy --all-targets -- -D warnings` dan `cargo fmt --check` harus bersih di setiap paket.
 - Jelaskan istilah teknis dengan bahasa awam, dan sertakan "konsep Rust yang muncul" per CP.
 - Jangan menambah dependensi di luar daftar bagian 3 tanpa alasan tertulis.
 - Katakan dengan jujur apa yang sudah dan belum diuji (misalnya tes di Linux sandbox, bukan di Windows pemilik).
@@ -217,7 +219,8 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
 |---|---|---|---|
 | CP0 | Selesai (diverifikasi pemilik di Windows 11) | cp0 | 2026-11-25 |
 | CP1 | Selesai (diverifikasi pemilik di Windows 11) | cp1 | 2026-11-26 |
-| CP2 | Paket dibuat, menunggu verifikasi pemilik | cp2 | 2026-11-26 |
+| CP2 | Selesai (diverifikasi pemilik di Windows 11) | cp2 | 2026-11-26 |
+| CP2.1 | Paket dibuat, menunggu verifikasi pemilik | cp2.1 | 2026-11-26 |
 | CP3 | Belum | cp3 | |
 | CP4 | Belum | cp4 | |
 | CP5 | Belum | cp5 | |
@@ -241,6 +244,13 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
   rilis; tanpa itu pengukuran parameter menghasilkan iterasi terlalu sedikit. Pengingat untuk CP4:
   profil release "ukuran kecil" harus dicek agar Argon2id tidak melambat, dan vault asli dibuat
   dengan `cm.exe` hasil build final.
+- 2026-11-26, CP tambahan CP2.1 (versi 0.2.1, tanpa perubahan perilaku; permintaan pemilik setelah
+  CP2 lulus): tes unit dipindah ke file terpisah per modul; temuan audit dirapikan (nama konstanta
+  iterasi yang ganda, `io_error` dipindah ke `VaultError::from_io`, pembantu tes bersama di
+  `src/vault/test_support.rs`, offset header diturunkan dari ukuran bidang, visibilitas `pub`
+  dikecilkan, komentar yang tidak akurat diperbaiki). Dua aturan baru di bagian 11 (tes terpisah,
+  kode bersih). Pengingat untuk CP7: tes integrasi di `tests/` hanya bisa memanggil pustaka, jadi
+  perlu memecah proyek menjadi `src/lib.rs` + `src/main.rs`; keputusan dan caranya dibahas di CP7.
 
 ## 14. Glosarium singkat
 

@@ -12,6 +12,8 @@
 mod crypto;
 mod format;
 mod storage;
+#[cfg(test)]
+mod test_support;
 
 pub use crypto::calibrate;
 pub use format::{KdfParams, VERSION as FORMAT_VERSION};
@@ -62,6 +64,13 @@ impl fmt::Display for VaultError {
     }
 }
 
+impl VaultError {
+    /// Pembungkus error I/O dengan keterangan aksi yang gagal, untuk dipakai di `map_err`.
+    fn from_io(action: &'static str) -> impl Fn(std::io::Error) -> Self {
+        move |e| Self::Io(format!("gagal {action}: {e}"))
+    }
+}
+
 impl From<VaultError> for String {
     fn from(e: VaultError) -> String {
         e.to_string()
@@ -74,12 +83,15 @@ pub struct VaultData {
     pub created_at: u64,
 }
 
+/// Vault yang berhasil dibuka: parameter Argon2id dari header dan isi yang sudah didekripsi.
 pub struct Vault {
     pub params: KdfParams,
     pub data: VaultData,
 }
 
 /// Membuat file vault baru. Tidak pernah menimpa vault yang sudah ada.
+/// `cm init` sudah memeriksa lebih dulu (supaya tidak meminta password dengan sia-sia);
+/// pemeriksaan di sini adalah pengaman terakhir.
 pub fn create(path: &Path, password: &str, params: KdfParams) -> Result<(), VaultError> {
     if path.exists() {
         return Err(VaultError::AlreadyExists(path.to_path_buf()));
@@ -90,10 +102,11 @@ pub fn create(path: &Path, password: &str, params: KdfParams) -> Result<(), Vaul
     storage::write_atomic(path, &seal(&data, password, params)?)
 }
 
+/// Membuka vault. Password salah dan file rusak/diubah menghasilkan error yang sama.
 pub fn open(path: &Path, password: &str) -> Result<Vault, VaultError> {
     let bytes = std::fs::read(path).map_err(|e| match e.kind() {
         ErrorKind::NotFound => VaultError::NotFound(path.to_path_buf()),
-        _ => storage::io_error("membaca vault")(e),
+        _ => VaultError::from_io("membaca vault")(e),
     })?;
     unseal(&bytes, password)
 }
@@ -113,8 +126,8 @@ fn seal(data: &VaultData, password: &str, params: KdfParams) -> Result<Vec<u8>, 
     .to_bytes();
 
     let key = crypto::derive_key(password, &salt, &params)?;
-    let json = serde_json::to_vec(data).map_err(|e| VaultError::Crypto(e.to_string()))?;
-    let json = Zeroizing::new(json);
+    let json =
+        Zeroizing::new(serde_json::to_vec(data).map_err(|e| VaultError::Crypto(e.to_string()))?);
     // Header dipakai sebagai AAD: ikut diautentikasi walau tidak dienkripsi.
     let ciphertext = crypto::encrypt(&key, &nonce, &header, &json)?;
 
@@ -137,94 +150,4 @@ fn unseal(bytes: &[u8], password: &str) -> Result<Vault, VaultError> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    // Parameter kecil supaya tes cepat; parameter nyata diukur oleh `calibrate`.
-    const FAST: KdfParams = KdfParams {
-        memory_kib: 64,
-        iterations: 1,
-        parallelism: 1,
-    };
-    const PASSWORD: &str = "uji-coba-tes-12345";
-
-    fn sealed() -> Vec<u8> {
-        let data = VaultData {
-            created_at: 1_700_000_000,
-        };
-        seal(&data, PASSWORD, FAST).unwrap()
-    }
-
-    #[test]
-    fn buka_dengan_password_benar() {
-        let vault = unseal(&sealed(), PASSWORD).unwrap();
-        assert_eq!(vault.data.created_at, 1_700_000_000);
-        assert_eq!(vault.params.iterations, 1);
-    }
-
-    #[test]
-    fn password_salah_ditolak() {
-        let hasil = unseal(&sealed(), "uji-coba-tes-12346");
-        assert!(matches!(hasil, Err(VaultError::WrongPasswordOrCorrupt)));
-    }
-
-    #[test]
-    fn mengubah_satu_byte_mana_pun_ditolak() {
-        let asli = sealed();
-        for i in 0..asli.len() {
-            let mut rusak = asli.clone();
-            rusak[i] ^= 0x01;
-            assert!(unseal(&rusak, PASSWORD).is_err(), "byte ke-{i} lolos");
-        }
-    }
-
-    #[test]
-    fn file_terpotong_atau_ditambah_ditolak() {
-        let asli = sealed();
-        for panjang in 0..asli.len() {
-            assert!(
-                unseal(&asli[..panjang], PASSWORD).is_err(),
-                "{panjang} byte lolos"
-            );
-        }
-        let mut lebih = asli;
-        lebih.push(0);
-        assert!(unseal(&lebih, PASSWORD).is_err());
-    }
-
-    #[test]
-    fn header_yang_diubah_ditolak_walau_masih_valid() {
-        // Iterasi 1 -> 2 masih parameter sah, tapi header berbeda dari yang dienkripsi.
-        let mut rusak = sealed();
-        rusak[14] = 2;
-        assert!(matches!(
-            unseal(&rusak, PASSWORD),
-            Err(VaultError::WrongPasswordOrCorrupt)
-        ));
-    }
-
-    #[test]
-    fn dua_vault_dengan_isi_sama_berbeda_di_disk() {
-        assert_ne!(sealed(), sealed());
-    }
-
-    #[test]
-    fn buat_lalu_buka_dari_file() {
-        let dir = storage::scratch_dir("vault");
-        let path = dir.join("vault.cmv");
-
-        assert!(matches!(
-            open(&path, PASSWORD),
-            Err(VaultError::NotFound(_))
-        ));
-        create(&path, PASSWORD, FAST).unwrap();
-        assert!(open(&path, PASSWORD).is_ok());
-        assert!(matches!(
-            create(&path, PASSWORD, FAST),
-            Err(VaultError::AlreadyExists(_))
-        ));
-        assert!(open(&path, "salah-salah-salah").is_err());
-
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-}
+mod tests;
