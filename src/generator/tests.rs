@@ -38,7 +38,8 @@ fn tanpa_karakter_mirip() {
         let pw = generate(&cfg).unwrap();
         assert!(
             !pw.chars().any(|c| AMBIGUOUS.contains(c)),
-            "ditemukan: {pw}"
+            "ditemukan: {}",
+            pw.as_str()
         );
     }
 }

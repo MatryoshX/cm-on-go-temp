@@ -40,6 +40,13 @@ fn write_synced(path: &Path, data: &[u8]) -> Result<(), VaultError> {
         .map_err(VaultError::from_io("menulis file sementara"))
 }
 
+/// Menimpa `.bak` dengan isi vault saat ini (dipakai setelah master password diganti).
+pub fn refresh_backup(path: &Path) -> Result<(), VaultError> {
+    fs::copy(path, with_suffix(path, "bak"))
+        .map(|_| ())
+        .map_err(VaultError::from_io("memperbarui cadangan .bak"))
+}
+
 /// "vault.cmv" + "bak" menjadi "vault.cmv.bak".
 fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_owned();

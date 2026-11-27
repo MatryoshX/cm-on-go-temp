@@ -220,8 +220,8 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
 | CP0 | Selesai (diverifikasi pemilik di Windows 11) | cp0 | 2026-11-25 |
 | CP1 | Selesai (diverifikasi pemilik di Windows 11) | cp1 | 2026-11-26 |
 | CP2 | Selesai (diverifikasi pemilik di Windows 11) | cp2 | 2026-11-26 |
-| CP2.1 | Paket dibuat, menunggu verifikasi pemilik | cp2.1 | 2026-11-26 |
-| CP3 | Belum | cp3 | |
+| CP2.1 | Selesai (diverifikasi pemilik di Windows 11) | cp2.1 | 2026-11-26 |
+| CP3 | Paket dibuat, menunggu verifikasi | cp3 | 2026-11-27 |
 | CP4 | Belum | cp4 | |
 | CP5 | Belum | cp5 | |
 | CP6 | Belum | cp6 | |
@@ -251,6 +251,14 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
   dikecilkan, komentar yang tidak akurat diperbaiki). Dua aturan baru di bagian 11 (tes terpisah,
   kode bersih). Pengingat untuk CP7: tes integrasi di `tests/` hanya bisa memanggil pustaka, jadi
   perlu memecah proyek menjadi `src/lib.rs` + `src/main.rs`; keputusan dan caranya dibahas di CP7.
+- 2026-11-27, klarifikasi CP3 (cakupan CP tidak berubah): perintah dipindah dari `main.rs` ke `cli.rs`
+  (`main.rs` hanya pintu masuk). Daftar entri disimpan sebagai bidang JSON baru `entries` dengan
+  `#[serde(default)]`; format file vault tetap versi 1 karena header dan enkripsi tidak berubah, dan
+  vault CP2 (tanpa entri) tetap terbuka (migrasi otomatis saat pertama kali disimpan). Entri dirujuk
+  lewat nama yang unik (huruf besar/kecil diabaikan). `--generate [--length N]` memakai semua jenis
+  karakter; jenis lain dibuat dengan `cm gen` lalu diketik lewat `--password`. `delete` meminta
+  konfirmasi ("ya"), dilewati dengan `--yes`. `passwd` menulis ulang `.bak` agar tidak lagi bisa
+  dibuka dengan password lama. Password hasil generator dikembalikan sebagai `Zeroizing<String>`.
 
 ## 14. Glosarium singkat
 

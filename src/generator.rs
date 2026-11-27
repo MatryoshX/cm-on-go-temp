@@ -6,12 +6,14 @@
 // - `#[cfg(test)]` dan `#[test]` : kode tes yang hanya dijalankan oleh `cargo test`.
 //
 // Catatan keamanan: seluruh angka acak berasal dari `OsRng`, yaitu pembangkit acak
-// milik sistem operasi (aman untuk kriptografi). Password hasil generate dikembalikan
-// sebagai `String` biasa karena langsung dicetak; `zeroize` dipakai di modul vault.
+// milik sistem operasi (aman untuk kriptografi). Password dan PIN hasil generate
+// dikembalikan sebagai `Zeroizing<String>`, jadi ditimpa nol di memori begitu variabelnya
+// dibuang (termasuk saat password dipindahkan ke vault oleh `cm add --generate`).
 
 use rand::rngs::OsRng;
 use rand::seq::SliceRandom;
 use rand::Rng;
+use zeroize::Zeroizing;
 
 const LOWER: &str = "abcdefghijklmnopqrstuvwxyz";
 const UPPER: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -63,7 +65,7 @@ pub fn pool_size(cfg: &Config) -> Result<usize, String> {
 }
 
 /// Membuat satu password. Dijamin memuat minimal satu karakter dari tiap kelompok aktif.
-pub fn generate(cfg: &Config) -> Result<String, String> {
+pub fn generate(cfg: &Config) -> Result<Zeroizing<String>, String> {
     let classes = active_classes(cfg)?;
     if cfg.length > MAX_LENGTH {
         return Err(format!("panjang maksimal {MAX_LENGTH} karakter"));
@@ -76,7 +78,7 @@ pub fn generate(cfg: &Config) -> Result<String, String> {
     }
 
     let mut rng = OsRng;
-    let mut chars: Vec<char> = Vec::with_capacity(cfg.length);
+    let mut chars: Zeroizing<Vec<char>> = Zeroizing::new(Vec::with_capacity(cfg.length));
 
     // 1) Satu karakter dari tiap kelompok, supaya syarat "minimal satu" terpenuhi.
     for class in &classes {
@@ -90,18 +92,20 @@ pub fn generate(cfg: &Config) -> Result<String, String> {
     // 3) Acak urutan, supaya karakter wajib tadi tidak selalu berada di depan.
     chars.shuffle(&mut rng);
 
-    Ok(chars.into_iter().collect())
+    Ok(Zeroizing::new(chars.iter().collect()))
 }
 
 /// Membuat PIN yang hanya berisi angka.
-pub fn generate_pin(length: usize) -> Result<String, String> {
+pub fn generate_pin(length: usize) -> Result<Zeroizing<String>, String> {
     if !(4..=32).contains(&length) {
         return Err("panjang PIN harus 4 sampai 32 digit".to_string());
     }
     let mut rng = OsRng;
-    Ok((0..length)
-        .map(|_| char::from(b'0' + rng.gen_range(0..10u8)))
-        .collect())
+    Ok(Zeroizing::new(
+        (0..length)
+            .map(|_| char::from(b'0' + rng.gen_range(0..10u8)))
+            .collect(),
+    ))
 }
 
 /// Perkiraan kekuatan dalam bit: panjang x log2(jumlah karakter yang mungkin).

@@ -4,7 +4,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP2.1** (generator password/PIN, pembuatan dan pengujian vault terenkripsi; kode dirapikan, tes di file terpisah). Pengelolaan credential menyusul di CP3.
+**Status saat ini: CP3** (generator password/PIN, vault terenkripsi, dan pengelolaan credential lewat CLI: tambah, lihat, cari, ubah, hapus, ganti master password). Build portabel untuk USB menyusul di CP4.
 
 ## Dokumen penting
 
@@ -15,6 +15,7 @@ Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 | `scripts/verify-cp0.ps1` | Skrip pengecekan lingkungan dan build |
 | `scripts/verify-cp1.ps1` | Skrip pengecekan generator (tes + uji perintah) |
 | `scripts/verify-cp2.ps1` | Skrip pengecekan vault (tes + uji `init`/`check` pada vault uji) |
+| `scripts/verify-cp3.ps1` | Skrip pengecekan pengelolaan credential (siklus tambah/cari/ubah/hapus + `passwd` pada vault uji) |
 
 ## Pemakaian (CP1)
 
@@ -41,6 +42,27 @@ cargo run -- --vault D:\x\v.cmv check   # pakai file vault lain
 
 Master password selalu diminta lewat prompt tersembunyi, tidak pernah lewat argumen perintah.
 `init` tidak pernah menimpa vault yang sudah ada.
+
+## Pemakaian (CP3)
+
+Setiap perintah di bawah meminta master password lewat prompt tersembunyi.
+
+```powershell
+cargo run -- add bank --username budi --url https://bank.contoh --generate   # password acak 20 karakter
+cargo run -- add email --username budi@contoh.com                            # password diketik (2 kali)
+cargo run -- list                                                            # daftar entri, tanpa password
+cargo run -- search budi                                                     # cari di nama/username/URL/catatan
+cargo run -- show bank                                                       # password disembunyikan
+cargo run -- show bank --reveal                                              # password ditampilkan
+cargo run -- edit bank --username budi2 --generate --length 30               # ubah username dan password
+cargo run -- edit bank --rename bank-utama --password                        # ganti nama, ketik password baru
+cargo run -- delete bank                                                     # minta konfirmasi (ketik "ya")
+cargo run -- passwd                                                          # ganti master password
+```
+
+Entri dirujuk lewat namanya (huruf besar/kecil diabaikan, nama harus unik). Password entri tidak pernah
+lewat argumen perintah: diketik di prompt tersembunyi atau dibuat dengan `--generate`.
+Opsi `--notes` memang lewat argumen dan tersimpan di riwayat shell, jadi jangan isi rahasia.
 
 ## Struktur tes
 

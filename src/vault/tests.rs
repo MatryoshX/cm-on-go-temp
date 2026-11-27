@@ -6,6 +6,7 @@ const PASSWORD: &str = "uji-coba-tes-12345";
 fn sealed() -> Vec<u8> {
     let data = VaultData {
         created_at: 1_700_000_000,
+        entries: Vec::new(),
     };
     seal(&data, PASSWORD, FAST).unwrap()
 }
@@ -79,6 +80,76 @@ fn buat_lalu_buka_dari_file() {
         Err(VaultError::AlreadyExists(_))
     ));
     assert!(open(&path, "salah-salah-salah").is_err());
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+fn sample_entry() -> Entry {
+    Entry::new(
+        "bank".to_string(),
+        "budi".to_string(),
+        Zeroizing::new("rahasia-uji".to_string()),
+        String::new(),
+        String::new(),
+        1_700_000_100,
+    )
+}
+
+#[test]
+fn entri_tersimpan_dan_terbaca_kembali() {
+    let data = VaultData {
+        created_at: 1,
+        entries: vec![sample_entry()],
+    };
+    let vault = unseal(&seal(&data, PASSWORD, FAST).unwrap(), PASSWORD).unwrap();
+    let entry = &vault.data.entries[0];
+    assert_eq!(entry.name, "bank");
+    assert_eq!(entry.password, "rahasia-uji");
+    assert_eq!(entry.updated_at, 1_700_000_100);
+}
+
+#[test]
+fn isi_vault_cp2_tanpa_daftar_entri_tetap_terbaca() {
+    // Persis bentuk JSON yang ditulis CP2: hanya `created_at`.
+    let data: VaultData = serde_json::from_str(r#"{"created_at":1700000000}"#).unwrap();
+    assert_eq!(data.created_at, 1_700_000_000);
+    assert!(data.entries.is_empty());
+}
+
+#[test]
+fn simpan_menulis_perubahan_dan_menyisakan_versi_lama_di_bak() {
+    let dir = scratch_dir("vault-save");
+    let path = dir.join("vault.cmv");
+    let bak = dir.join("vault.cmv.bak");
+
+    create(&path, PASSWORD, FAST).unwrap();
+    let mut vault = open(&path, PASSWORD).unwrap();
+    vault.data.entries.push(sample_entry());
+    save(&path, PASSWORD, &vault).unwrap();
+
+    assert_eq!(open(&path, PASSWORD).unwrap().data.entries.len(), 1);
+    assert!(open(&bak, PASSWORD).unwrap().data.entries.is_empty());
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn ganti_password_mematikan_password_lama_di_vault_dan_bak() {
+    const BARU: &str = "password-baru-9876";
+    let dir = scratch_dir("vault-passwd");
+    let path = dir.join("vault.cmv");
+    let bak = dir.join("vault.cmv.bak");
+
+    create(&path, PASSWORD, FAST).unwrap();
+    let mut vault = open(&path, PASSWORD).unwrap();
+    vault.data.entries.push(sample_entry());
+    save(&path, PASSWORD, &vault).unwrap(); // sekarang .bak ada dan memakai password lama
+    change_password(&path, BARU, &vault).unwrap();
+
+    for file in [&path, &bak] {
+        assert!(open(file, PASSWORD).is_err());
+        assert_eq!(open(file, BARU).unwrap().data.entries.len(), 1);
+    }
 
     std::fs::remove_dir_all(&dir).unwrap();
 }

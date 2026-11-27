@@ -17,3 +17,18 @@ fn tulis_pertama_lalu_timpa_dengan_cadangan() {
 
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn perbarui_cadangan_menyamakannya_dengan_vault_sekarang() {
+    let dir = scratch_dir("storage-bak");
+    let path = dir.join("vault.cmv");
+
+    write_atomic(&path, b"satu").unwrap();
+    write_atomic(&path, b"dua").unwrap();
+    assert_eq!(fs::read(with_suffix(&path, "bak")).unwrap(), b"satu");
+
+    refresh_backup(&path).unwrap();
+    assert_eq!(fs::read(with_suffix(&path, "bak")).unwrap(), b"dua");
+
+    fs::remove_dir_all(&dir).unwrap();
+}

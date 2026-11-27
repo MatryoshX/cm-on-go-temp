@@ -1,4 +1,5 @@
-// Modul vault: file terenkripsi tempat credential disimpan (CP2: kerangka + enkripsi).
+// Modul vault: file terenkripsi tempat credential disimpan (CP2: kerangka + enkripsi,
+// CP3: daftar entri).
 //
 // Alur menyimpan : JSON isi vault -> dienkripsi dengan kunci dari Argon2id -> header + data
 //                  -> ditulis atomik (storage.rs).
@@ -10,12 +11,14 @@
 // dan serde (`Serialize`/`Deserialize`) untuk mengubah struct dari/ke JSON.
 
 mod crypto;
+mod entry;
 mod format;
 mod storage;
 #[cfg(test)]
 mod test_support;
 
 pub use crypto::calibrate;
+pub use entry::Entry;
 pub use format::{KdfParams, VERSION as FORMAT_VERSION};
 
 use crate::clock;
@@ -38,6 +41,9 @@ pub enum VaultError {
     /// Password salah dan file rusak/diubah memang tidak bisa dibedakan secara kriptografis.
     WrongPasswordOrCorrupt,
     Crypto(String),
+    EntryNotFound(String),
+    EntryExists(String),
+    InvalidEntry(&'static str),
 }
 
 impl fmt::Display for VaultError {
@@ -60,6 +66,9 @@ impl fmt::Display for VaultError {
             Self::WrongPasswordOrCorrupt => {
                 write!(f, "master password salah, atau file vault rusak/diubah")
             }
+            Self::EntryNotFound(nama) => write!(f, "entri tidak ditemukan: {nama}"),
+            Self::EntryExists(nama) => write!(f, "entri sudah ada: {nama}"),
+            Self::InvalidEntry(sebab) => write!(f, "entri tidak valid: {sebab}"),
         }
     }
 }
@@ -77,10 +86,13 @@ impl From<VaultError> for String {
     }
 }
 
-/// Isi vault yang dienkripsi. CP3 menambahkan daftar entri di sini.
+/// Isi vault yang dienkripsi. `#[serde(default)]` membuat vault CP2 (hanya `created_at`)
+/// tetap terbuka dengan daftar entri kosong, jadi format file tidak perlu naik versi.
 #[derive(Serialize, Deserialize)]
 pub struct VaultData {
     pub created_at: u64,
+    #[serde(default)]
+    pub entries: Vec<Entry>,
 }
 
 /// Vault yang berhasil dibuka: parameter Argon2id dari header dan isi yang sudah didekripsi.
@@ -98,6 +110,7 @@ pub fn create(path: &Path, password: &str, params: KdfParams) -> Result<(), Vaul
     }
     let data = VaultData {
         created_at: clock::now_unix(),
+        entries: Vec::new(),
     };
     storage::write_atomic(path, &seal(&data, password, params)?)
 }
@@ -109,6 +122,18 @@ pub fn open(path: &Path, password: &str) -> Result<Vault, VaultError> {
         _ => VaultError::from_io("membaca vault")(e),
     })?;
     unseal(&bytes, password)
+}
+
+/// Menyimpan isi vault yang sudah diubah, dengan master password dan parameter yang sama.
+pub fn save(path: &Path, password: &str, vault: &Vault) -> Result<(), VaultError> {
+    storage::write_atomic(path, &seal(&vault.data, password, vault.params)?)
+}
+
+/// Menyimpan vault dengan master password baru. `.bak` ditulis ulang karena `write_atomic`
+/// menyalin versi lama ke sana, dan versi lama itu masih bisa dibuka dengan password lama.
+pub fn change_password(path: &Path, new_password: &str, vault: &Vault) -> Result<(), VaultError> {
+    save(path, new_password, vault)?;
+    storage::refresh_backup(path)
 }
 
 /// Salt dan nonce dibuat baru setiap kali menyimpan.
