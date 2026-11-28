@@ -220,9 +220,9 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
 | CP0 | Selesai (diverifikasi pemilik di Windows 11) | cp0 | 2026-11-25 |
 | CP1 | Selesai (diverifikasi pemilik di Windows 11) | cp1 | 2026-11-26 |
 | CP2 | Selesai (diverifikasi pemilik di Windows 11) | cp2 | 2026-11-26 |
-| CP2.1 | Selesai (diverifikasi pemilik di Windows 11) | cp2.1 | 2026-11-26 |
-| CP3 | Paket dibuat, menunggu verifikasi | cp3 | 2026-11-27 |
-| CP4 | Belum | cp4 | |
+| CP2.1 | Selesai (diverifikasi pemilik di Windows 11) | cp2.1 | 2026-11-27 |
+| CP3 | Selesai (diverifikasi pemilik di Windows 11) | cp3 | 2026-11-27 |
+| CP4 | Paket dibuat, menunggu verifikasi | cp4 | 2026-11-27 |
 | CP5 | Belum | cp5 | |
 | CP6 | Belum | cp6 | |
 | CP7 | Belum | cp7 / v1.0.0 | |
@@ -244,7 +244,7 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
   rilis; tanpa itu pengukuran parameter menghasilkan iterasi terlalu sedikit. Pengingat untuk CP4:
   profil release "ukuran kecil" harus dicek agar Argon2id tidak melambat, dan vault asli dibuat
   dengan `cm.exe` hasil build final.
-- 2026-11-26, CP tambahan CP2.1 (versi 0.2.1, tanpa perubahan perilaku; permintaan pemilik setelah
+- 2026-11-27, CP tambahan CP2.1 (versi 0.2.1, tanpa perubahan perilaku; permintaan pemilik setelah
   CP2 lulus): tes unit dipindah ke file terpisah per modul; temuan audit dirapikan (nama konstanta
   iterasi yang ganda, `io_error` dipindah ke `VaultError::from_io`, pembantu tes bersama di
   `src/vault/test_support.rs`, offset header diturunkan dari ukuran bidang, visibilitas `pub`
@@ -259,6 +259,21 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
   karakter; jenis lain dibuat dengan `cm gen` lalu diketik lewat `--password`. `delete` meminta
   konfirmasi ("ya"), dilewati dengan `--yes`. `passwd` menulis ulang `.bak` agar tidak lagi bisa
   dibuka dengan password lama. Password hasil generator dikembalikan sebagai `Zeroizing<String>`.
+- 2026-11-27, klarifikasi CP4 (cakupan CP tidak berubah): lokasi vault bawaan dihitung dari
+  `std::env::current_exe` (modul baru `location`): `<folder di atas folder program>\vault\vault.cmv`;
+  bila program berada langsung di akar drive, `vault\` di folder program. `--vault` tetap
+  menggantikannya. Pada build dev (`cargo run`) vault bawaan jatuh di `target\vault\`, sehingga
+  vault uji wajib memakai `--vault`. Folder `vault\` dibuat oleh `cm init` (penyimpanan atomik sudah
+  membuat folder induk). Profil release: `opt-level = 3`, `lto`, `codegen-units = 1`,
+  `panic = "abort"`, `strip`. Diukur di sandbox Linux pada vault yang sama: `opt-level` "s"/"z"
+  membuat Argon2id sekitar 50% lebih lambat (1,0 menjadi 1,5 detik), dan override `opt-level` per
+  pustaka tidak berlaku bila LTO aktif; karena `cm init` menyesuaikan jumlah iterasi dengan waktu,
+  binary yang lebih lambat berarti iterasi lebih sedikit, yaitu KDF lebih lemah. Maka "ukuran kecil"
+  dicapai lewat strip, LTO, dan abort, bukan lewat opt-level. `cm init` memperingatkan bila dijalankan
+  dari build debug. Tambahan di `dist\USB\`: `SHA256.txt`; sumber `README.txt` ada di
+  `scripts/usb-readme.txt`. `build.ps1` tidak pernah menyentuh `dist\USB\vault\`. Vault asli
+  dibuat dengan `cm.exe` dari `dist\USB\` di flashdisk (bukan dari build debug); format vault
+  berversi, jadi rilis berikutnya tetap membukanya.
 
 ## 14. Glosarium singkat
 

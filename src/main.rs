@@ -3,6 +3,7 @@
 mod cli;
 mod clock;
 mod generator;
+mod location;
 mod vault;
 
 use std::process::ExitCode;

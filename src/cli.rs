@@ -2,6 +2,7 @@
 // CP1: `gen` (password) dan `pin` (PIN angka).
 // CP2: `init` (buat vault terenkripsi) dan `check` (uji membuka vault).
 // CP3: `add`, `list`, `show`, `search`, `edit`, `delete`, dan `passwd` untuk mengelola entri.
+// CP4: lokasi vault bawaan mengikuti lokasi program (lihat location.rs); `--vault` menggantinya.
 //
 // Konsep Rust yang muncul di sini:
 // - `#[derive(...)]` : minta Rust membuatkan kode otomatis (di sini untuk membaca argumen).
@@ -13,6 +14,7 @@
 
 use crate::clock;
 use crate::generator::{self, Config};
+use crate::location;
 use crate::vault::{self, Entry, KdfParams, Vault, VaultData};
 use clap::{Args, Parser, Subcommand};
 use std::io;
@@ -21,9 +23,6 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
-// Sementara relatif terhadap folder tempat perintah dijalankan.
-// CP4 mengubahnya menjadi relatif terhadap lokasi cm.exe.
-const DEFAULT_VAULT: &str = "vault/vault.cmv";
 const MIN_MASTER_PASSWORD_CHARS: usize = 12;
 const MASTER_PROMPT: &str = "Master password: ";
 
@@ -35,9 +34,9 @@ const MASTER_PROMPT: &str = "Master password: ";
     arg_required_else_help = true
 )]
 struct Cli {
-    /// Lokasi file vault
-    #[arg(long, global = true, value_name = "PATH", default_value = DEFAULT_VAULT)]
-    vault: PathBuf,
+    /// Lokasi file vault (bawaan: folder vault di sebelah folder tempat cm.exe berada)
+    #[arg(long, global = true, value_name = "PATH")]
+    vault: Option<PathBuf>,
     #[command(subcommand)]
     command: Command,
 }
@@ -190,18 +189,21 @@ struct DeleteArgs {
 
 pub fn run() -> ExitCode {
     let cli = Cli::parse();
+    // `gen` dan `pin` tidak memakai vault, jadi kegagalan menentukan lokasinya hanya
+    // dilaporkan oleh perintah yang membutuhkannya.
+    let vault = cli.vault.map_or_else(location::default_vault_path, Ok);
     let hasil = match cli.command {
         Command::Gen(args) => run_gen(&args),
         Command::Pin(args) => run_pin(&args),
-        Command::Init(args) => run_init(&cli.vault, &args),
-        Command::Check => run_check(&cli.vault),
-        Command::Add(args) => run_add(&cli.vault, args),
-        Command::List => run_list(&cli.vault),
-        Command::Show(args) => run_show(&cli.vault, &args),
-        Command::Search(args) => run_search(&cli.vault, &args),
-        Command::Edit(args) => run_edit(&cli.vault, args),
-        Command::Delete(args) => run_delete(&cli.vault, &args),
-        Command::Passwd => run_passwd(&cli.vault),
+        Command::Init(args) => vault.and_then(|path| run_init(&path, &args)),
+        Command::Check => vault.and_then(|path| run_check(&path)),
+        Command::Add(args) => vault.and_then(|path| run_add(&path, args)),
+        Command::List => vault.and_then(|path| run_list(&path)),
+        Command::Show(args) => vault.and_then(|path| run_show(&path, &args)),
+        Command::Search(args) => vault.and_then(|path| run_search(&path, &args)),
+        Command::Edit(args) => vault.and_then(|path| run_edit(&path, args)),
+        Command::Delete(args) => vault.and_then(|path| run_delete(&path, &args)),
+        Command::Passwd => vault.and_then(|path| run_passwd(&path)),
     };
     match hasil {
         Ok(()) => ExitCode::SUCCESS,
@@ -317,6 +319,11 @@ fn run_init(vault_path: &Path, args: &InitArgs) -> Result<(), String> {
 
     let password = read_new_password("Master password baru", MIN_MASTER_PASSWORD_CHARS)?;
 
+    // Parameter Argon2id diukur oleh program yang sedang berjalan, jadi vault yang dipakai
+    // sungguhan harus dibuat oleh cm.exe hasil build release.
+    if cfg!(debug_assertions) {
+        eprintln!("Peringatan: ini build debug. Untuk vault sungguhan, jalankan init dengan dist\\USB\\bin\\cm.exe.");
+    }
     eprintln!("Mengukur kecepatan komputer ini (beberapa detik)...");
     let params = vault::calibrate(Duration::from_millis(args.target_ms))?;
     let mulai = Instant::now();

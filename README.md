@@ -4,7 +4,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP3** (generator password/PIN, vault terenkripsi, dan pengelolaan credential lewat CLI: tambah, lihat, cari, ubah, hapus, ganti master password). Build portabel untuk USB menyusul di CP4.
+**Status saat ini: CP4** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, dan build portabel untuk USB). UI web lokal menyusul di CP5.
 
 ## Dokumen penting
 
@@ -16,6 +16,9 @@ Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 | `scripts/verify-cp1.ps1` | Skrip pengecekan generator (tes + uji perintah) |
 | `scripts/verify-cp2.ps1` | Skrip pengecekan vault (tes + uji `init`/`check` pada vault uji) |
 | `scripts/verify-cp3.ps1` | Skrip pengecekan pengelolaan credential (siklus tambah/cari/ubah/hapus + `passwd` pada vault uji) |
+| `scripts/build.ps1` | Membangun `cm.exe` release dan menyusun `dist\USB\` (program, README.txt, checksum) |
+| `scripts/usb-readme.txt` | Sumber `README.txt` yang ikut ke flashdisk |
+| `scripts/verify-cp4.ps1` | Skrip pengecekan build portable (isi `dist\USB\`, jalan dari folder lain, vault uji) |
 
 ## Pemakaian (CP1)
 
@@ -34,7 +37,7 @@ program juga bisa dijalankan langsung: `.\target\debug\cm.exe gen --length 20`.
 ## Pemakaian (CP2)
 
 ```powershell
-cargo run -- init                  # buat vault di vault\vault.cmv (minta master password 2 kali)
+cargo run -- init                  # buat vault di lokasi bawaan (lihat CP4; minta master password 2 kali)
 cargo run -- check                 # uji membuka vault; menampilkan parameter dan lama membuka
 cargo run -- init --target-ms 1500 # ukur ulang untuk target 1,5 detik (hanya untuk vault baru)
 cargo run -- --vault D:\x\v.cmv check   # pakai file vault lain
@@ -63,6 +66,24 @@ cargo run -- passwd                                                          # g
 Entri dirujuk lewat namanya (huruf besar/kecil diabaikan, nama harus unik). Password entri tidak pernah
 lewat argumen perintah: diketik di prompt tersembunyi atau dibuat dengan `--generate`.
 Opsi `--notes` memang lewat argumen dan tersimpan di riwayat shell, jadi jangan isi rahasia.
+
+## Pemakaian (CP4)
+
+Build portabel untuk flashdisk:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
+```
+
+Hasilnya di `dist\USB\` (`bin\cm.exe`, `README.txt`, `SHA256.txt`). Salin isinya ke flashdisk;
+folder `vault\` dibuat otomatis oleh `cm init`.
+
+Lokasi vault bawaan mengikuti lokasi `cm.exe`, bukan folder kerja: `<folder di atas bin>\vault\vault.cmv`
+(contoh: `E:\bin\cm.exe` memakai `E:\vault\vault.cmv`). `--vault PATH` tetap menggantikannya.
+
+Saat mengembangkan lewat `cargo run`, vault bawaan jatuh di `target\vault\vault.cmv` dan ikut terhapus
+oleh `cargo clean`. Untuk vault uji, selalu pakai `--vault` ke folder TEMP; vault sungguhan dibuat
+dengan `dist\USB\bin\cm.exe` (lihat `APPLY.md` CP4).
 
 ## Struktur tes
 

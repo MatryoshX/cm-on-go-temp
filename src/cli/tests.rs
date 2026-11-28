@@ -40,3 +40,17 @@ fn edit_tanpa_perubahan_ditolak_sebelum_meminta_password() {
     let pesan = run_edit(Path::new("tidak-ada.cmv"), args).unwrap_err();
     assert!(pesan.contains("tidak ada yang diubah"));
 }
+
+#[test]
+fn vault_bawaan_kosong_dan_bisa_diganti_sebelum_atau_sesudah_perintah() {
+    assert!(parse(&["list"]).unwrap().vault.is_none());
+    let expected = Some(PathBuf::from("a.cmv"));
+    assert_eq!(
+        parse(&["--vault", "a.cmv", "list"]).unwrap().vault,
+        expected
+    );
+    assert_eq!(
+        parse(&["list", "--vault", "a.cmv"]).unwrap().vault,
+        expected
+    );
+}
