@@ -54,3 +54,17 @@ fn vault_bawaan_kosong_dan_bisa_diganti_sebelum_atau_sesudah_perintah() {
         expected
     );
 }
+
+#[test]
+fn ui_tanpa_vault_ditolak_sebelum_server_dimulai() {
+    let Ok(Cli {
+        command: Command::Ui(args),
+        ..
+    }) = parse(&["ui", "--no-open"])
+    else {
+        panic!("perintah ui tidak terbaca");
+    };
+    assert!(args.no_open);
+    let pesan = run_ui(PathBuf::from("tidak-ada.cmv"), &args).unwrap_err();
+    assert!(pesan.contains("vault tidak ditemukan"));
+}

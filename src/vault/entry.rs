@@ -58,6 +58,16 @@ fn take_secret(mut secret: Zeroizing<String>) -> String {
     std::mem::take(&mut *secret)
 }
 
+/// Perubahan pada satu entri; bidang `None` dibiarkan seperti semula.
+#[derive(Default)]
+pub struct Changes {
+    pub rename: Option<String>,
+    pub username: Option<String>,
+    pub url: Option<String>,
+    pub notes: Option<String>,
+    pub password: Option<Zeroizing<String>>,
+}
+
 impl VaultData {
     /// Posisi entri bernama `name`; huruf besar/kecil diabaikan.
     pub fn position(&self, name: &str) -> Result<usize, VaultError> {
@@ -89,17 +99,60 @@ impl VaultData {
         Ok(())
     }
 
-    /// Entri yang namanya, username, URL, atau catatannya memuat `query` (password tidak dicari).
+    /// Entri yang namanya, username, URL, atau catatannya memuat `query` (password tidak dicari),
+    /// diurutkan menurut nama. `query` kosong berarti semua entri.
     pub fn search(&self, query: &str) -> Vec<&Entry> {
         let query = query.to_lowercase();
-        self.entries
+        let mut found: Vec<&Entry> = self
+            .entries
             .iter()
             .filter(|e| {
                 [&e.name, &e.username, &e.url, &e.notes]
                     .into_iter()
                     .any(|field| field.to_lowercase().contains(&query))
             })
-            .collect()
+            .collect();
+        found.sort_by_key(|e| e.name.to_lowercase());
+        found
+    }
+
+    /// Menambah entri baru; namanya diperiksa seperti `check_name`.
+    pub fn add(&mut self, entry: Entry) -> Result<(), VaultError> {
+        self.check_name(&entry.name, None)?;
+        self.entries.push(entry);
+        Ok(())
+    }
+
+    /// Menerapkan `changes` pada entri bernama `name`. Semua pemeriksaan selesai sebelum ada
+    /// yang diubah, jadi bila gagal entri tetap utuh.
+    pub fn update(&mut self, name: &str, changes: Changes, now: u64) -> Result<&Entry, VaultError> {
+        let index = self.position(name)?;
+        if let Some(new_name) = &changes.rename {
+            self.check_name(new_name.trim(), Some(index))?;
+        }
+        let entry = &mut self.entries[index];
+        if let Some(new_name) = changes.rename {
+            entry.name = new_name.trim().to_string();
+        }
+        if let Some(username) = changes.username {
+            entry.username = username;
+        }
+        if let Some(url) = changes.url {
+            entry.url = url;
+        }
+        if let Some(notes) = changes.notes {
+            entry.notes = notes;
+        }
+        if let Some(password) = changes.password {
+            entry.set_password(password);
+        }
+        entry.updated_at = now;
+        Ok(entry)
+    }
+
+    /// Menghapus entri bernama `name`; password-nya ditimpa nol saat entri dibuang.
+    pub fn remove(&mut self, name: &str) -> Result<Entry, VaultError> {
+        Ok(self.entries.remove(self.position(name)?))
     }
 }
 

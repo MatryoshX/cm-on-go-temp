@@ -3,6 +3,7 @@
 // CP2: `init` (buat vault terenkripsi) dan `check` (uji membuka vault).
 // CP3: `add`, `list`, `show`, `search`, `edit`, `delete`, dan `passwd` untuk mengelola entri.
 // CP4: lokasi vault bawaan mengikuti lokasi program (lihat location.rs); `--vault` menggantinya.
+// CP5: `ui` menjalankan UI web lokal (lihat web/mod.rs).
 //
 // Konsep Rust yang muncul di sini:
 // - `#[derive(...)]` : minta Rust membuatkan kode otomatis (di sini untuk membaca argumen).
@@ -15,7 +16,8 @@
 use crate::clock;
 use crate::generator::{self, Config};
 use crate::location;
-use crate::vault::{self, Entry, KdfParams, Vault, VaultData};
+use crate::vault::{self, Changes, Entry, KdfParams, Vault, VaultData, MIN_MASTER_PASSWORD_CHARS};
+use crate::web;
 use clap::{Args, Parser, Subcommand};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -23,7 +25,6 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
-const MIN_MASTER_PASSWORD_CHARS: usize = 12;
 const MASTER_PROMPT: &str = "Master password: ";
 
 #[derive(Parser)]
@@ -65,6 +66,8 @@ enum Command {
     Delete(DeleteArgs),
     /// Ganti master password
     Passwd,
+    /// Jalankan UI web lokal di 127.0.0.1 dan buka di browser
+    Ui(UiArgs),
 }
 
 #[derive(Args)]
@@ -110,6 +113,13 @@ struct InitArgs {
     /// Target lama membuka vault (milidetik); dipakai untuk mengukur parameter Argon2id
     #[arg(long, value_name = "MS", default_value_t = 1000)]
     target_ms: u64,
+}
+
+#[derive(Args)]
+struct UiArgs {
+    /// Jangan buka browser; alamat lengkap dicetak di terminal
+    #[arg(long)]
+    no_open: bool,
 }
 
 /// Cara mengisi password entri: diketik di prompt tersembunyi, atau dibuat acak.
@@ -204,6 +214,7 @@ pub fn run() -> ExitCode {
         Command::Edit(args) => vault.and_then(|path| run_edit(&path, args)),
         Command::Delete(args) => vault.and_then(|path| run_delete(&path, &args)),
         Command::Passwd => vault.and_then(|path| run_passwd(&path)),
+        Command::Ui(args) => vault.and_then(|path| run_ui(path, &args)),
     };
     match hasil {
         Ok(()) => ExitCode::SUCCESS,
@@ -396,6 +407,8 @@ fn choose_password(args: &GenerateArgs) -> Result<Zeroizing<String>, String> {
 fn run_add(vault_path: &Path, args: AddArgs) -> Result<(), String> {
     let name = args.name.trim().to_string();
     modify_vault(vault_path, |data| {
+        // Diperiksa sebelum prompt agar tidak meminta password untuk nama yang pasti ditolak;
+        // `add` memeriksa lagi.
         data.check_name(&name, None)?;
         let password = choose_password(&args.generate)?;
         let entry = Entry::new(
@@ -406,7 +419,7 @@ fn run_add(vault_path: &Path, args: AddArgs) -> Result<(), String> {
             args.notes,
             clock::now_unix(),
         );
-        data.entries.push(entry);
+        data.add(entry)?;
         let mut pesan = format!("Entri ditambahkan: {name}");
         if args.generate.generate {
             pesan.push_str(&format!(
@@ -432,34 +445,24 @@ fn run_edit(vault_path: &Path, args: EditArgs) -> Result<(), String> {
         );
     }
     modify_vault(vault_path, |data| {
+        // Diperiksa sebelum prompt password; `update` memeriksa lagi.
         let index = data.position(&args.name)?;
         if let Some(new_name) = &args.rename {
             data.check_name(new_name.trim(), Some(index))?;
         }
-        // Semua pemeriksaan dan prompt selesai sebelum entri disentuh.
-        let new_password = if changes_password {
+        let password = if changes_password {
             Some(choose_password(&args.generate)?)
         } else {
             None
         };
-
-        let entry = &mut data.entries[index];
-        if let Some(new_name) = args.rename {
-            entry.name = new_name.trim().to_string();
-        }
-        if let Some(username) = args.username {
-            entry.username = username;
-        }
-        if let Some(url) = args.url {
-            entry.url = url;
-        }
-        if let Some(notes) = args.notes {
-            entry.notes = notes;
-        }
-        if let Some(password) = new_password {
-            entry.set_password(password);
-        }
-        entry.updated_at = clock::now_unix();
+        let changes = Changes {
+            rename: args.rename,
+            username: args.username,
+            url: args.url,
+            notes: args.notes,
+            password,
+        };
+        let entry = data.update(&args.name, changes, clock::now_unix())?;
         Ok(format!("Entri diubah: {}", entry.name))
     })
 }
@@ -476,12 +479,11 @@ fn confirm(question: &str) -> Result<bool, String> {
 
 fn run_delete(vault_path: &Path, args: &DeleteArgs) -> Result<(), String> {
     modify_vault(vault_path, |data| {
-        let index = data.position(&args.name)?;
-        let name = data.entries[index].name.clone();
+        let name = data.entries[data.position(&args.name)?].name.clone();
         if !args.yes && !confirm(&format!("Hapus entri '{name}' secara permanen?"))? {
             return Err("dibatalkan; tidak ada yang dihapus".to_string());
         }
-        data.entries.remove(index);
+        data.remove(&name)?;
         Ok(format!("Entri dihapus: {name}"))
     })
 }
@@ -511,13 +513,12 @@ fn run_show(vault_path: &Path, args: &ShowArgs) -> Result<(), String> {
     Ok(())
 }
 
-/// Tabel ringkas (tanpa password), diurutkan menurut nama.
-fn print_entries(mut entries: Vec<&Entry>, none_message: &str) {
+/// Tabel ringkas (tanpa password); urutan menurut `VaultData::search`.
+fn print_entries(entries: Vec<&Entry>, none_message: &str) {
     if entries.is_empty() {
         println!("{none_message}");
         return;
     }
-    entries.sort_by_key(|e| e.name.to_lowercase());
     let name_w = entries
         .iter()
         .map(|e| e.name.chars().count())
@@ -545,7 +546,7 @@ fn print_entries(mut entries: Vec<&Entry>, none_message: &str) {
 fn run_list(vault_path: &Path) -> Result<(), String> {
     let (vault, _) = open_vault(vault_path, MASTER_PROMPT)?;
     print_entries(
-        vault.data.entries.iter().collect(),
+        vault.data.search(""),
         "Vault masih kosong. Tambah entri dengan: cm add NAMA",
     );
     Ok(())
@@ -572,6 +573,12 @@ fn run_passwd(vault_path: &Path) -> Result<(), String> {
         "Salinan vault lama yang pernah kamu simpan di tempat lain tetap memakai password lama."
     );
     Ok(())
+}
+
+/// Vault harus sudah ada; master password dimasukkan di halaman web, bukan di terminal.
+fn run_ui(vault_path: PathBuf, args: &UiArgs) -> Result<(), String> {
+    ensure_vault_exists(&vault_path)?;
+    web::serve(vault_path, !args.no_open)
 }
 
 #[cfg(test)]

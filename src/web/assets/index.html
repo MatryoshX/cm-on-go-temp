@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cm - Credential Manager</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+
+<main id="unlock-view">
+  <h1>cm</h1>
+  <p>Masukkan master password untuk membuka vault.</p>
+  <form id="unlock-form">
+    <input id="master" type="password" autocomplete="off" required autofocus>
+    <button id="unlock-button">Buka</button>
+  </form>
+  <p id="unlock-error" class="error" role="alert"></p>
+</main>
+
+<div id="app-view" hidden>
+  <header>
+    <input id="search" type="search" placeholder="Cari nama, username, URL, catatan" autocomplete="off">
+    <button id="btn-add">Tambah</button>
+    <button id="btn-gen">Generator</button>
+    <button id="btn-passwd">Ganti master password</button>
+    <button id="btn-quit">Kunci dan keluar</button>
+  </header>
+  <p id="status" role="status"></p>
+  <div class="columns">
+    <section>
+      <table id="list">
+        <thead><tr><th>Nama</th><th>Username</th><th>URL</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="count"></p>
+    </section>
+    <section>
+      <div id="detail" class="panel" hidden>
+        <h2 id="d-name"></h2>
+        <dl>
+          <dt>Username</dt><dd id="d-username"></dd>
+          <dt>Password</dt>
+          <dd><span id="d-password"></span>
+            <button id="d-reveal">Tampilkan</button>
+            <button id="d-copy">Salin</button></dd>
+          <dt>URL</dt><dd id="d-url"></dd>
+          <dt>Catatan</dt><dd id="d-notes"></dd>
+          <dt>Dibuat</dt><dd id="d-created"></dd>
+          <dt>Diubah</dt><dd id="d-updated"></dd>
+        </dl>
+        <button id="d-edit">Ubah</button>
+        <button id="d-delete">Hapus</button>
+      </div>
+
+      <form id="form" class="panel" hidden>
+        <h2 id="f-title"></h2>
+        <label>Nama <input id="f-name" required maxlength="100" autocomplete="off"></label>
+        <label>Username <input id="f-username" autocomplete="off"></label>
+        <label>Password
+          <input id="f-password" type="password" autocomplete="new-password">
+        </label>
+        <div>
+          <button type="button" id="f-generate">Buat acak</button>
+          <button type="button" id="f-show">Lihat</button>
+        </div>
+        <label>URL <input id="f-url" autocomplete="off"></label>
+        <label>Catatan (jangan isi rahasia) <textarea id="f-notes" rows="3"></textarea></label>
+        <button type="submit">Simpan</button>
+        <button type="button" id="f-cancel">Batal</button>
+      </form>
+
+      <form id="passwd" class="panel" hidden>
+        <h2>Ganti master password</h2>
+        <label>Master password saat ini <input id="p-current" type="password" autocomplete="off" required></label>
+        <label>Master password baru (minimal 12 karakter) <input id="p-new" type="password" autocomplete="new-password" required></label>
+        <label>Ulangi master password baru <input id="p-repeat" type="password" autocomplete="new-password" required></label>
+        <button type="submit">Ganti</button>
+        <button type="button" id="p-cancel">Batal</button>
+      </form>
+
+      <form id="generator" class="panel" hidden>
+        <h2>Generator</h2>
+        <label>Jenis
+          <select id="g-kind">
+            <option value="password">Password</option>
+            <option value="pin">PIN</option>
+          </select>
+        </label>
+        <label>Panjang <input id="g-length" type="number" min="4" max="256" value="20"></label>
+        <label class="check"><input id="g-lower" type="checkbox" checked> huruf kecil</label>
+        <label class="check"><input id="g-upper" type="checkbox" checked> huruf besar</label>
+        <label class="check"><input id="g-digits" type="checkbox" checked> angka</label>
+        <label class="check"><input id="g-symbols" type="checkbox" checked> simbol</label>
+        <label class="check"><input id="g-typing" type="checkbox"> Mudah diketik (tanpa 0 O 1 l I, per 4 karakter)</label>
+        <button type="submit">Buat</button>
+        <output id="g-result"></output>
+        <p id="g-info"></p>
+        <button type="button" id="g-copy" hidden>Salin</button>
+      </form>
+    </section>
+  </div>
+</div>
+
+</body>
+</html>

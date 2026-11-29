@@ -73,3 +73,72 @@ fn pencarian_mencakup_semua_field_kecuali_password() {
     assert_eq!(d.search("catatan").len(), 2); // catatan
     assert!(d.search("rahasia-uji").is_empty()); // password tidak dicari
 }
+
+#[test]
+fn pencarian_diurutkan_menurut_nama_dan_kosong_berarti_semua() {
+    let d = data(vec![
+        entry("zebra", "a"),
+        entry("Apel", "b"),
+        entry("mangga", "c"),
+    ]);
+    let names: Vec<&str> = d.search("").iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["Apel", "mangga", "zebra"]);
+}
+
+#[test]
+fn tambah_menolak_nama_ganda() {
+    let mut d = data(vec![entry("Bank", "a")]);
+    d.add(entry("Email", "b")).unwrap();
+    assert!(matches!(
+        d.add(entry("bank", "c")),
+        Err(VaultError::EntryExists(_))
+    ));
+    assert_eq!(d.entries.len(), 2);
+}
+
+#[test]
+fn ubah_menerapkan_perubahan_dan_waktu() {
+    let mut d = data(vec![entry("Bank", "budi")]);
+    let changes = Changes {
+        rename: Some("  Bank Utama ".to_string()),
+        username: Some(String::new()),
+        password: Some(Zeroizing::new("baru-sekali".to_string())),
+        ..Changes::default()
+    };
+    let e = d.update("bank", changes, 500).unwrap();
+    assert_eq!(e.name, "Bank Utama");
+    assert_eq!(e.username, "");
+    assert_eq!(e.url, "https://contoh.test"); // tidak disebut = tidak berubah
+    assert_eq!(e.password, "baru-sekali");
+    assert_eq!((e.created_at, e.updated_at), (100, 500));
+}
+
+#[test]
+fn ubah_yang_gagal_tidak_mengubah_apa_pun() {
+    let mut d = data(vec![entry("Bank", "a"), entry("Email", "b")]);
+    let changes = Changes {
+        rename: Some("email".to_string()),
+        username: Some("lain".to_string()),
+        ..Changes::default()
+    };
+    assert!(matches!(
+        d.update("Bank", changes, 500),
+        Err(VaultError::EntryExists(_))
+    ));
+    assert_eq!(
+        (d.entries[0].username.as_str(), d.entries[0].updated_at),
+        ("a", 100)
+    );
+    assert!(matches!(
+        d.update("sosmed", Changes::default(), 500),
+        Err(VaultError::EntryNotFound(_))
+    ));
+}
+
+#[test]
+fn hapus_entri() {
+    let mut d = data(vec![entry("Bank", "a"), entry("Email", "b")]);
+    assert_eq!(d.remove("BANK").unwrap().name, "Bank");
+    assert_eq!(d.entries.len(), 1);
+    assert!(d.remove("bank").is_err());
+}

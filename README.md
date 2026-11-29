@@ -4,7 +4,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP4** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, dan build portabel untuk USB). UI web lokal menyusul di CP5.
+**Status saat ini: CP5** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, dan UI web lokal `cm ui`). Pengerasan (auto-lock, auto-clear clipboard, QR code, export) menyusul di CP6.
 
 ## Dokumen penting
 
@@ -19,6 +19,7 @@ Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 | `scripts/build.ps1` | Membangun `cm.exe` release dan menyusun `dist\USB\` (program, README.txt, checksum) |
 | `scripts/usb-readme.txt` | Sumber `README.txt` yang ikut ke flashdisk |
 | `scripts/verify-cp4.ps1` | Skrip pengecekan build portable (isi `dist\USB\`, jalan dari folder lain, vault uji) |
+| `scripts/verify-cp5.ps1` | Skrip pengecekan UI web (tes + uji keamanan server + langkah manual di browser, vault uji) |
 
 ## Pemakaian (CP1)
 
@@ -85,10 +86,27 @@ Saat mengembangkan lewat `cargo run`, vault bawaan jatuh di `target\vault\vault.
 oleh `cargo clean`. Untuk vault uji, selalu pakai `--vault` ke folder TEMP; vault sungguhan dibuat
 dengan `dist\USB\bin\cm.exe` (lihat `APPLY.md` CP4).
 
+## Pemakaian (CP5)
+
+UI web lokal untuk semua fungsi CP3 (daftar, cari, lihat, tambah, ubah, hapus, ganti master password)
+plus generator. Vault harus sudah ada (`cm init`).
+
+```powershell
+cargo run -- ui                        # server di 127.0.0.1 (port acak), browser terbuka otomatis
+cargo run -- ui --no-open              # tanpa membuka browser; alamat lengkap dicetak di terminal
+cargo run -- --vault D:\x\v.cmv ui     # pakai file vault lain
+```
+
+Dari flashdisk: `E:\bin\cm.exe ui`. Master password diketik di halaman (bukan di terminal dan bukan
+di alamat). Tutup dengan tombol **Kunci dan keluar**; itu mengunci vault dan menghentikan server.
+Halaman hanya bisa dibuka lewat alamat yang berisi token acak sesi itu; membuka alamat yang sama dari
+program lain di komputer yang sama tanpa token ditolak. Batasan keamanannya dijelaskan di `APPLY.md` CP5.
+
 ## Struktur tes
 
 Tes unit ada di file terpisah di samping modulnya: `src/<modul>/tests.rs` (untuk `src/vault/mod.rs`
-tesnya di `src/vault/tests.rs`). Pembantu tes vault ada di `src/vault/test_support.rs`.
+tesnya di `src/vault/tests.rs`, untuk `src/web/mod.rs` di `src/web/tests.rs`). Pembantu tes vault ada
+di `src/vault/test_support.rs`.
 
 ## Perintah dasar
 

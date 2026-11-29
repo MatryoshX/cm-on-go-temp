@@ -1,0 +1,22 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0 auto; max-width: 64rem; padding: 1rem; }
+button, input, select, textarea { font: inherit; padding: 0.35rem 0.6rem; }
+button { cursor: pointer; }
+header { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+header input { flex: 1 1 14rem; }
+.error { color: #c0392b; }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+@media (max-width: 48rem) { .columns { grid-template-columns: 1fr; } }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid #8884; overflow-wrap: anywhere; }
+td button { border: 0; background: none; text-decoration: underline; padding: 0; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; }
+dt { font-weight: bold; }
+dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+label { display: block; margin-bottom: 0.6rem; }
+label input:not([type="checkbox"]), textarea, select { display: block; width: 100%; box-sizing: border-box; }
+label.check { margin-bottom: 0.2rem; }
+output { display: block; margin: 0.8rem 0 0.3rem; font: 1.3rem ui-monospace, monospace; overflow-wrap: anywhere; }
+#unlock-view { max-width: 24rem; margin: 15vh auto 0; }
+#unlock-form { display: flex; gap: 0.5rem; }
+#unlock-form input { flex: 1; }

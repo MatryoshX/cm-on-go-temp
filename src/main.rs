@@ -5,6 +5,7 @@ mod clock;
 mod generator;
 mod location;
 mod vault;
+mod web;
 
 use std::process::ExitCode;
 

@@ -1,6 +1,6 @@
 [package]
 name = "cm"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 description = "Credential Manager portabel: generator password/PIN + vault terenkripsi"
 publish = false
@@ -14,6 +14,7 @@ publish = false
 # - serde, serde_json : mengubah isi vault dari/ke JSON
 # - rpassword         : membaca password dari prompt tersembunyi
 # CP3, CP4: tidak ada dependensi baru.
+# CP5: tiny_http, server HTTP sinkron kecil untuk UI web lokal (tanpa async, tanpa TLS).
 [dependencies]
 argon2 = { version = "0.5", default-features = false, features = ["alloc", "zeroize"] }
 chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
@@ -22,6 +23,7 @@ rand = "0.8"
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tiny_http = { version = "0.12", default-features = false }
 zeroize = "1"
 
 # Pustaka (termasuk Argon2id) selalu dioptimalkan, juga di build debug. Tanpa ini Argon2id di

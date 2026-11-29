@@ -222,8 +222,8 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
 | CP2 | Selesai (diverifikasi pemilik di Windows 11) | cp2 | 2026-11-26 |
 | CP2.1 | Selesai (diverifikasi pemilik di Windows 11) | cp2.1 | 2026-11-27 |
 | CP3 | Selesai (diverifikasi pemilik di Windows 11) | cp3 | 2026-11-27 |
-| CP4 | Paket dibuat, menunggu verifikasi | cp4 | 2026-11-27 |
-| CP5 | Belum | cp5 | |
+| CP4 | Selesai (diverifikasi pemilik di Windows 11) | cp4 | 2026-11-28 |
+| CP5 | Paket dibuat, menunggu verifikasi | cp5 | 2026-11-28 |
 | CP6 | Belum | cp6 | |
 | CP7 | Belum | cp7 / v1.0.0 | |
 
@@ -274,6 +274,31 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
   `scripts/usb-readme.txt`. `build.ps1` tidak pernah menyentuh `dist\USB\vault\`. Vault asli
   dibuat dengan `cm.exe` dari `dist\USB\` di flashdisk (bukan dari build debug); format vault
   berversi, jadi rilis berikutnya tetap membukanya.
+- 2026-11-28, klarifikasi CP5 (cakupan CP tidak berubah): perintah baru `cm ui [--no-open]`, modul
+  `web` (`mod.rs` server, `guard.rs` pemeriksaan Host/Origin/token, `api.rs` sesi dan endpoint,
+  `assets/` HTML/CSS/JS yang di-embed lewat `include_str!`). Server `tiny_http` 0.12.0 (fitur bawaan
+  dimatikan; dependensi turunan baru: `ascii` 1.1.0, `chunked_transfer` 1.5.0, `httpdate` 1.0.3,
+  `log` 0.4.35; versi pustaka lain di `Cargo.lock` tidak berubah) mendengarkan `127.0.0.1` pada
+  port acak dan melayani satu permintaan pada satu waktu: tanpa thread tambahan dan tanpa
+  `Arc<Mutex>` (sesi dimiliki loop server, jadi konsep itu tidak diperlukan). Browser dibuka lewat
+  `rundll32 url.dll,FileProtocolHandler` (bawaan Windows, tanpa dependensi); bila tidak dibuka
+  (`--no-open` atau gagal), alamat lengkap dicetak. Token sesi acak 256 bit (`OsRng`) dibawa di
+  bagian `#` alamat awal (tidak dikirim ke server dan tidak masuk Referer), dipindah halaman ke
+  `sessionStorage`, dan dikirim di header `X-CM-Token` pada setiap panggilan API; bukan cookie
+  (dikirim otomatis dari situs lain) dan bukan query string (masuk riwayat). Host harus
+  `127.0.0.1:PORT` atau `localhost:PORT` (melawan DNS rebinding), Origin bila ada harus sama dengan
+  Host (melawan CSRF), CSP ketat (`default-src 'none'`; skrip, gaya, dan koneksi hanya dari server
+  sendiri), `Cache-Control: no-store`. Halaman statis tidak berisi rahasia sehingga disajikan tanpa
+  token, tetapi tetap lewat pemeriksaan Host. Semua panggilan API memakai POST + JSON. Master
+  password hanya dikirim di badan POST `/api/unlock` dan ditahan di memori (`Zeroizing`) selama sesi,
+  karena setiap penyimpanan membuat salt baru sehingga kunci Argon2id harus diturunkan ulang;
+  format vault tetap versi 1. Daftar dan detail entri tidak memuat password; password hanya keluar
+  lewat `/api/password` atas permintaan. Penyimpanan yang gagal mengunci sesi kembali. Logika
+  tambah/ubah/hapus/cari dipindah ke `VaultData` (`add`, `update`, `remove`, `search` yang terurut)
+  dan dipakai bersama CLI dan web; `MIN_MASTER_PASSWORD_CHARS` pindah ke modul `vault`. `passwd`
+  tersedia di browser dengan meminta password saat ini sekali lagi. UI tidak membuat vault baru
+  (`cm init` tetap lewat CLI karena kalibrasi Argon2id harus dijalankan cm.exe release). Auto-lock,
+  auto-clear clipboard, jeda percobaan salah, dan QR tetap di CP6.
 
 ## 14. Glosarium singkat
 

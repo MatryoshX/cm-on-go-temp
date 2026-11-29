@@ -15,10 +15,10 @@ mod entry;
 mod format;
 mod storage;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 
 pub use crypto::calibrate;
-pub use entry::Entry;
+pub use entry::{Changes, Entry};
 pub use format::{KdfParams, VERSION as FORMAT_VERSION};
 
 use crate::clock;
@@ -30,6 +30,9 @@ use std::fmt;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use zeroize::Zeroizing;
+
+/// Panjang minimum master password baru (dipakai CLI dan UI web).
+pub const MIN_MASTER_PASSWORD_CHARS: usize = 12;
 
 #[derive(Debug)]
 pub enum VaultError {
