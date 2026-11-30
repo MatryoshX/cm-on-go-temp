@@ -153,3 +153,57 @@ fn ganti_password_mematikan_password_lama_di_vault_dan_bak() {
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn export_dibuka_dengan_password_export_dan_tidak_menimpa() {
+    const EXPORT: &str = "password-export-4321";
+    let dir = scratch_dir("vault-export");
+    let path = dir.join("vault.cmv");
+    let file = dir.join("salinan.cmx");
+
+    create(&path, PASSWORD, FAST).unwrap();
+    let mut vault = open(&path, PASSWORD).unwrap();
+    vault.data.entries.push(sample_entry());
+    export(&file, EXPORT, &vault).unwrap();
+
+    // Password export berbeda dari master; master password tidak membuka file export.
+    assert!(open(&file, PASSWORD).is_err());
+    let copy = open(&file, EXPORT).unwrap();
+    assert_eq!(copy.data.entries.len(), 1);
+    assert_eq!(copy.data.entries[0].password, "rahasia-uji");
+    assert_eq!(copy.params.iterations, vault.params.iterations);
+
+    // Tidak menimpa, dan tidak meninggalkan file sementara atau .bak.
+    assert!(matches!(
+        export(&file, EXPORT, &vault),
+        Err(VaultError::AlreadyExists(_))
+    ));
+    assert!(!dir.join("salinan.cmx.tmp").exists() && !dir.join("salinan.cmx.bak").exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn password_salah_berulang_memicu_jeda_dan_berhasil_mereset() {
+    let dir = scratch_dir("vault-throttle");
+    let path = dir.join("vault.cmv");
+    create(&path, PASSWORD, FAST).unwrap();
+
+    for _ in 0..2 {
+        assert!(matches!(
+            open_throttled(&path, "salah-salah-salah"),
+            Err(VaultError::WrongPasswordOrCorrupt)
+        ));
+    }
+    // Berhasil di sela-sela mereset hitungan.
+    assert!(open_throttled(&path, PASSWORD).is_ok());
+    for _ in 0..3 {
+        let _ = open_throttled(&path, "salah-salah-salah");
+    }
+    // Setelah tiga kali salah berturut-turut, password yang benar pun ditolak selama jeda.
+    assert!(matches!(
+        open_throttled(&path, PASSWORD),
+        Err(VaultError::TooManyAttempts(_))
+    ));
+    assert!(check_delay(&path).is_err());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

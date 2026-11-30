@@ -1,7 +1,18 @@
 use super::*;
+use crate::clipboard::test_support::Fake;
 use crate::vault::test_support::{scratch_dir, FAST};
 
 const MASTER: &str = "master-uji-12345";
+
+/// Sesi dengan clipboard palsu; isinya bisa diperiksa lewat `Fake` yang dikembalikan.
+fn new_session(path: PathBuf) -> (Session, Fake) {
+    let fake = Fake::default();
+    let clipboard = Clipboard::with_board(Box::new(fake.clone()), Duration::from_secs(20));
+    (
+        Session::new(path, clipboard, Duration::from_secs(300)),
+        fake,
+    )
+}
 
 fn call(session: &mut Session, endpoint: &str, body: Value) -> Reply {
     session.handle(endpoint, body.to_string().as_bytes())
@@ -12,7 +23,7 @@ fn locked_session(name: &str) -> (Session, PathBuf) {
     let dir = scratch_dir(name);
     let path = dir.join("vault.cmv");
     vault::create(&path, MASTER, FAST).unwrap();
-    (Session::new(path), dir)
+    (new_session(path).0, dir)
 }
 
 fn unlocked_session(name: &str) -> (Session, PathBuf) {
@@ -146,7 +157,7 @@ fn permintaan_rusak_ditolak_dengan_pesan_umum() {
 
 #[test]
 fn generator_password_dan_pin() {
-    let mut session = Session::new(PathBuf::from("tidak-dipakai.cmv"));
+    let mut session = new_session(PathBuf::from("tidak-dipakai.cmv")).0;
     let semua = json!({ "length": 16, "lower": true, "upper": true, "digits": true, "symbols": true, "no_ambiguous": true, "group": 4 });
     let reply = call(&mut session, "/api/generate", semua);
     let password = reply.body["password"].as_str().unwrap();
@@ -221,5 +232,98 @@ fn ganti_master_password_dan_vault_serta_bak_ikut_berubah() {
         assert!(vault::open(&file, MASTER).is_err());
     }
     assert_eq!(vault::open(&path, BARU).unwrap().data.entries.len(), 2);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn buka_memberi_tahu_batas_idle() {
+    let (mut session, dir) = locked_session("api-idle");
+    let reply = call(&mut session, "/api/unlock", json!({ "password": MASTER }));
+    assert_eq!(reply.body["idle_seconds"], 300);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn salin_lewat_server_dan_dibersihkan_otomatis() {
+    let dir = scratch_dir("api-salin");
+    let path = dir.join("vault.cmv");
+    vault::create(&path, MASTER, FAST).unwrap();
+    let (mut session, board) = new_session(path);
+
+    // Terkunci: tidak boleh menyalin apa pun.
+    let reply = call(&mut session, "/api/copy", json!({ "text": "x" }));
+    assert_eq!((reply.status, board.0.borrow().is_none()), (401, true));
+
+    call(&mut session, "/api/unlock", json!({ "password": MASTER }));
+    add(&mut session, "bank", "rahasia-satu");
+    let reply = call(&mut session, "/api/copy", json!({ "name": "BANK" }));
+    assert_eq!(
+        (reply.status, reply.body["clear_seconds"].as_u64()),
+        (200, Some(20))
+    );
+    assert_eq!(board.0.borrow().as_deref(), Some("rahasia-satu"));
+    assert!(!reply.body.to_string().contains("rahasia"));
+
+    let reply = call(
+        &mut session,
+        "/api/copy",
+        json!({ "text": "dari-generator" }),
+    );
+    assert_eq!(reply.status, 200);
+    assert_eq!(board.0.borrow().as_deref(), Some("dari-generator"));
+
+    // Harus tepat salah satu dari `name` atau `text`; nama yang tidak ada ditolak.
+    for body in [json!({}), json!({ "name": "bank", "text": "x" })] {
+        assert_eq!(call(&mut session, "/api/copy", body).status, 400);
+    }
+    assert_eq!(
+        call(&mut session, "/api/copy", json!({ "name": "tidak-ada" })).status,
+        404
+    );
+
+    // Waktunya tiba: dibersihkan. Mengunci juga membersihkan clipboard yang masih berisi salinan.
+    let due = session.clipboard_due().unwrap();
+    session.tick(due);
+    assert!(board.0.borrow().is_none());
+    call(&mut session, "/api/copy", json!({ "text": "lagi" }));
+    call(&mut session, "/api/quit", json!({}));
+    assert!(board.0.borrow().is_none());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn qr_berisi_password_saja_dan_butuh_vault_terbuka() {
+    let (mut session, dir) = locked_session("api-qr");
+    assert_eq!(
+        call(&mut session, "/api/qr", json!({ "name": "bank" })).status,
+        401
+    );
+    call(&mut session, "/api/unlock", json!({ "password": MASTER }));
+    add(&mut session, "bank", "rahasia-satu");
+
+    let reply = call(&mut session, "/api/qr", json!({ "name": "bank" }));
+    let width = reply.body["width"].as_u64().unwrap() as usize;
+    let dark = reply.body["dark"].as_str().unwrap();
+    assert_eq!(dark.len(), width * width);
+    assert_eq!(dark, qr::modules("rahasia-satu").unwrap().1);
+    assert_eq!(
+        call(&mut session, "/api/qr", json!({ "name": "x" })).status,
+        404
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn password_salah_berulang_menghasilkan_429_lalu_berhasil_setelah_reset() {
+    let (mut session, dir) = locked_session("api-jeda");
+    let salah = json!({ "password": "salah-sengaja-123" });
+    for _ in 0..2 {
+        assert_eq!(call(&mut session, "/api/unlock", salah.clone()).status, 401);
+    }
+    assert_eq!(call(&mut session, "/api/unlock", salah.clone()).status, 401);
+    // Kesalahan ketiga memicu jeda: password yang benar pun ditolak dengan 429 sementara itu.
+    let reply = call(&mut session, "/api/unlock", json!({ "password": MASTER }));
+    assert_eq!(reply.status, 429);
+    assert!(reply.body["error"].as_str().unwrap().contains("detik"));
     std::fs::remove_dir_all(&dir).unwrap();
 }

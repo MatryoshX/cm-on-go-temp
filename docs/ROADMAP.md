@@ -223,8 +223,8 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
 | CP2.1 | Selesai (diverifikasi pemilik di Windows 11) | cp2.1 | 2026-11-27 |
 | CP3 | Selesai (diverifikasi pemilik di Windows 11) | cp3 | 2026-11-27 |
 | CP4 | Selesai (diverifikasi pemilik di Windows 11) | cp4 | 2026-11-28 |
-| CP5 | Paket dibuat, menunggu verifikasi | cp5 | 2026-11-28 |
-| CP6 | Belum | cp6 | |
+| CP5 | Selesai (diverifikasi pemilik di Windows 11) | cp5 | 2026-11-29 |
+| CP6 | Paket dibuat, menunggu verifikasi | cp6 | 2026-11-30 |
 | CP7 | Belum | cp7 / v1.0.0 | |
 
 ## 13. Catatan perubahan roadmap
@@ -299,6 +299,54 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
   tersedia di browser dengan meminta password saat ini sekali lagi. UI tidak membuat vault baru
   (`cm init` tetap lewat CLI karena kalibrasi Argon2id harus dijalankan cm.exe release). Auto-lock,
   auto-clear clipboard, jeda percobaan salah, dan QR tetap di CP6.
+- 2026-11-30, klarifikasi CP6 (cakupan CP tidak berubah): modul baru `clipboard` (`arboard`; trait
+  `Board` supaya logika pembersihan bisa dites dengan clipboard palsu), `qr` (`qrcode`), dan
+  `vault/throttle`; tambahan di `vault` (`export`, `open_throttled`, `VaultData::merge`) dan
+  `web` (endpoint `/api/copy` dan `/api/qr`, loop server dengan batas waktu). Tidak ada thread:
+  CLI memakai `sleep`, server memakai `recv_timeout` sampai kejadian terjadwal berikutnya.
+  Auto-lock: hanya relevan untuk `cm ui` karena perintah CLI lain sekali jalan dan tidak menahan
+  vault. Tanpa panggilan API berizin (token benar) selama `--idle-minutes` (bawaan 5, 1 sampai
+  120), vault dikunci (master password dan isi ditimpa nol), clipboard dibersihkan, dan server
+  BERHENTI (bukan hanya kembali ke layar buka), supaya tab yang ditinggalkan tidak menyisakan
+  proses; halaman juga membersihkan dirinya sendiri dengan hitungan yang sama. Permintaan tanpa
+  token atau berasal dari Host/Origin asing tidak menunda penguncian. Ctrl+C mematikan proses
+  tanpa menjalankan zeroize (tidak ada penangan sinyal; itu butuh `unsafe` atau pustaka baru);
+  memori dikembalikan ke sistem operasi tanpa ditimpa nol, dan clipboard tidak dibersihkan.
+  Clipboard: tombol Salin di UI kini memanggil server (`/api/copy`), bukan `navigator.clipboard`,
+  agar bisa dikecualikan dari riwayat dan cloud clipboard Windows (`exclude_from_history` dan
+  `exclude_from_cloud`) dan dibersihkan (bawaan 20 detik, `--clear-seconds`). `show --copy` di CLI
+  menahan program sampai waktunya (`--timeout`). Clipboard hanya dikosongkan bila isinya masih sama
+  dengan yang disalin. Tidak dijamin: program lain yang sudah membaca clipboard, riwayat bila
+  pengecualian diabaikan aplikasi lain, dan pembersihan bila proses dihentikan paksa. Password
+  tampil sementara: `show --reveal` menunggu 15 detik lalu membersihkan layar (`cls`); UI
+  menyembunyikan dalam 15 detik. Bila keluaran bukan terminal (pipe atau file) tidak ada
+  penantian dan layar tidak dibersihkan. "Mode huruf besar" ditafsirkan sebagai tampilan besar di
+  UI (huruf besar, jarak tiap 4 karakter, angka dan simbol berwarna); terminal tidak bisa diperbesar
+  oleh program, jadi di CLI padanannya `--reveal --group N`. QR: berisi password saja,
+  digambar lokal (terminal: karakter blok untuk terminal gelap; UI: kanvas hitam-putih), hilang
+  setelah 30 detik (layar dibersihkan atau kanvas disembunyikan). Export memakai format vault
+  berversi yang sama (header, Argon2id, XChaCha20-Poly1305 dengan header sebagai AAD) dengan
+  password export tersendiri (minimal 12 karakter dan berbeda dari master), jadi tidak ada kripto
+  atau format baru (aturan 1 dan 6) dan file export bisa dibuka dengan `--vault`; ekstensi saran
+  `.cmx` (masuk `.gitignore`), tidak pernah menimpa file yang ada, dan dibaca ulang untuk
+  verifikasi setelah ditulis. Import menggabungkan: nama yang sudah ada dilewati (atau diganti
+  dengan `--replace`), menampilkan ringkasan dan meminta konfirmasi (`--yes` melewatinya), dan
+  tidak menyentuh vault bila gagal. Jeda: dua kesalahan pertama bebas, mulai ketiga berturut-turut
+  jeda 2, 4, 8, 16, 32, lalu 60 detik, dicatat di `<vault>.fail` (dua angka), dipakai CLI dan UI
+  (HTTP 429), dihapus saat berhasil; hanya mencegah salah ketik berulang, bukan serangan offline
+  pada salinan file vault, dan berkas `.fail` bisa dihapus. Penawaran "simpan password" browser:
+  kolom rahasia di UI berupa input teks yang disamarkan CSS (`-webkit-text-security`), bukan
+  `type="password"`; bila browser tidak mendukung CSS itu, halaman kembali ke `type="password"`.
+  Browser tidak bisa dipaksa: pengaturan manajer password browser tetap yang berkuasa. Dependensi:
+  `arboard` 3.7.0 dan `qrcode` 0.14.1, keduanya `default-features = false` (tanpa pustaka
+  gambar); di Windows hanya `clipboard-win` 5.4.3 dan `error-code` 3.4.0 yang ikut (`log` dan
+  `windows-sys` sudah ada); paket lain yang masuk ke `Cargo.lock` hanya dipakai di Linux/macOS.
+  Setiap simpan di UI masih memakan waktu buka vault (Argon2id); usulan perbaikan tanpa mengubah
+  format (menahan kunci turunan selama sesi dan memakai salt yang sama dengan nonce baru) tidak
+  dikerjakan di CP6 dan dicatat untuk CP tambahan bila diinginkan. Perbaikan `scripts/verify-cp5.ps1`:
+  langkah yang membutuhkan ketikan tidak lagi menangkap keluaran (prompt dan pesan error tampil),
+  dinilai dari kode keluar. Ukuran CP6 melebihi perkiraan: sekitar 635 baris efektif di luar tes
+  dan dokumen (perkiraan 400), terutama CLI, clipboard, dan JavaScript UI.
 
 ## 14. Glosarium singkat
 

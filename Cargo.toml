@@ -1,6 +1,6 @@
 [package]
 name = "cm"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 description = "Credential Manager portabel: generator password/PIN + vault terenkripsi"
 publish = false
@@ -15,10 +15,15 @@ publish = false
 # - rpassword         : membaca password dari prompt tersembunyi
 # CP3, CP4: tidak ada dependensi baru.
 # CP5: tiny_http, server HTTP sinkron kecil untuk UI web lokal (tanpa async, tanpa TLS).
+# CP6: arboard (clipboard Windows; fitur bawaan "image-data" dimatikan karena hanya teks yang
+#      disalin, sehingga pustaka gambar tidak ikut), qrcode (QR code; fitur bawaan "image" dan
+#      "svg" dimatikan karena QR digambar sendiri oleh terminal dan halaman web).
 [dependencies]
+arboard = { version = "3", default-features = false }
 argon2 = { version = "0.5", default-features = false, features = ["alloc", "zeroize"] }
 chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
 clap = { version = "4", features = ["derive"] }
+qrcode = { version = "0.14", default-features = false }
 rand = "0.8"
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }

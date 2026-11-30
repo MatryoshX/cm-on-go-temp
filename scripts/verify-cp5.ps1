@@ -9,8 +9,12 @@
 #   MASTER BARU : misalnya "uji-baru-67890"  (minimal 12 karakter, harus beda dari MASTER UJI)
 # JANGAN pakai password aslimu. Password diketik di prompt tersembunyi atau di halaman web dan
 # tidak pernah dibaca skrip. Di terminal skrip meminta: MASTER UJI dua kali (BAGIAN 1, membuat
-# vault), lalu di BAGIAN 3 MASTER UJI (harus ditolak), MASTER BARU (harus berhasil), dan
-# MASTER UJI lagi untuk file .bak (harus ditolak). Di BAGIAN 2 kamu mengetiknya di halaman web.
+# vault), lalu di BAGIAN 3 MASTER UJI (harus ditolak), MASTER BARU tiga kali (list, show, show;
+# semuanya harus berhasil kecuali yang terakhir), dan MASTER UJI lagi untuk file .bak (harus
+# ditolak). Di BAGIAN 2 kamu mengetiknya di halaman web.
+#
+# Langkah yang membutuhkan ketikanmu TIDAK menangkap keluaran: prompt dan pesan error program
+# tampil apa adanya, dan hasilnya dinilai dari kode keluar.
 #
 # Bagian 1 : tes otomatis + uji keamanan server (tanpa membuka vault; hanya password SALAH
 #            yang dikirim, yaitu teks tetap "salah-sengaja-123").
@@ -199,15 +203,22 @@ Langkah 'BAGIAN 3 - LANGKAH 1: buka dengan MASTER UJI (yang LAMA); harus ditolak
 & $exe --vault $vault list
 Lapor ($LASTEXITCODE -ne 0) 'master password lama tidak lagi membuka vault'
 
-Langkah 'BAGIAN 3 - LANGKAH 2: baca vault dari CLI. Ketik MASTER BARU.'
-$teks | ForEach-Object { Write-Host $_ }
-$teksGabung = $teks -join "`n"
-Lapor (($LASTEXITCODE -eq 0) -and ($teksGabung -match 'contoh-web') -and ($teksGabung -match 'budi-baru')) 'CLI membaca entri yang disimpan lewat browser (nama contoh-web, username budi-baru)'
-Lapor ($teksGabung -notmatch 'sementara') 'entri yang dihapus di browser sudah hilang'
+Langkah 'BAGIAN 3 - LANGKAH 2: baca vault dari CLI. Ketik MASTER BARU. Daftar tampil apa adanya.'
+Write-Host '   (Periksa sendiri: ada contoh-web dengan username budi-baru, dan tidak ada "sementara".)'
+& $exe --vault $vault list
+Lapor ($LASTEXITCODE -eq 0) 'master password baru membuka vault (kode keluar 0)'
+
+Langkah 'BAGIAN 3 - LANGKAH 3: tampilkan contoh-web. Ketik MASTER BARU lagi.'
+& $exe --vault $vault show contoh-web
+Lapor ($LASTEXITCODE -eq 0) 'entri contoh-web yang disimpan lewat browser ada di vault'
+
+Langkah 'BAGIAN 3 - LANGKAH 4: tampilkan "sementara" (dihapus di browser); harus tidak ada. Ketik MASTER BARU lagi.'
+& $exe --vault $vault show sementara
+Lapor ($LASTEXITCODE -ne 0) 'entri sementara yang dihapus di browser sudah hilang'
 Lapor (Test-Path ($vault + '.bak')) 'file cadangan .bak ada'
 Lapor (-not (Test-Path ($vault + '.tmp'))) 'tidak ada file .tmp yang tertinggal'
 
-Langkah 'BAGIAN 3 - LANGKAH 3: buka file .bak dengan MASTER UJI (yang LAMA); harus ditolak.'
+Langkah 'BAGIAN 3 - LANGKAH 5: buka file .bak dengan MASTER UJI (yang LAMA); harus ditolak.'
 & $exe --vault ($vault + '.bak') check
 Lapor ($LASTEXITCODE -ne 0) 'file .bak juga tidak bisa dibuka dengan password lama'
 

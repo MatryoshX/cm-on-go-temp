@@ -40,3 +40,13 @@ fn aset_tidak_memakai_innerhtml() {
     // Isi entri (catatan, URL, nama) tidak dipercaya; hanya textContent yang dipakai.
     assert!(!ASSETS[1].2.contains("innerHTML"));
 }
+
+#[test]
+fn kolom_rahasia_di_markup_bukan_type_password() {
+    // Browser menawarkan menyimpan password hanya dari kolom type="password"; app.js
+    // mengembalikannya ke type="password" bila browser tidak bisa menyamarkan lewat CSS.
+    let html = ASSETS[0].2;
+    assert!(!html.contains("type=\"password\""));
+    assert!(html.matches("class=\"secret\"").count() >= 5);
+    assert!(ASSETS[2].2.contains("-webkit-text-security"));
+}

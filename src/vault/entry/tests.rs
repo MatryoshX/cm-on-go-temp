@@ -142,3 +142,36 @@ fn hapus_entri() {
     assert_eq!(d.entries.len(), 1);
     assert!(d.remove("bank").is_err());
 }
+
+#[test]
+fn gabung_menambah_yang_baru_dan_melewati_yang_bentrok() {
+    let mut d = data(vec![entry("Bank", "lama")]);
+    let incoming = vec![entry("bank", "masuk"), entry("Email", "b")];
+    let report = d.merge(incoming, false);
+    assert_eq!(
+        report,
+        MergeReport {
+            added: 1,
+            replaced: 0,
+            skipped: 1
+        }
+    );
+    assert_eq!(d.entries.len(), 2);
+    assert_eq!(d.entries[0].username, "lama");
+}
+
+#[test]
+fn gabung_dengan_replace_menggantikan_entri_bentrok() {
+    let mut d = data(vec![entry("Bank", "lama")]);
+    let report = d.merge(vec![entry("bank", "masuk")], true);
+    assert_eq!(
+        report,
+        MergeReport {
+            added: 0,
+            replaced: 1,
+            skipped: 0
+        }
+    );
+    assert_eq!(d.entries.len(), 1);
+    assert_eq!(d.entries[0].username, "masuk");
+}

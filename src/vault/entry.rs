@@ -58,6 +58,14 @@ fn take_secret(mut secret: Zeroizing<String>) -> String {
     std::mem::take(&mut *secret)
 }
 
+/// Hasil `VaultData::merge`: jumlah entri yang ditambah, diganti, dan dilewati.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct MergeReport {
+    pub added: usize,
+    pub replaced: usize,
+    pub skipped: usize,
+}
+
 /// Perubahan pada satu entri; bidang `None` dibiarkan seperti semula.
 #[derive(Default)]
 pub struct Changes {
@@ -148,6 +156,26 @@ impl VaultData {
         }
         entry.updated_at = now;
         Ok(entry)
+    }
+
+    /// Menggabungkan `incoming` ke vault ini. Nama yang sudah ada dilewati, atau digantikan oleh
+    /// entri masuk bila `replace`. Entri yang tidak masuk ditimpa nol saat dibuang.
+    pub fn merge(&mut self, incoming: Vec<Entry>, replace: bool) -> MergeReport {
+        let mut report = MergeReport::default();
+        for entry in incoming {
+            match self.position(&entry.name) {
+                Err(_) => {
+                    self.entries.push(entry);
+                    report.added += 1;
+                }
+                Ok(index) if replace => {
+                    self.entries[index] = entry;
+                    report.replaced += 1;
+                }
+                Ok(_) => report.skipped += 1,
+            }
+        }
+        report
     }
 
     /// Menghapus entri bernama `name`; password-nya ditimpa nol saat entri dibuang.

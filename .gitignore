@@ -5,6 +5,8 @@
 # Jangan pernah commit vault atau file rahasia
 /vault/
 *.cmv
+*.cmx
+*.fail
 *.bak
 *.tmp
 *.key

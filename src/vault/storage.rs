@@ -48,7 +48,7 @@ pub fn refresh_backup(path: &Path) -> Result<(), VaultError> {
 }
 
 /// "vault.cmv" + "bak" menjadi "vault.cmv.bak".
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+pub(super) fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(".");
     name.push(suffix);

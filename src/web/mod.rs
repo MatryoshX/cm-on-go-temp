@@ -12,12 +12,14 @@
 mod api;
 mod guard;
 
+use crate::clipboard::Clipboard;
 use api::Session;
 use guard::{Denied, Guard, TOKEN_HEADER};
 use serde_json::json;
 use std::io::{Cursor, Read};
 use std::path::PathBuf;
 use std::process::Command;
+use std::time::{Duration, Instant};
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 use zeroize::Zeroizing;
 
@@ -56,11 +58,22 @@ const SECURITY_HEADERS: [(&str, &str); 4] = [
     ("Referrer-Policy", "no-referrer"),
 ];
 
+/// Pengaturan `cm ui`.
+pub struct Options {
+    pub open_browser: bool,
+    /// Tanpa panggilan API berizin selama ini, vault dikunci dan server berhenti.
+    pub idle: Duration,
+    /// Lama sebelum password yang disalin dibersihkan dari clipboard.
+    pub clear_after: Duration,
+}
+
 struct Answer {
     status: u16,
     content_type: &'static str,
     body: String,
     quit: bool,
+    /// Permintaan API dengan token yang benar; hanya ini yang menunda penguncian idle.
+    active: bool,
 }
 
 impl Answer {
@@ -70,12 +83,13 @@ impl Answer {
             content_type: JSON,
             body: json!({ "error": message }).to_string(),
             quit: false,
+            active: false,
         }
     }
 }
 
-/// Menjalankan server sampai pengguna menekan "Kunci dan keluar".
-pub fn serve(vault_path: PathBuf, open_browser: bool) -> Result<(), String> {
+/// Menjalankan server sampai pengguna menekan "Kunci dan keluar" atau waktu idle habis.
+pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
     let server = Server::http("127.0.0.1:0").map_err(|e| format!("gagal memulai server: {e}"))?;
     let port = server
         .server_addr()
@@ -83,23 +97,54 @@ pub fn serve(vault_path: PathBuf, open_browser: bool) -> Result<(), String> {
         .map(|addr| addr.port())
         .ok_or("server tidak memakai alamat IP")?;
     let guard = Guard::new(port);
-    let mut session = Session::new(vault_path);
+    let mut session = Session::new(
+        vault_path,
+        Clipboard::system(options.clear_after),
+        options.idle,
+    );
 
     println!("Server UI berjalan di http://127.0.0.1:{port}/ (hanya dari komputer ini).");
     // Alamat berisi token sesi; hanya dicetak bila browser tidak dibuka otomatis.
-    if open_browser && launch_browser(&guard.start_url()) {
+    if options.open_browser && launch_browser(&guard.start_url()) {
         println!("Browser dibuka.");
     } else {
         println!("Buka alamat ini di browser:\n  {}", guard.start_url());
     }
     println!("Tutup dengan tombol \"Kunci dan keluar\" di halaman (atau Ctrl+C).");
+    println!(
+        "Otomatis dikunci dan dihentikan setelah {} menit tanpa aktivitas.",
+        options.idle.as_secs() / 60
+    );
 
-    for request in server.incoming_requests() {
-        if respond(&guard, &mut session, request) {
+    // Satu thread: `recv_timeout` menunggu permintaan paling lama sampai kejadian terjadwal
+    // berikutnya (clipboard harus dibersihkan, atau waktu idle habis).
+    let mut last_activity = Instant::now();
+    loop {
+        let now = Instant::now();
+        session.tick(now);
+        let idle_deadline = last_activity + options.idle;
+        if now >= idle_deadline {
+            println!("Tidak ada aktivitas: vault dikunci dan server dihentikan.");
             break;
         }
+        let wake = session
+            .clipboard_due()
+            .map_or(idle_deadline, |due| due.min(idle_deadline));
+        let request = server
+            .recv_timeout(wake.saturating_duration_since(now))
+            .map_err(|e| format!("server berhenti tak terduga: {e}"))?;
+        if let Some(request) = request {
+            let outcome = respond(&guard, &mut session, request);
+            if outcome.active {
+                last_activity = Instant::now();
+            }
+            if outcome.quit {
+                println!("Vault dikunci dan server dihentikan.");
+                break;
+            }
+        }
     }
-    println!("Vault dikunci dan server dihentikan.");
+    session.lock();
     Ok(())
 }
 
@@ -113,8 +158,14 @@ fn launch_browser(url: &str) -> bool {
             .is_ok()
 }
 
-/// Menjawab satu permintaan; mengembalikan true bila server harus berhenti.
-fn respond(guard: &Guard, session: &mut Session, mut request: Request) -> bool {
+/// Yang perlu diketahui loop server setelah satu permintaan dijawab.
+struct Outcome {
+    quit: bool,
+    active: bool,
+}
+
+/// Menjawab satu permintaan.
+fn respond(guard: &Guard, session: &mut Session, mut request: Request) -> Outcome {
     let answer = answer(guard, session, &mut request);
     let mut headers: Vec<Header> = SECURITY_HEADERS
         .iter()
@@ -132,7 +183,10 @@ fn respond(guard: &Guard, session: &mut Session, mut request: Request) -> bool {
     );
     // Klien yang sudah menutup koneksi bukan masalah bagi server.
     let _ = request.respond(response);
-    answer.quit
+    Outcome {
+        quit: answer.quit,
+        active: answer.active,
+    }
 }
 
 fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer {
@@ -156,6 +210,7 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
                     content_type,
                     body: body.to_string(),
                     quit: false,
+                    active: false,
                 },
             );
     }
@@ -175,6 +230,7 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
         content_type: JSON,
         body: reply.body.to_string(),
         quit: reply.quit,
+        active: true,
     }
 }
 

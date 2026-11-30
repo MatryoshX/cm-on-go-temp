@@ -4,6 +4,8 @@
 // CP3: `add`, `list`, `show`, `search`, `edit`, `delete`, dan `passwd` untuk mengelola entri.
 // CP4: lokasi vault bawaan mengikuti lokasi program (lihat location.rs); `--vault` menggantinya.
 // CP5: `ui` menjalankan UI web lokal (lihat web/mod.rs).
+// CP6: `show` bisa menyalin ke clipboard (--copy), menampilkan QR (--qr) dan membersihkan layar
+//      otomatis; `export` dan `import` untuk salinan terenkripsi; jeda setelah password salah.
 //
 // Konsep Rust yang muncul di sini:
 // - `#[derive(...)]` : minta Rust membuatkan kode otomatis (di sini untuk membaca argumen).
@@ -13,19 +15,27 @@
 // - closure `|data| { ... }` : potongan kode yang dikirim ke fungsi lain untuk dijalankan di sana.
 // - `Zeroizing<String>` : password yang ditimpa nol di memori saat variabelnya dibuang.
 
+use crate::clipboard::Clipboard;
 use crate::clock;
 use crate::generator::{self, Config};
 use crate::location;
+use crate::qr;
 use crate::vault::{self, Changes, Entry, KdfParams, Vault, VaultData, MIN_MASTER_PASSWORD_CHARS};
 use crate::web;
 use clap::{Args, Parser, Subcommand};
-use std::io;
+use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::thread;
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
 const MASTER_PROMPT: &str = "Master password: ";
+
+// Lama bawaan (detik) sebelum password hilang dari layar atau clipboard; `show --timeout` mengubahnya.
+const REVEAL_SECONDS: u64 = 15;
+const QR_SECONDS: u64 = 30;
+const COPY_SECONDS: u64 = 20;
 
 #[derive(Parser)]
 #[command(
@@ -56,7 +66,7 @@ enum Command {
     Add(AddArgs),
     /// Tampilkan daftar semua entri (tanpa password)
     List,
-    /// Tampilkan satu entri; password disembunyikan kecuali dengan --reveal
+    /// Tampilkan satu entri; password disembunyikan kecuali dengan --reveal, --copy, atau --qr
     Show(ShowArgs),
     /// Cari entri lewat nama, username, URL, atau catatan
     Search(SearchArgs),
@@ -68,6 +78,10 @@ enum Command {
     Passwd,
     /// Jalankan UI web lokal di 127.0.0.1 dan buka di browser
     Ui(UiArgs),
+    /// Simpan salinan terenkripsi vault ke file lain (dengan password export tersendiri)
+    Export(ExportArgs),
+    /// Gabungkan entri dari file export ke vault
+    Import(ImportArgs),
 }
 
 #[derive(Args)]
@@ -120,6 +134,30 @@ struct UiArgs {
     /// Jangan buka browser; alamat lengkap dicetak di terminal
     #[arg(long)]
     no_open: bool,
+    /// Menit tanpa aktivitas sebelum vault dikunci dan server dihentikan
+    #[arg(long, value_name = "MENIT", default_value_t = 5, value_parser = clap::value_parser!(u64).range(1..=120))]
+    idle_minutes: u64,
+    /// Detik sebelum password yang disalin dibersihkan dari clipboard
+    #[arg(long, value_name = "DETIK", default_value_t = 20, value_parser = clap::value_parser!(u64).range(5..=300))]
+    clear_seconds: u64,
+}
+
+#[derive(Args)]
+struct ExportArgs {
+    /// File tujuan, misalnya cadangan.cmx (tidak menimpa file yang sudah ada)
+    file: PathBuf,
+}
+
+#[derive(Args)]
+struct ImportArgs {
+    /// File export yang dibaca
+    file: PathBuf,
+    /// Ganti entri yang namanya sudah ada (bawaan: dilewati)
+    #[arg(long)]
+    replace: bool,
+    /// Lewati pertanyaan konfirmasi
+    #[arg(short, long)]
+    yes: bool,
 }
 
 /// Cara mengisi password entri: diketik di prompt tersembunyi, atau dibuat acak.
@@ -154,9 +192,21 @@ struct AddArgs {
 struct ShowArgs {
     /// Nama entri
     name: String,
-    /// Tampilkan password
-    #[arg(long)]
+    /// Tampilkan password sementara, lalu bersihkan layar
+    #[arg(long, conflicts_with_all = ["copy", "qr"])]
     reveal: bool,
+    /// Salin password ke clipboard, lalu kosongkan otomatis
+    #[arg(long, conflicts_with = "qr")]
+    copy: bool,
+    /// Tampilkan password sebagai QR code (untuk kamera HP), lalu bersihkan layar
+    #[arg(long)]
+    qr: bool,
+    /// Dengan --reveal: tampilkan per N karakter dipisah spasi (spasi bukan bagian password)
+    #[arg(long, value_name = "N", requires = "reveal")]
+    group: Option<usize>,
+    /// Lama (detik) sebelum layar atau clipboard dibersihkan
+    #[arg(long, value_name = "DETIK", value_parser = clap::value_parser!(u64).range(5..=300))]
+    timeout: Option<u64>,
 }
 
 #[derive(Args)]
@@ -215,6 +265,8 @@ pub fn run() -> ExitCode {
         Command::Delete(args) => vault.and_then(|path| run_delete(&path, &args)),
         Command::Passwd => vault.and_then(|path| run_passwd(&path)),
         Command::Ui(args) => vault.and_then(|path| run_ui(path, &args)),
+        Command::Export(args) => vault.and_then(|path| run_export(&path, &args)),
+        Command::Import(args) => vault.and_then(|path| run_import(&path, &args)),
     };
     match hasil {
         Ok(()) => ExitCode::SUCCESS,
@@ -350,11 +402,18 @@ fn run_init(vault_path: &Path, args: &InitArgs) -> Result<(), String> {
     Ok(())
 }
 
-fn run_check(vault_path: &Path) -> Result<(), String> {
+/// Memeriksa vault ada dan tidak sedang dalam jeda, baru meminta master password. Semuanya
+/// sebelum prompt, supaya tidak meminta password yang pasti ditolak.
+fn ask_master(vault_path: &Path, prompt: &str) -> Result<Zeroizing<String>, String> {
     ensure_vault_exists(vault_path)?;
-    let password = read_password(MASTER_PROMPT)?;
+    vault::check_delay(vault_path)?;
+    read_password(prompt)
+}
+
+fn run_check(vault_path: &Path) -> Result<(), String> {
+    let password = ask_master(vault_path, MASTER_PROMPT)?;
     let mulai = Instant::now();
-    let opened = vault::open(vault_path, &password)?;
+    let opened = vault::open_throttled(vault_path, &password)?;
 
     println!("Vault valid: {}", vault_path.display());
     println!("  Format: versi {}", vault::FORMAT_VERSION);
@@ -369,9 +428,8 @@ fn run_check(vault_path: &Path) -> Result<(), String> {
 
 /// Meminta master password lalu membuka vault. Password dikembalikan untuk menyimpan lagi.
 fn open_vault(vault_path: &Path, prompt: &str) -> Result<(Vault, Zeroizing<String>), String> {
-    ensure_vault_exists(vault_path)?;
-    let password = read_password(prompt)?;
-    let vault = vault::open(vault_path, &password)?;
+    let password = ask_master(vault_path, prompt)?;
+    let vault = vault::open_throttled(vault_path, &password)?;
     Ok((vault, password))
 }
 
@@ -494,22 +552,80 @@ fn print_field(label: &str, value: &str) {
 }
 
 fn run_show(vault_path: &Path, args: &ShowArgs) -> Result<(), String> {
+    if args.timeout.is_some() && !(args.reveal || args.copy || args.qr) {
+        return Err("--timeout hanya bersama --reveal, --copy, atau --qr".to_string());
+    }
+    if args.group == Some(0) {
+        return Err("--group harus 1 atau lebih".to_string());
+    }
     let (vault, _) = open_vault(vault_path, MASTER_PROMPT)?;
     let entry = &vault.data.entries[vault.data.position(&args.name)?];
+    let password_line = Zeroizing::new(if args.reveal {
+        generator::group(&entry.password, args.group.unwrap_or(0))
+    } else {
+        "******** (tampilkan dengan --reveal, --copy, atau --qr)".to_string()
+    });
     print_field("Nama", &entry.name);
     print_field("Username", &entry.username);
-    print_field(
-        "Password",
-        if args.reveal {
-            &entry.password
-        } else {
-            "******** (tampilkan dengan --reveal)"
-        },
-    );
+    print_field("Password", &password_line);
     print_field("URL", &entry.url);
     print_field("Catatan", &entry.notes);
     print_field("Dibuat", &clock::format_utc(entry.created_at));
     print_field("Diubah", &clock::format_utc(entry.updated_at));
+
+    // Sisa perintah menunggu beberapa detik; tidak perlu menahan seluruh vault di memori.
+    let secret = Zeroizing::new(entry.password.clone());
+    drop(vault);
+    let seconds = |default| args.timeout.unwrap_or(default);
+    if args.reveal {
+        clear_screen_after(seconds(REVEAL_SECONDS));
+    }
+    if args.copy {
+        copy_for_a_while(&secret, seconds(COPY_SECONDS))?;
+    }
+    if args.qr {
+        println!("{}", qr::terminal(&secret)?.as_str());
+        eprintln!("Pindai dengan kamera HP (gambar untuk terminal gelap; hasilnya password saja).");
+        clear_screen_after(seconds(QR_SECONDS));
+    }
+    Ok(())
+}
+
+/// Bila keluaran berupa terminal: menunggu `seconds` lalu membersihkan layar, supaya password
+/// atau QR tidak tertinggal. Bila keluaran dialihkan (pipe/file) tidak ada yang ditunggu.
+fn clear_screen_after(seconds: u64) {
+    if !io::stdout().is_terminal() {
+        return;
+    }
+    eprintln!("Layar dibersihkan dalam {seconds} detik (Ctrl+C membatalkan pembersihan).");
+    thread::sleep(Duration::from_secs(seconds));
+    // Nama lengkap karena `Command` di file ini adalah daftar perintah cm.
+    let mut clear = if cfg!(windows) {
+        let mut cls = std::process::Command::new("cmd");
+        cls.args(["/C", "cls"]);
+        cls
+    } else {
+        std::process::Command::new("clear")
+    };
+    if !clear.status().is_ok_and(|status| status.success()) {
+        eprintln!("Peringatan: layar tidak bisa dibersihkan otomatis; bersihkan sendiri (cls).");
+    }
+}
+
+/// Menyalin ke clipboard lalu menunggu di sini, karena clipboard hanya bisa dibersihkan selama
+/// program masih berjalan. Isinya dibiarkan bila sudah diganti pengguna.
+fn copy_for_a_while(password: &str, seconds: u64) -> Result<(), String> {
+    let mut clipboard = Clipboard::system(Duration::from_secs(seconds));
+    clipboard.copy(password, Instant::now())?;
+    eprintln!(
+        "Password disalin. Jangan tutup jendela ini: clipboard dibersihkan dalam {seconds} detik (Ctrl+C membatalkan pembersihan)."
+    );
+    thread::sleep(Duration::from_secs(seconds));
+    if clipboard.clear_now()? {
+        println!("Clipboard dibersihkan.");
+    } else {
+        println!("Clipboard sudah berisi hal lain; tidak disentuh.");
+    }
     Ok(())
 }
 
@@ -578,7 +694,78 @@ fn run_passwd(vault_path: &Path) -> Result<(), String> {
 /// Vault harus sudah ada; master password dimasukkan di halaman web, bukan di terminal.
 fn run_ui(vault_path: PathBuf, args: &UiArgs) -> Result<(), String> {
     ensure_vault_exists(&vault_path)?;
-    web::serve(vault_path, !args.no_open)
+    let options = web::Options {
+        open_browser: !args.no_open,
+        idle: Duration::from_secs(args.idle_minutes * 60),
+        clear_after: Duration::from_secs(args.clear_seconds),
+    };
+    web::serve(vault_path, &options)
+}
+
+fn run_export(vault_path: &Path, args: &ExportArgs) -> Result<(), String> {
+    ensure_vault_exists(vault_path)?;
+    // Diperiksa sebelum prompt; `vault::export` memeriksa lagi sebagai pengaman terakhir.
+    if args.file.exists() {
+        return Err(vault::VaultError::AlreadyExists(args.file.clone()).into());
+    }
+    let (vault, master) = open_vault(vault_path, MASTER_PROMPT)?;
+    let export_password = read_new_password("Password export", MIN_MASTER_PASSWORD_CHARS)?;
+    if *export_password == *master {
+        return Err("password export harus berbeda dari master password".to_string());
+    }
+    vault::export(&args.file, &export_password, &vault)?;
+
+    // Verifikasi: file tadi harus bisa dibuka lagi dengan password export dan sama banyak isinya.
+    let copy = vault::open(&args.file, &export_password)?;
+    let count = vault.data.entries.len();
+    if copy.data.entries.len() != count {
+        return Err("verifikasi export gagal: jumlah entri berbeda; jangan dipakai".to_string());
+    }
+    println!(
+        "Export dibuat dan diverifikasi: {} ({count} entri)",
+        args.file.display()
+    );
+    println!("  {}", describe_params(&copy.params));
+    println!("File ini memuat SEMUA password. Simpan terpisah dari vault.");
+    println!("Jika password export terlupa, file ini tidak bisa dibuka.");
+    Ok(())
+}
+
+fn run_import(vault_path: &Path, args: &ImportArgs) -> Result<(), String> {
+    if !args.file.exists() {
+        return Err(format!(
+            "file export tidak ditemukan: {}",
+            args.file.display()
+        ));
+    }
+    modify_vault(vault_path, |data| {
+        let export_password = read_password("Password export: ")?;
+        let mut imported = vault::open(&args.file, &export_password).map_err(|e| match e {
+            vault::VaultError::WrongPasswordOrCorrupt => {
+                "password export salah, atau file export rusak/diubah".to_string()
+            }
+            other => other.to_string(),
+        })?;
+        let incoming = std::mem::take(&mut imported.data.entries);
+        let conflicts = incoming
+            .iter()
+            .filter(|e| data.position(&e.name).is_ok())
+            .count();
+        let fate = if args.replace { "diganti" } else { "dilewati" };
+        eprintln!(
+            "File export valid: {} entri ({} baru, {conflicts} bentrok nama akan {fate}).",
+            incoming.len(),
+            incoming.len() - conflicts
+        );
+        if !args.yes && !confirm("Gabungkan ke vault?")? {
+            return Err("dibatalkan; vault tidak diubah".to_string());
+        }
+        let report = data.merge(incoming, args.replace);
+        Ok(format!(
+            "Import selesai: {} ditambah, {} diganti, {} dilewati.",
+            report.added, report.replaced, report.skipped
+        ))
+    })
 }
 
 #[cfg(test)]

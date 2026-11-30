@@ -4,7 +4,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP5** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, dan UI web lokal `cm ui`). Pengerasan (auto-lock, auto-clear clipboard, QR code, export) menyusul di CP6.
+**Status saat ini: CP6** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal `cm ui`, dan pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). Uji akhir dan rilis menyusul di CP7.
 
 ## Dokumen penting
 
@@ -20,6 +20,7 @@ Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 | `scripts/usb-readme.txt` | Sumber `README.txt` yang ikut ke flashdisk |
 | `scripts/verify-cp4.ps1` | Skrip pengecekan build portable (isi `dist\USB\`, jalan dari folder lain, vault uji) |
 | `scripts/verify-cp5.ps1` | Skrip pengecekan UI web (tes + uji keamanan server + langkah manual di browser, vault uji) |
+| `scripts/verify-cp6.ps1` | Skrip pengecekan hardening (clipboard, export/import, jeda, auto-lock server, langkah manual QR/browser, vault uji) |
 
 ## Pemakaian (CP1)
 
@@ -57,7 +58,7 @@ cargo run -- add email --username budi@contoh.com                            # p
 cargo run -- list                                                            # daftar entri, tanpa password
 cargo run -- search budi                                                     # cari di nama/username/URL/catatan
 cargo run -- show bank                                                       # password disembunyikan
-cargo run -- show bank --reveal                                              # password ditampilkan
+cargo run -- show bank --reveal                                              # password ditampilkan sementara (lihat CP6)
 cargo run -- edit bank --username budi2 --generate --length 30               # ubah username dan password
 cargo run -- edit bank --rename bank-utama --password                        # ganti nama, ketik password baru
 cargo run -- delete bank                                                     # minta konfirmasi (ketik "ya")
@@ -102,11 +103,31 @@ di alamat). Tutup dengan tombol **Kunci dan keluar**; itu mengunci vault dan men
 Halaman hanya bisa dibuka lewat alamat yang berisi token acak sesi itu; membuka alamat yang sama dari
 program lain di komputer yang sama tanpa token ditolak. Batasan keamanannya dijelaskan di `APPLY.md` CP5.
 
+## Pemakaian (CP6)
+
+```powershell
+cargo run -- show bank --reveal                  # password tampil 15 detik, lalu layar dibersihkan
+cargo run -- show bank --reveal --group 4        # tampil per 4 karakter (spasi bukan bagian password)
+cargo run -- show bank --copy                    # salin ke clipboard; dikosongkan setelah 20 detik
+cargo run -- show bank --qr                      # QR code password untuk kamera HP; hilang setelah 30 detik
+cargo run -- show bank --qr --timeout 60         # --timeout DETIK mengubah lamanya (5 sampai 300)
+cargo run -- export cadangan.cmx                 # salinan terenkripsi dengan password export tersendiri
+cargo run -- import cadangan.cmx                 # gabungkan ke vault (nama bentrok dilewati)
+cargo run -- import cadangan.cmx --replace       # nama bentrok diganti oleh isi file export
+cargo run -- ui --idle-minutes 5 --clear-seconds 20   # auto-lock server dan lama clipboard (bawaan)
+```
+
+`--copy` menahan jendela terminal sampai clipboard dibersihkan (Ctrl+C membatalkan pembersihan).
+Clipboard hanya dikosongkan bila isinya masih password yang disalin. Setelah tiga kali salah
+memasukkan master password, ada jeda 2 sampai 60 detik; ini hanya mencegah salah ketik berulang,
+bukan pelindung dari penyalinan file vault. File export (`.cmx`) memuat semua password: simpan
+terpisah dari vault. Batasan keamanan tiap fitur dijelaskan di `APPLY.md` CP6.
+
 ## Struktur tes
 
 Tes unit ada di file terpisah di samping modulnya: `src/<modul>/tests.rs` (untuk `src/vault/mod.rs`
 tesnya di `src/vault/tests.rs`, untuk `src/web/mod.rs` di `src/web/tests.rs`). Pembantu tes vault ada
-di `src/vault/test_support.rs`.
+di `src/vault/test_support.rs`, dan clipboard palsu untuk tes di `src/clipboard/test_support.rs`.
 
 ## Perintah dasar
 

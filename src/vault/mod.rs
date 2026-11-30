@@ -16,10 +16,12 @@ mod format;
 mod storage;
 #[cfg(test)]
 pub(crate) mod test_support;
+mod throttle;
 
 pub use crypto::calibrate;
 pub use entry::{Changes, Entry};
 pub use format::{KdfParams, VERSION as FORMAT_VERSION};
+pub use throttle::check_delay;
 
 use crate::clock;
 use format::{Header, HEADER_LEN, NONCE_LEN, SALT_LEN};
@@ -47,6 +49,8 @@ pub enum VaultError {
     EntryNotFound(String),
     EntryExists(String),
     InvalidEntry(&'static str),
+    /// Terlalu banyak master password salah berturut-turut; nilainya sisa jeda dalam detik.
+    TooManyAttempts(u64),
 }
 
 impl fmt::Display for VaultError {
@@ -59,7 +63,7 @@ impl fmt::Display for VaultError {
                 path.display()
             ),
             Self::AlreadyExists(path) => {
-                write!(f, "vault sudah ada: {} (tidak ditimpa)", path.display())
+                write!(f, "file sudah ada: {} (tidak ditimpa)", path.display())
             }
             Self::InvalidFormat(sebab) => write!(f, "file vault tidak valid: {sebab}"),
             Self::UnsupportedVersion(v) => write!(
@@ -72,6 +76,10 @@ impl fmt::Display for VaultError {
             Self::EntryNotFound(nama) => write!(f, "entri tidak ditemukan: {nama}"),
             Self::EntryExists(nama) => write!(f, "entri sudah ada: {nama}"),
             Self::InvalidEntry(sebab) => write!(f, "entri tidak valid: {sebab}"),
+            Self::TooManyAttempts(detik) => write!(
+                f,
+                "terlalu banyak master password salah; coba lagi dalam {detik} detik"
+            ),
         }
     }
 }
@@ -127,6 +135,19 @@ pub fn open(path: &Path, password: &str) -> Result<Vault, VaultError> {
     unseal(&bytes, password)
 }
 
+/// Seperti `open`, tetapi dengan jeda setelah master password salah berulang (lihat throttle.rs).
+/// Berhasil membuka menghapus hitungan salah; hanya password salah/file rusak yang menambahnya.
+pub fn open_throttled(path: &Path, password: &str) -> Result<Vault, VaultError> {
+    throttle::check_delay(path)?;
+    let result = open(path, password);
+    match &result {
+        Ok(_) => throttle::reset(path),
+        Err(VaultError::WrongPasswordOrCorrupt) => throttle::record_failure(path),
+        Err(_) => {}
+    }
+    result
+}
+
 /// Menyimpan isi vault yang sudah diubah, dengan master password dan parameter yang sama.
 pub fn save(path: &Path, password: &str, vault: &Vault) -> Result<(), VaultError> {
     storage::write_atomic(path, &seal(&vault.data, password, vault.params)?)
@@ -137,6 +158,16 @@ pub fn save(path: &Path, password: &str, vault: &Vault) -> Result<(), VaultError
 pub fn change_password(path: &Path, new_password: &str, vault: &Vault) -> Result<(), VaultError> {
     save(path, new_password, vault)?;
     storage::refresh_backup(path)
+}
+
+/// Menulis salinan terenkripsi vault ke `path` dengan password export tersendiri. Formatnya sama
+/// dengan file vault (versi, header, Argon2id, XChaCha20-Poly1305), jadi bisa dibuka dengan
+/// `open` dan tidak ada kripto atau format baru. Tidak pernah menimpa file yang sudah ada.
+pub fn export(path: &Path, export_password: &str, vault: &Vault) -> Result<(), VaultError> {
+    if path.exists() {
+        return Err(VaultError::AlreadyExists(path.to_path_buf()));
+    }
+    storage::write_atomic(path, &seal(&vault.data, export_password, vault.params)?)
 }
 
 /// Salt dan nonce dibuat baru setiap kali menyimpan.

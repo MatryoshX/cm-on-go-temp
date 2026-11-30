@@ -68,3 +68,68 @@ fn ui_tanpa_vault_ditolak_sebelum_server_dimulai() {
     let pesan = run_ui(PathBuf::from("tidak-ada.cmv"), &args).unwrap_err();
     assert!(pesan.contains("vault tidak ditemukan"));
 }
+
+#[test]
+fn show_hanya_satu_cara_menampilkan_password() {
+    assert!(parse(&["show", "bank", "--reveal", "--copy"]).is_err());
+    assert!(parse(&["show", "bank", "--reveal", "--qr"]).is_err());
+    assert!(parse(&["show", "bank", "--copy", "--qr"]).is_err());
+    for flag in ["--reveal", "--copy", "--qr"] {
+        assert!(parse(&["show", "bank", flag]).is_ok(), "{flag}");
+    }
+}
+
+#[test]
+fn show_group_hanya_bersama_reveal_dan_timeout_dibatasi() {
+    assert!(parse(&["show", "bank", "--group", "4"]).is_err());
+    assert!(parse(&["show", "bank", "--reveal", "--group", "4"]).is_ok());
+    assert!(parse(&["show", "bank", "--qr", "--timeout", "4"]).is_err());
+    assert!(parse(&["show", "bank", "--qr", "--timeout", "301"]).is_err());
+    assert!(parse(&["show", "bank", "--qr", "--timeout", "60"]).is_ok());
+}
+
+#[test]
+fn timeout_tanpa_cara_menampilkan_ditolak_sebelum_meminta_password() {
+    let Ok(Cli {
+        command: Command::Show(args),
+        ..
+    }) = parse(&["show", "bank", "--timeout", "10"])
+    else {
+        panic!("perintah show tidak terbaca");
+    };
+    let pesan = run_show(Path::new("tidak-ada.cmv"), &args).unwrap_err();
+    assert!(pesan.contains("--timeout hanya bersama"));
+}
+
+#[test]
+fn ui_batas_idle_dan_clipboard_punya_bawaan_dan_rentang() {
+    let Ok(Cli {
+        command: Command::Ui(args),
+        ..
+    }) = parse(&["ui"])
+    else {
+        panic!("perintah ui tidak terbaca");
+    };
+    assert_eq!((args.idle_minutes, args.clear_seconds), (5, 20));
+    assert!(parse(&["ui", "--idle-minutes", "0"]).is_err());
+    assert!(parse(&["ui", "--idle-minutes", "121"]).is_err());
+    assert!(parse(&["ui", "--clear-seconds", "4"]).is_err());
+    assert!(parse(&["ui", "--idle-minutes", "10", "--clear-seconds", "30"]).is_ok());
+}
+
+#[test]
+fn export_dan_import_diparse_dan_ditolak_sebelum_prompt_bila_file_salah() {
+    assert!(parse(&["export", "cadangan.cmx"]).is_ok());
+    assert!(parse(&["export"]).is_err());
+    assert!(parse(&["import", "cadangan.cmx", "--replace", "--yes"]).is_ok());
+
+    let Ok(Cli {
+        command: Command::Import(args),
+        ..
+    }) = parse(&["import", "tidak-ada.cmx"])
+    else {
+        panic!("perintah import tidak terbaca");
+    };
+    let pesan = run_import(Path::new("tidak-ada.cmv"), &args).unwrap_err();
+    assert!(pesan.contains("file export tidak ditemukan"));
+}

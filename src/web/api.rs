@@ -11,13 +11,16 @@
 //   `/api/password` atas permintaan eksplisit.
 // - Pesan error tidak pernah memuat isi permintaan (pesan serde bisa menyertakan nilainya).
 
+use crate::clipboard::Clipboard;
 use crate::clock;
 use crate::generator::{self, Config};
+use crate::qr;
 use crate::vault::{self, Changes, Entry, Vault, VaultData, VaultError, MIN_MASTER_PASSWORD_CHARS};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
 /// Jawaban untuk satu panggilan API. `quit` berarti server harus berhenti setelah menjawab.
@@ -52,6 +55,7 @@ impl From<VaultError> for ApiError {
             VaultError::EntryNotFound(_) => 404,
             VaultError::EntryExists(_) => 409,
             VaultError::InvalidEntry(_) => 400,
+            VaultError::TooManyAttempts(_) => 429,
             _ => 500,
         };
         Self {
@@ -79,6 +83,8 @@ struct Unlocked {
 pub struct Session {
     path: PathBuf,
     unlocked: Option<Unlocked>,
+    clipboard: Clipboard,
+    idle: Duration,
 }
 
 #[derive(Deserialize)]
@@ -95,6 +101,13 @@ struct QueryRequest {
 #[derive(Deserialize)]
 struct NameRequest {
     name: String,
+}
+
+/// Tepat satu dari `name` (password entri) atau `text` (misalnya hasil generator).
+#[derive(Deserialize)]
+struct CopyRequest {
+    name: Option<String>,
+    text: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -145,11 +158,31 @@ fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, ApiError> {
 }
 
 impl Session {
-    pub fn new(path: PathBuf) -> Self {
+    /// `idle` hanya diberitahukan ke halaman (agar ia ikut membersihkan layar); yang
+    /// menghentikan server adalah loop di mod.rs.
+    pub fn new(path: PathBuf, clipboard: Clipboard, idle: Duration) -> Self {
         Self {
             path,
             unlocked: None,
+            clipboard,
+            idle,
         }
+    }
+
+    /// Kapan clipboard harus dibersihkan berikutnya.
+    pub fn clipboard_due(&self) -> Option<Instant> {
+        self.clipboard.due()
+    }
+
+    /// Membersihkan clipboard bila waktunya sudah tiba.
+    pub fn tick(&mut self, now: Instant) {
+        report_clear(self.clipboard.clear_if_due(now));
+    }
+
+    /// Mengunci: vault dan master password dibuang (ditimpa nol), clipboard dibersihkan.
+    pub fn lock(&mut self) {
+        self.unlocked = None;
+        report_clear(self.clipboard.clear_now());
     }
 
     pub fn handle(&mut self, endpoint: &str, body: &[u8]) -> Reply {
@@ -172,8 +205,16 @@ impl Session {
             "/api/unlock" => self.unlock(parse(body)?),
             "/api/generate" => generate(&parse(body)?),
             "/api/quit" => {
-                self.unlocked = None;
+                self.lock();
                 Ok(json!({}))
+            }
+            "/api/copy" => self.copy(parse(body)?),
+            "/api/qr" => {
+                let request: NameRequest = parse(body)?;
+                let data = &self.open()?.vault.data;
+                let (width, dark) =
+                    qr::modules(&data.entries[data.position(&request.name)?].password)?;
+                Ok(json!({ "width": width, "dark": dark }))
             }
             "/api/entries" => {
                 let request: QueryRequest = parse(body)?;
@@ -214,10 +255,28 @@ impl Session {
 
     fn unlock(&mut self, request: UnlockRequest) -> Result<Value, ApiError> {
         let password = Zeroizing::new(request.password);
-        let vault = vault::open(&self.path, &password)?;
+        let vault = vault::open_throttled(&self.path, &password)?;
         let count = vault.data.entries.len();
         self.unlocked = Some(Unlocked { vault, password });
-        Ok(json!({ "count": count }))
+        Ok(json!({ "count": count, "idle_seconds": self.idle.as_secs() }))
+    }
+
+    /// Menyalin ke clipboard milik komputer ini lewat server (bukan lewat browser), supaya bisa
+    /// dikecualikan dari riwayat/cloud clipboard dan dibersihkan otomatis.
+    fn copy(&mut self, request: CopyRequest) -> Result<Value, ApiError> {
+        let unlocked = self.unlocked.as_ref().ok_or_else(ApiError::locked)?;
+        let secret = match (request.name, request.text) {
+            (Some(name), None) => {
+                let data = &unlocked.vault.data;
+                Zeroizing::new(data.entries[data.position(&name)?].password.clone())
+            }
+            (None, Some(text)) => Zeroizing::new(text),
+            _ => return Err(ApiError::new(400, "permintaan tidak valid")),
+        };
+        self.clipboard
+            .copy(&secret, Instant::now())
+            .map_err(|e| ApiError::new(500, &e))?;
+        Ok(json!({ "clear_seconds": self.clipboard.clear_after().as_secs() }))
     }
 
     /// Mengganti master password. Password saat ini diminta lagi (seperti `cm passwd`) supaya
@@ -243,7 +302,7 @@ impl Session {
             ));
         }
         if let Err(e) = vault::change_password(&self.path, &new, &unlocked.vault) {
-            self.unlocked = None;
+            self.lock();
             return Err(ApiError {
                 status: 500,
                 message: format!("{e}; vault dikunci kembali, buka ulang untuk memeriksa isinya"),
@@ -263,13 +322,20 @@ impl Session {
         let unlocked = self.unlocked.as_mut().ok_or_else(ApiError::locked)?;
         let result = change(&mut unlocked.vault.data)?;
         if let Err(e) = vault::save(&self.path, &unlocked.password, &unlocked.vault) {
-            self.unlocked = None;
+            self.lock();
             return Err(ApiError {
                 status: 500,
                 message: format!("{e}; vault dikunci kembali, buka ulang untuk memeriksa isinya"),
             });
         }
         Ok(result)
+    }
+}
+
+/// Server berjalan di terminal pengguna, jadi kegagalan membersihkan clipboard dilaporkan di sana.
+fn report_clear(result: Result<bool, String>) {
+    if let Err(e) = result {
+        eprintln!("Peringatan: {e}. Bersihkan clipboard sendiri.");
     }
 }
 

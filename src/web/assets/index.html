@@ -13,7 +13,7 @@
   <h1>cm</h1>
   <p>Masukkan master password untuk membuka vault.</p>
   <form id="unlock-form">
-    <input id="master" type="password" autocomplete="off" required autofocus>
+    <input id="master" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required autofocus>
     <button id="unlock-button">Buka</button>
   </form>
   <p id="unlock-error" class="error" role="alert"></p>
@@ -44,12 +44,16 @@
           <dt>Password</dt>
           <dd><span id="d-password"></span>
             <button id="d-reveal">Tampilkan</button>
-            <button id="d-copy">Salin</button></dd>
+            <button id="d-copy">Salin</button>
+            <button id="d-big-btn">Huruf besar</button>
+            <button id="d-qr-btn">QR</button></dd>
           <dt>URL</dt><dd id="d-url"></dd>
           <dt>Catatan</dt><dd id="d-notes"></dd>
           <dt>Dibuat</dt><dd id="d-created"></dd>
           <dt>Diubah</dt><dd id="d-updated"></dd>
         </dl>
+        <div id="d-big"></div>
+        <canvas id="d-qr" hidden></canvas>
         <button id="d-edit">Ubah</button>
         <button id="d-delete">Hapus</button>
       </div>
@@ -59,7 +63,7 @@
         <label>Nama <input id="f-name" required maxlength="100" autocomplete="off"></label>
         <label>Username <input id="f-username" autocomplete="off"></label>
         <label>Password
-          <input id="f-password" type="password" autocomplete="new-password">
+          <input id="f-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
         </label>
         <div>
           <button type="button" id="f-generate">Buat acak</button>
@@ -73,9 +77,9 @@
 
       <form id="passwd" class="panel" hidden>
         <h2>Ganti master password</h2>
-        <label>Master password saat ini <input id="p-current" type="password" autocomplete="off" required></label>
-        <label>Master password baru (minimal 12 karakter) <input id="p-new" type="password" autocomplete="new-password" required></label>
-        <label>Ulangi master password baru <input id="p-repeat" type="password" autocomplete="new-password" required></label>
+        <label>Master password saat ini <input id="p-current" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+        <label>Master password baru (minimal 12 karakter) <input id="p-new" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+        <label>Ulangi master password baru <input id="p-repeat" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
         <button type="submit">Ganti</button>
         <button type="button" id="p-cancel">Batal</button>
       </form>

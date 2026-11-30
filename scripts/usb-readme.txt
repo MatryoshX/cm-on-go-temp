@@ -18,8 +18,13 @@ ketik "powershell", lalu Enter. Setelah itu:
   .\bin\cm.exe init                 buat vault (sekali saja; master password minimal 12 karakter)
   .\bin\cm.exe add bank --generate  tambah entri dengan password acak
   .\bin\cm.exe list                 daftar entri (tanpa password)
-  .\bin\cm.exe show bank --reveal   tampilkan password
+  .\bin\cm.exe show bank --reveal   tampilkan password 15 detik, lalu layar dibersihkan
+  .\bin\cm.exe show bank --copy     salin ke clipboard; dikosongkan setelah 20 detik
+  .\bin\cm.exe show bank --qr       QR code password untuk kamera HP; hilang setelah 30 detik
   .\bin\cm.exe gen --length 16 --group 4   password mudah diketik di HP
+  .\bin\cm.exe ui                   antarmuka web lokal; dikunci otomatis setelah 5 menit tanpa aktivitas
+  .\bin\cm.exe export cadangan.cmx  salinan terenkripsi (dengan password export tersendiri)
+  .\bin\cm.exe import cadangan.cmx  gabungkan entri dari file export
   .\bin\cm.exe --help               semua perintah
 
 Vault selalu dicari di folder "vault" di sebelah folder "bin", di drive mana pun
@@ -30,6 +35,11 @@ PENTING
 - Jika flashdisk rusak atau hilang tanpa salinan, data hilang. Salin folder vault\
   (vault.cmv dan vault.cmv.bak) ke tempat aman secara berkala.
 - Program tidak melindungi dari komputer yang terinfeksi keylogger atau malware.
+- Jangan menutup jendela PowerShell saat "show --copy" menunggu: clipboard baru dibersihkan
+  setelah waktunya habis. Program lain yang sudah membaca clipboard tetap menyimpan salinannya.
+- Setelah beberapa kali salah memasukkan master password ada jeda beberapa detik. Itu hanya
+  mencegah salah ketik berulang; ia tidak melindungi dari orang yang menyalin file vault.
+- File export (*.cmx) memuat SEMUA password. Simpan terpisah dari vault dan jangan dibagikan.
 
 PERINGATAN WINDOWS (SmartScreen)
 cm.exe tidak ditandatangani digital, jadi Windows bisa menampilkan "Windows
