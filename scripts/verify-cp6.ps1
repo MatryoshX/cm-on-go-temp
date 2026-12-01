@@ -346,7 +346,8 @@ $k = $LASTEXITCODE
 Lapor ($k -eq 0) 'server putaran 2 berhenti sendiri (auto-lock; kode keluar 0)'
 
 Remove-Item -Recurse -Force $dir
-Set-Clipboard -Value ''
+# Set-Clipboard -Value '' gagal (nilai kosong dianggap null); clip menerima masukan kosong.
+cmd /c "echo off | clip"
 
 Write-Host ''
 Write-Host '=============== RINGKASAN ===============' -ForegroundColor Cyan

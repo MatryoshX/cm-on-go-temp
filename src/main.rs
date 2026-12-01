@@ -1,16 +1,8 @@
-// cm - Credential Manager portabel. Semua perintah ada di cli.rs; file ini hanya pintu masuk.
-
-mod cli;
-mod clipboard;
-mod clock;
-mod generator;
-mod location;
-mod qr;
-mod vault;
-mod web;
+// cm - Credential Manager portabel. Semua logika ada di pustaka (src/lib.rs); file ini hanya
+// pintu masuk.
 
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    cli::run()
+    cm::run()
 }

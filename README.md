@@ -4,7 +4,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP6** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal `cm ui`, dan pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). Uji akhir dan rilis menyusul di CP7.
+**Status saat ini: CP7, versi 1.0.0** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal `cm ui`, dan pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). Ditambah tes integrasi, panduan pemakaian harian, backup dan pemulihan, prosedur bila flashdisk hilang, dan daftar periksa rilis.
 
 ## Dokumen penting
 
@@ -21,6 +21,11 @@ Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 | `scripts/verify-cp4.ps1` | Skrip pengecekan build portable (isi `dist\USB\`, jalan dari folder lain, vault uji) |
 | `scripts/verify-cp5.ps1` | Skrip pengecekan UI web (tes + uji keamanan server + langkah manual di browser, vault uji) |
 | `scripts/verify-cp6.ps1` | Skrip pengecekan hardening (clipboard, export/import, jeda, auto-lock server, langkah manual QR/browser, vault uji) |
+| `scripts/verify-cp7.ps1` | Skrip pengecekan rilis (fmt, clippy, tes, build release, latihan pemulihan, auto-lock tab ditutup, vault uji) |
+| `docs/PANDUAN-HARIAN.md` | Pemakaian sehari-hari dan batasan keamanan yang harus dipahami |
+| `docs/BACKUP-PEMULIHAN.md` | Cara membuat backup dan memulihkan vault |
+| `docs/FLASHDISK-HILANG.md` | Langkah bila flashdisk hilang |
+| `docs/RELEASE-CHECKLIST.md` | Daftar periksa rilis (otomatis dan manual) dan cara merilis |
 
 ## Pemakaian (CP1)
 
@@ -128,6 +133,12 @@ terpisah dari vault. Batasan keamanan tiap fitur dijelaskan di `APPLY.md` CP6.
 Tes unit ada di file terpisah di samping modulnya: `src/<modul>/tests.rs` (untuk `src/vault/mod.rs`
 tesnya di `src/vault/tests.rs`, untuk `src/web/mod.rs` di `src/web/tests.rs`). Pembantu tes vault ada
 di `src/vault/test_support.rs`, dan clipboard palsu untuk tes di `src/clipboard/test_support.rs`.
+
+Tes integrasi ada di `tests/`: `vault_integritas.rs` (file rusak, terpotong, penulisan terputus,
+pemulihan dari `.bak`), `vault_data.rs` (password sangat panjang, Unicode, 1000 entri), dan `cli.rs`
+(biner `cm` untuk perintah yang tidak meminta password). Pembantu bersama di `tests/common/mod.rs`.
+Proyek terdiri dari pustaka (`src/lib.rs`) dan biner (`src/main.rs`); tes integrasi hanya memanggil
+modul `vault` dari pustaka.
 
 ## Perintah dasar
 

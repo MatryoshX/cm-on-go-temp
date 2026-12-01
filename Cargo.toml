@@ -1,6 +1,6 @@
 [package]
 name = "cm"
-version = "0.6.0"
+version = "1.0.0"
 edition = "2021"
 description = "Credential Manager portabel: generator password/PIN + vault terenkripsi"
 publish = false
@@ -18,6 +18,9 @@ publish = false
 # CP6: arboard (clipboard Windows; fitur bawaan "image-data" dimatikan karena hanya teks yang
 #      disalin, sehingga pustaka gambar tidak ikut), qrcode (QR code; fitur bawaan "image" dan
 #      "svg" dimatikan karena QR digambar sendiri oleh terminal dan halaman web).
+# CP7: tidak ada dependensi baru. Proyek dipecah menjadi pustaka (src/lib.rs) dan biner
+#      (src/main.rs) supaya tes integrasi di tests/ bisa memanggil vault; keduanya otomatis
+#      bernama "cm" dan tidak perlu bagian [lib] atau [[bin]].
 [dependencies]
 arboard = { version = "3", default-features = false }
 argon2 = { version = "0.5", default-features = false, features = ["alloc", "zeroize"] }

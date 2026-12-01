@@ -35,11 +35,15 @@ PENTING
 - Jika flashdisk rusak atau hilang tanpa salinan, data hilang. Salin folder vault\
   (vault.cmv dan vault.cmv.bak) ke tempat aman secara berkala.
 - Program tidak melindungi dari komputer yang terinfeksi keylogger atau malware.
+- "show --reveal" dan "--qr" membersihkan layar dengan cls, jadi SELURUH isi jendela terminal
+  ikut hilang. Ctrl+C membatalkan pembersihan layar dan clipboard; setelah Ctrl+C, bersihkan sendiri.
 - Jangan menutup jendela PowerShell saat "show --copy" menunggu: clipboard baru dibersihkan
   setelah waktunya habis. Program lain yang sudah membaca clipboard tetap menyimpan salinannya.
 - Setelah beberapa kali salah memasukkan master password ada jeda beberapa detik. Itu hanya
   mencegah salah ketik berulang; ia tidak melindungi dari orang yang menyalin file vault.
 - File export (*.cmx) memuat SEMUA password. Simpan terpisah dari vault dan jangan dibagikan.
+- Panduan lengkap ada di folder docs\ proyek (bukan di flashdisk): PANDUAN-HARIAN.md,
+  BACKUP-PEMULIHAN.md, dan FLASHDISK-HILANG.md. Baca sebelum flashdisk ini berisi data penting.
 
 PERINGATAN WINDOWS (SmartScreen)
 cm.exe tidak ditandatangani digital, jadi Windows bisa menampilkan "Windows

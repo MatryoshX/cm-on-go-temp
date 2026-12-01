@@ -69,6 +69,7 @@ credential-manager/
   Cargo.toml, Cargo.lock
   src/
     main.rs          pintu masuk
+    lib.rs           pustaka (modul; hanya vault dibuka untuk tes integrasi)
     generator.rs     CP1
     vault/           CP2-CP3 (format, kripto, penyimpanan, entri)
     cli.rs           CP3
@@ -224,8 +225,8 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
 | CP3 | Selesai (diverifikasi pemilik di Windows 11) | cp3 | 2026-11-27 |
 | CP4 | Selesai (diverifikasi pemilik di Windows 11) | cp4 | 2026-11-28 |
 | CP5 | Selesai (diverifikasi pemilik di Windows 11) | cp5 | 2026-11-29 |
-| CP6 | Paket dibuat, menunggu verifikasi | cp6 | 2026-11-30 |
-| CP7 | Belum | cp7 / v1.0.0 | |
+| CP6 | Selesai (diverifikasi pemilik di Windows 11) | cp6 | 2026-12-01 |
+| CP7 | Paket dibuat, menunggu verifikasi | cp7 / v1.0.0 | 2026-12-01 |
 
 ## 13. Catatan perubahan roadmap
 
@@ -347,6 +348,28 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
   langkah yang membutuhkan ketikan tidak lagi menangkap keluaran (prompt dan pesan error tampil),
   dinilai dari kode keluar. Ukuran CP6 melebihi perkiraan: sekitar 635 baris efektif di luar tes
   dan dokumen (perkiraan 400), terutama CLI, clipboard, dan JavaScript UI.
+- 2026-12-01, klarifikasi CP7 (cakupan CP tidak berubah): versi 1.0.0. Proyek dipecah menjadi
+  pustaka dan biner: `src/lib.rs` mendeklarasikan semua modul (hanya `vault` dan fungsi `run` yang
+  `pub`), `src/main.rs` tinggal memanggil `cm::run()`. Tidak ada perubahan perilaku, dependensi,
+  profil release, atau format vault; tes unit (94) tetap di pustaka. Tes integrasi di `tests/`:
+  `vault_integritas.rs`, `vault_data.rs`, `cli.rs`, dan `common/mod.rs`. Biner dites lewat
+  `CARGO_BIN_EXE_cm` hanya untuk yang tidak meminta password (rpassword membaca dari terminal,
+  bukan dari stdin): keluaran `gen`/`pin`, kode keluar, dan penolakan yang terjadi sebelum prompt;
+  selebihnya lewat pustaka. "Penulisan terputus" ditiru tanpa mematikan proses: sisa `.tmp`, vault
+  dipotong lalu dipulihkan dari `.bak`, dan file rusak. Temuan yang masuk panduan: (1) `.bak` satu
+  penyimpanan lebih lama dan setelah `passwd` memakai password baru, sedangkan salinan yang dibuat
+  sebelumnya tetap memakai password lama; (2) percobaan membuka file rusak dihitung sebagai
+  password salah, jadi `<vault>.fail` menunda password benar sampai 60 detik setelah vault
+  dipulihkan, kecuali `.fail` dihapus; (3) `cm` tidak menormalkan Unicode: "e" + aksen terpisah
+  dan "é" tunggal adalah master password yang berbeda. Dokumen baru: `docs/PANDUAN-HARIAN.md`,
+  `docs/BACKUP-PEMULIHAN.md`, `docs/FLASHDISK-HILANG.md`, `docs/RELEASE-CHECKLIST.md`; skrip baru
+  `scripts/verify-cp7.ps1` (fmt, clippy, tes, build release, latihan pemulihan pada vault uji,
+  auto-lock setelah tab ditutup tanpa "Kunci dan keluar"). Perbaikan `scripts/verify-cp6.ps1`:
+  baris akhir memakai `cmd /c "echo off | clip"`. `README.txt` USB menambahkan catatan `cls` dan
+  Ctrl+C. Usulan CP6 (menahan kunci turunan selama sesi UI agar simpan tidak menunggu Argon2id)
+  tidak dikerjakan di CP7; bila diinginkan menjadi CP tambahan setelah v1.0 (bagian 8), tanpa
+  mengubah format. Ukuran CP7 melebihi perkiraan: sekitar 445 baris tes integrasi dan 22 baris
+  `lib.rs`/`main.rs` (perkiraan 150), karena cakupan CP7 meminta enam kelompok tes.
 
 ## 14. Glosarium singkat
 
