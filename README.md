@@ -4,7 +4,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP7, versi 1.0.0** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal `cm ui`, dan pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). Ditambah tes integrasi, panduan pemakaian harian, backup dan pemulihan, prosedur bila flashdisk hilang, dan daftar periksa rilis.
+**Status saat ini: CP7, versi 1.0.0** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal `cm ui`, dan pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). Ditambah tes integrasi, panduan pemakaian harian, backup dan pemulihan, serta prosedur bila flashdisk hilang.
 
 ## Dokumen penting
 
@@ -25,7 +25,6 @@ Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 | `docs/PANDUAN-HARIAN.md` | Pemakaian sehari-hari dan batasan keamanan yang harus dipahami |
 | `docs/BACKUP-PEMULIHAN.md` | Cara membuat backup dan memulihkan vault |
 | `docs/FLASHDISK-HILANG.md` | Langkah bila flashdisk hilang |
-| `docs/RELEASE-CHECKLIST.md` | Daftar periksa rilis (otomatis dan manual) dan cara merilis |
 
 ## Pemakaian (CP1)
 

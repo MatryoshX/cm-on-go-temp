@@ -61,7 +61,7 @@ Lapor ($LASTEXITCODE -eq 0) 'cargo test lulus (tes unit dan tes integrasi di tes
 
 Lapor (Select-String -Path 'Cargo.toml' -Pattern '^version = "1\.0\.0"' -Quiet) 'Cargo.toml berversi 1.0.0'
 
-foreach ($berkas in 'PANDUAN-HARIAN.md', 'BACKUP-PEMULIHAN.md', 'FLASHDISK-HILANG.md', 'RELEASE-CHECKLIST.md') {
+foreach ($berkas in 'PANDUAN-HARIAN.md', 'BACKUP-PEMULIHAN.md', 'FLASHDISK-HILANG.md') {
     Lapor (Test-Path (Join-Path 'docs' $berkas)) ('docs\{0} ada' -f $berkas)
 }
 
@@ -187,8 +187,8 @@ foreach ($baris in $script:rekam) {
 }
 Write-Host '-----------------------------------------'
 Write-Host 'Catat SHA-256 cm.exe (dicetak build.ps1 di atas) di tempat TERPISAH dari flashdisk.'
-Write-Host 'Laporkan juga: hasil U1 dan U2, waktu server putaran 2 berhenti, dan butir manual B di'
-Write-Host 'docs\RELEASE-CHECKLIST.md (flashdisk drive lain, latihan pemulihan, komputer lain).'
+Write-Host 'Laporkan juga: hasil U1 dan U2, waktu server putaran 2 berhenti, serta uji manual flashdisk'
+Write-Host 'di drive lain, latihan backup-restore, dan komputer lain (bila ada).'
 if ($script:gagal -eq 0) {
     Write-Host 'HASIL OTOMATIS: semua pemeriksaan LULUS. CP7 selesai bila U1, U2, dan butir manual juga OK.' -ForegroundColor Green
     exit 0

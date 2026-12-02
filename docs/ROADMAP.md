@@ -226,7 +226,7 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
 | CP4 | Selesai (diverifikasi pemilik di Windows 11) | cp4 | 2026-11-28 |
 | CP5 | Selesai (diverifikasi pemilik di Windows 11) | cp5 | 2026-11-29 |
 | CP6 | Selesai (diverifikasi pemilik di Windows 11) | cp6 | 2026-12-01 |
-| CP7 | Paket dibuat, menunggu verifikasi | cp7 / v1.0.0 | 2026-12-01 |
+| CP7 | Selesai (diverifikasi pemilik di Windows 11) | cp7 / v1.0.0 | 2026-12-01 |
 
 ## 13. Catatan perubahan roadmap
 
@@ -362,7 +362,8 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
   password salah, jadi `<vault>.fail` menunda password benar sampai 60 detik setelah vault
   dipulihkan, kecuali `.fail` dihapus; (3) `cm` tidak menormalkan Unicode: "e" + aksen terpisah
   dan "é" tunggal adalah master password yang berbeda. Dokumen baru: `docs/PANDUAN-HARIAN.md`,
-  `docs/BACKUP-PEMULIHAN.md`, `docs/FLASHDISK-HILANG.md`, `docs/RELEASE-CHECKLIST.md`; skrip baru
+  `docs/BACKUP-PEMULIHAN.md`, `docs/FLASHDISK-HILANG.md` (lihat catatan penutup di bawah untuk
+  `docs/RELEASE-CHECKLIST.md`); skrip baru
   `scripts/verify-cp7.ps1` (fmt, clippy, tes, build release, latihan pemulihan pada vault uji,
   auto-lock setelah tab ditutup tanpa "Kunci dan keluar"). Perbaikan `scripts/verify-cp6.ps1`:
   baris akhir memakai `cmd /c "echo off | clip"`. `README.txt` USB menambahkan catatan `cls` dan
@@ -370,6 +371,18 @@ Cara kembali: `git reset --hard cp(N-1)` (membuang perubahan yang belum di-commi
   tidak dikerjakan di CP7; bila diinginkan menjadi CP tambahan setelah v1.0 (bagian 8), tanpa
   mengubah format. Ukuran CP7 melebihi perkiraan: sekitar 445 baris tes integrasi dan 22 baris
   `lib.rs`/`main.rs` (perkiraan 150), karena cakupan CP7 meminta enam kelompok tes.
+- 2026-12-01, catatan penutup CP7 (penyimpangan dari cakupan, dicatat sesuai bagian 9 butir 2):
+  `docs/RELEASE-CHECKLIST.md` yang tercantum di bagian 7 sengaja TIDAK disertakan. Pemilik
+  memutuskan demikian karena mekanisme backup-restore kemungkinan diubah lewat CP tambahan dan
+  proyek masih berjalan. Berkas itu sempat ada di paket CP7, tetapi dihapus sebelum commit dan
+  commit CP7 sudah di-push, jadi riwayat tidak ditulis ulang: tag `cp7` menunjuk commit tanpa
+  checklist. Pemeriksaan yang tadinya ada di checklist tetap dikerjakan: bagian otomatis oleh
+  `scripts/verify-cp7.ps1`, dan bagian manual dilaporkan pemilik saat verifikasi CP7 (flashdisk
+  asli dijalankan dari drive D:, latihan backup-restore pada salinan vault asli, U1, U2, dan W8;
+  uji di komputer lain tidak dilakukan karena hanya ada satu komputer). Konsekuensinya: tidak ada
+  daftar periksa tertulis di repo, dan `verify-cp7.ps1` tidak lagi memeriksa berkas itu. Bila
+  daftar periksa dibutuhkan lagi (mis. untuk rilis berikutnya), dibuat sebagai dokumen baru
+  bersama CP tambahan.
 
 ## 14. Glosarium singkat
 
