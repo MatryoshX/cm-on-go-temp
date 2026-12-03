@@ -2,6 +2,8 @@
 
 Versi dokumen: 1.0 | Dikunci: 25 November 2026 | Status: lihat bagian 12 (Pelacak status)
 
+Lanjutan setelah v1.0.0 (CP8 dan seterusnya): lihat `docs/ROADMAP-V2.md`. Bagian 12 dan 13 di sini dibekukan untuk CP0-CP7.
+
 Dokumen ini adalah acuan tunggal proyek. Nomor dan cakupan CP0-CP7 tidak berubah selama
 proyek berjalan (lihat bagian 9). Dokumen ini ditujukan untuk dibaca pemilik proyek dan
 juga oleh asisten AI yang membantu (lihat bagian 11).
