@@ -1,5 +1,5 @@
-// Tes integrasi: file vault yang rusak, terpotong, atau ditinggalkan penulisan yang terputus,
-// dan cara memulihkannya (lihat docs/BACKUP-PEMULIHAN.md).
+// Integration tests: vault files that are corrupt, truncated, or left behind by an interrupted
+// write, and how to recover them (see docs/BACKUP-PEMULIHAN.md).
 
 mod common;
 
@@ -8,7 +8,7 @@ use common::{entry, Scratch, FAST, MASTER};
 use std::fs;
 use std::path::PathBuf;
 
-/// Vault dengan 20 entri. `.bak` berisi vault kosong (satu penyimpanan lebih lama).
+/// A vault with 20 entries. `.bak` holds the empty vault (one save older).
 fn vault_with_entries(scratch: &Scratch) -> PathBuf {
     let path = scratch.path("vault.cmv");
     vault::create(&path, MASTER, FAST).unwrap();
@@ -16,7 +16,7 @@ fn vault_with_entries(scratch: &Scratch) -> PathBuf {
     for i in 0..20 {
         opened
             .data
-            .add(entry(&format!("entri-{i}"), "rahasia"))
+            .add(entry(&format!("entry-{i}"), "secret"))
             .unwrap();
     }
     vault::save(&path, MASTER, &opened).unwrap();
@@ -24,24 +24,24 @@ fn vault_with_entries(scratch: &Scratch) -> PathBuf {
 }
 
 #[test]
-fn satu_byte_berubah_di_mana_pun_ditolak() {
+fn a_changed_byte_anywhere_is_rejected() {
     let scratch = Scratch::new("byte");
     let original = fs::read(vault_with_entries(&scratch)).unwrap();
-    let bad = scratch.path("rusak.cmv");
+    let bad = scratch.path("broken.cmv");
     let last = original.len() - 1;
     for i in (0..original.len()).step_by(5).chain([last]) {
         let mut broken = original.clone();
         broken[i] ^= 0x01;
         fs::write(&bad, &broken).unwrap();
-        assert!(vault::open(&bad, MASTER).is_err(), "byte ke-{i} lolos");
+        assert!(vault::open(&bad, MASTER).is_err(), "byte {i} got through");
     }
 }
 
 #[test]
-fn file_terpotong_kosong_atau_bukan_vault_ditolak() {
-    let scratch = Scratch::new("potong");
+fn truncated_empty_or_non_vault_files_are_rejected() {
+    let scratch = Scratch::new("truncate");
     let original = fs::read(vault_with_entries(&scratch)).unwrap();
-    let bad = scratch.path("rusak.cmv");
+    let bad = scratch.path("broken.cmv");
     for len in [
         0,
         1,
@@ -54,9 +54,12 @@ fn file_terpotong_kosong_atau_bukan_vault_ditolak() {
         original.len() - 1,
     ] {
         fs::write(&bad, &original[..len]).unwrap();
-        assert!(vault::open(&bad, MASTER).is_err(), "{len} byte lolos");
+        assert!(
+            vault::open(&bad, MASTER).is_err(),
+            "{len} bytes got through"
+        );
     }
-    // Di bawah panjang minimum, pesannya "terpotong"/"bukan vault", bukan "password salah".
+    // Below the minimum length the message is "truncated"/"not a vault", not "wrong password".
     fs::write(&bad, &original[..40]).unwrap();
     assert!(matches!(
         vault::open(&bad, MASTER),
@@ -74,10 +77,10 @@ fn file_terpotong_kosong_atau_bukan_vault_ditolak() {
 }
 
 #[test]
-fn sisa_tmp_dari_penulisan_terputus_tidak_mengganggu() {
+fn leftover_tmp_from_an_interrupted_write_does_no_harm() {
     let scratch = Scratch::new("tmp");
     let path = vault_with_entries(&scratch);
-    // Meniru proses yang mati di tengah menulis `.tmp`, sebelum rename.
+    // Imitates a process that died while writing `.tmp`, before the rename.
     let tmp = scratch.path("vault.cmv.tmp");
     let half = fs::read(&path).unwrap();
     fs::write(&tmp, &half[..half.len() / 2]).unwrap();
@@ -85,19 +88,19 @@ fn sisa_tmp_dari_penulisan_terputus_tidak_mengganggu() {
     let mut opened = vault::open(&path, MASTER).unwrap();
     assert_eq!(opened.data.entries.len(), 20);
 
-    opened.data.add(entry("baru", "x")).unwrap();
+    opened.data.add(entry("new", "x")).unwrap();
     vault::save(&path, MASTER, &opened).unwrap();
     assert!(!tmp.exists());
     assert_eq!(vault::open(&path, MASTER).unwrap().data.entries.len(), 21);
 }
 
 #[test]
-fn vault_terpotong_dipulihkan_dari_bak_satu_penyimpanan_lebih_lama() {
-    let scratch = Scratch::new("pulih");
+fn truncated_vault_is_recovered_from_the_bak_one_save_older() {
+    let scratch = Scratch::new("recover");
     let path = vault_with_entries(&scratch);
     let mut opened = vault::open(&path, MASTER).unwrap();
-    opened.data.add(entry("terbaru", "x")).unwrap();
-    vault::save(&path, MASTER, &opened).unwrap(); // `.bak` = 20 entri, vault = 21
+    opened.data.add(entry("latest", "x")).unwrap();
+    vault::save(&path, MASTER, &opened).unwrap(); // `.bak` = 20 entries, vault = 21
 
     let size = fs::metadata(&path).unwrap().len();
     fs::File::options()
@@ -111,34 +114,34 @@ fn vault_terpotong_dipulihkan_dari_bak_satu_penyimpanan_lebih_lama() {
     fs::copy(scratch.path("vault.cmv.bak"), &path).unwrap();
     let restored = vault::open(&path, MASTER).unwrap();
     assert_eq!(restored.data.entries.len(), 20);
-    assert!(restored.data.position("terbaru").is_err());
+    assert!(restored.data.position("latest").is_err());
 }
 
 #[test]
-fn bak_dan_salinan_lama_setelah_ganti_master_password() {
-    const BARU: &str = "master-baru-67890";
+fn bak_and_old_copies_after_changing_the_master_password() {
+    const NEW: &str = "new-master-67890";
     let scratch = Scratch::new("passwd");
     let path = vault_with_entries(&scratch);
-    let old_copy = scratch.path("salinan-lama.cmv");
+    let old_copy = scratch.path("old-copy.cmv");
     fs::copy(&path, &old_copy).unwrap();
 
     let opened = vault::open(&path, MASTER).unwrap();
-    vault::change_password(&path, BARU, &opened).unwrap();
+    vault::change_password(&path, NEW, &opened).unwrap();
 
-    // `.bak` ikut memakai password baru; salinan yang dibuat sebelum `passwd` tetap yang lama.
+    // `.bak` uses the new password too; a copy made before `passwd` keeps the old one.
     let bak = scratch.path("vault.cmv.bak");
     assert!(vault::open(&bak, MASTER).is_err());
-    assert_eq!(vault::open(&bak, BARU).unwrap().data.entries.len(), 20);
+    assert_eq!(vault::open(&bak, NEW).unwrap().data.entries.len(), 20);
     assert_eq!(
         vault::open(&old_copy, MASTER).unwrap().data.entries.len(),
         20
     );
-    assert!(vault::open(&old_copy, BARU).is_err());
+    assert!(vault::open(&old_copy, NEW).is_err());
 }
 
 #[test]
-fn jeda_dari_file_rusak_tetap_berlaku_setelah_dipulihkan_sampai_fail_dihapus() {
-    let scratch = Scratch::new("jeda");
+fn delay_from_a_corrupt_file_persists_after_recovery_until_fail_is_deleted() {
+    let scratch = Scratch::new("delay");
     let path = vault_with_entries(&scratch);
     let good = fs::read(&path).unwrap();
     fs::write(&path, &good[..good.len() / 2]).unwrap();
@@ -149,7 +152,8 @@ fn jeda_dari_file_rusak_tetap_berlaku_setelah_dipulihkan_sampai_fail_dihapus() {
         ));
     }
 
-    // Vault dipulihkan, tetapi catatan salah (`.fail`) masih ada: password benar pun menunggu.
+    // The vault is restored, but the failure record (`.fail`) is still there: even the right
+    // password has to wait.
     fs::write(&path, &good).unwrap();
     assert!(matches!(
         vault::open_throttled(&path, MASTER),

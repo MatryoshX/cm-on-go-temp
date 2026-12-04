@@ -4,13 +4,25 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP7, versi 1.0.0** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal `cm ui`, dan pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). Ditambah tes integrasi, panduan pemakaian harian, backup dan pemulihan, serta prosedur bila flashdisk hilang.
+**Status saat ini: CP7.1, versi 1.0.1** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal `cm ui`, dan pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). CP7.1 menyeragamkan penamaan dan bahasa (lihat "Konvensi bahasa" di bawah) tanpa mengubah fitur.
+
+## Konvensi bahasa
+
+| Bagian | Bahasa |
+|---|---|
+| Nama file, folder, fungsi, variabel, nama tes, komentar di kode (`.rs`, `.js`, `.html`, `.css`, `.toml`, `.ps1`) | Inggris |
+| Teks yang tampil dari program: pesan CLI, error, teks `--help`, halaman web `cm ui` | Inggris (opsi bahasa Indonesia untuk UI bisa dipertimbangkan kelak) |
+| Isi dokumen `.md` dan `.txt` (README, `docs/`, `README.txt` USB) | Indonesia |
+| Pesan dan petunjuk yang dicetak skrip `.ps1` | Indonesia |
+
+Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI dijawab dengan `yes`.
 
 ## Dokumen penting
 
 | File | Isi |
 |---|---|
 | `docs/ROADMAP.md` | Roadmap lengkap CP0-CP7, keputusan terkunci, aturan keamanan dan aturan kerja |
+| `docs/ROADMAP-V2.md` | Roadmap lanjutan setelah v1.0.0 (CP7.1, CP7.2, CP8 dan seterusnya), pelacak status baru |
 | `docs/SETUP-WINDOWS.md` | Cara memasang Rust, Git, dan VSCode di Windows 11 |
 | `scripts/verify-cp0.ps1` | Skrip pengecekan lingkungan dan build |
 | `scripts/verify-cp1.ps1` | Skrip pengecekan generator (tes + uji perintah) |
@@ -22,9 +34,13 @@ Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 | `scripts/verify-cp5.ps1` | Skrip pengecekan UI web (tes + uji keamanan server + langkah manual di browser, vault uji) |
 | `scripts/verify-cp6.ps1` | Skrip pengecekan hardening (clipboard, export/import, jeda, auto-lock server, langkah manual QR/browser, vault uji) |
 | `scripts/verify-cp7.ps1` | Skrip pengecekan rilis (fmt, clippy, tes, build release, latihan pemulihan, auto-lock tab ditutup, vault uji) |
+| `scripts/verify-cp7-1.ps1` | Skrip pengecekan CP7.1 (fmt, clippy, tes, penamaan, teks Inggris di program, vault uji) |
 | `docs/PANDUAN-HARIAN.md` | Pemakaian sehari-hari dan batasan keamanan yang harus dipahami |
 | `docs/BACKUP-PEMULIHAN.md` | Cara membuat backup dan memulihkan vault |
 | `docs/FLASHDISK-HILANG.md` | Langkah bila flashdisk hilang |
+
+Catatan: skrip `verify-cp0` sampai `verify-cp7` masih memeriksa teks program versi 1.0.0
+(berbahasa Indonesia) dan nomor versi lama; skrip itu diselaraskan di CP7.2.
 
 ## Pemakaian (CP1)
 
@@ -65,7 +81,7 @@ cargo run -- show bank                                                       # p
 cargo run -- show bank --reveal                                              # password ditampilkan sementara (lihat CP6)
 cargo run -- edit bank --username budi2 --generate --length 30               # ubah username dan password
 cargo run -- edit bank --rename bank-utama --password                        # ganti nama, ketik password baru
-cargo run -- delete bank                                                     # minta konfirmasi (ketik "ya")
+cargo run -- delete bank                                                     # minta konfirmasi (ketik "yes")
 cargo run -- passwd                                                          # ganti master password
 ```
 
@@ -103,7 +119,7 @@ cargo run -- --vault D:\x\v.cmv ui     # pakai file vault lain
 ```
 
 Dari flashdisk: `E:\bin\cm.exe ui`. Master password diketik di halaman (bukan di terminal dan bukan
-di alamat). Tutup dengan tombol **Kunci dan keluar**; itu mengunci vault dan menghentikan server.
+di alamat). Tutup dengan tombol **Lock and quit**; itu mengunci vault dan menghentikan server.
 Halaman hanya bisa dibuka lewat alamat yang berisi token acak sesi itu; membuka alamat yang sama dari
 program lain di komputer yang sama tanpa token ditolak. Batasan keamanannya dijelaskan di `APPLY.md` CP5.
 
@@ -133,7 +149,7 @@ Tes unit ada di file terpisah di samping modulnya: `src/<modul>/tests.rs` (untuk
 tesnya di `src/vault/tests.rs`, untuk `src/web/mod.rs` di `src/web/tests.rs`). Pembantu tes vault ada
 di `src/vault/test_support.rs`, dan clipboard palsu untuk tes di `src/clipboard/test_support.rs`.
 
-Tes integrasi ada di `tests/`: `vault_integritas.rs` (file rusak, terpotong, penulisan terputus,
+Tes integrasi ada di `tests/`: `vault_integrity.rs` (file rusak, terpotong, penulisan terputus,
 pemulihan dari `.bak`), `vault_data.rs` (password sangat panjang, Unicode, 1000 entri), dan `cli.rs`
 (biner `cm` untuk perintah yang tidak meminta password). Pembantu bersama di `tests/common/mod.rs`.
 Proyek terdiri dari pustaka (`src/lib.rs`) dan biner (`src/main.rs`); tes integrasi hanya memanggil
@@ -150,4 +166,5 @@ cargo test         # jalankan tes otomatis
 ## Aturan penting
 
 - Jangan pernah memasukkan file vault ke git (sudah dicegah oleh `.gitignore`).
-- Setiap perubahan datang sebagai paket checkpoint (CP). Lihat `docs/ROADMAP.md`.
+- Selama proyek berjalan, semua uji dan verifikasi memakai vault uji di folder TEMP, bukan vault asli.
+- Setiap perubahan datang sebagai paket checkpoint (CP). Lihat `docs/ROADMAP.md` dan `docs/ROADMAP-V2.md`.

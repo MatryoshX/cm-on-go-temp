@@ -1,13 +1,14 @@
-// Modul web: server HTTP lokal untuk `cm ui` (CP5).
+// The web module: the local HTTP server for `cm ui` (CP5).
 //
-// - Hanya mendengarkan 127.0.0.1 pada port acak; satu permintaan dilayani pada satu waktu
-//   (tanpa thread tambahan, tanpa async), jadi tidak perlu state bersama.
-// - Halaman (HTML/CSS/JS) di-embed di cm.exe lewat `include_str!`; tidak ada sumber eksternal.
-// - Semua panggilan API wajib lolos `Guard` (Host, Origin, token) lalu diteruskan ke `Session`.
+// - Listens only on 127.0.0.1 on a random port; one request is served at a time (no extra
+//   threads, no async), so no shared state is needed.
+// - The page (HTML/CSS/JS) is embedded in cm.exe through `include_str!`; there are no external
+//   sources.
+// - Every API call must pass `Guard` (Host, Origin, token) and is then forwarded to `Session`.
 //
-// Konsep Rust yang muncul di sini: `include_str!` (menyisipkan isi file saat kompilasi),
-// iterator (`incoming_requests`), `Option`/`let ... else` untuk penolakan dini, dan `&mut`
-// untuk meminjamkan sesi ke pemroses permintaan.
+// Rust concepts that appear here: `include_str!` (inserts a file's contents at compile time),
+// iterators (`incoming_requests`), `Option`/`let ... else` for early rejection, and `&mut` for
+// lending the session to the request handler.
 
 mod api;
 mod guard;
@@ -26,7 +27,7 @@ use zeroize::Zeroizing;
 const MAX_BODY_BYTES: usize = 64 * 1024;
 const JSON: &str = "application/json";
 
-/// Halaman yang disajikan tanpa token (isinya tidak rahasia): alamat, jenis isi, isi.
+/// Pages served without a token (their content is not secret): address, content type, content.
 const ASSETS: [(&str, &str, &str); 3] = [
     (
         "/",
@@ -45,8 +46,8 @@ const ASSETS: [(&str, &str, &str); 3] = [
     ),
 ];
 
-/// Dikirim pada setiap jawaban. CSP hanya mengizinkan skrip, gaya, dan koneksi dari server ini,
-/// sehingga halaman tidak bisa memuat atau menghubungi apa pun di luar komputer ini.
+/// Sent with every response. The CSP only allows scripts, styles, and connections from this
+/// server, so the page cannot load or contact anything outside this computer.
 const SECURITY_HEADERS: [(&str, &str); 4] = [
     (
         "Content-Security-Policy",
@@ -58,12 +59,12 @@ const SECURITY_HEADERS: [(&str, &str); 4] = [
     ("Referrer-Policy", "no-referrer"),
 ];
 
-/// Pengaturan `cm ui`.
+/// Settings for `cm ui`.
 pub struct Options {
     pub open_browser: bool,
-    /// Tanpa panggilan API berizin selama ini, vault dikunci dan server berhenti.
+    /// With no authorized API call for this long, the vault is locked and the server stops.
     pub idle: Duration,
-    /// Lama sebelum password yang disalin dibersihkan dari clipboard.
+    /// How long before a copied password is cleared from the clipboard.
     pub clear_after: Duration,
 }
 
@@ -72,7 +73,7 @@ struct Answer {
     content_type: &'static str,
     body: String,
     quit: bool,
-    /// Permintaan API dengan token yang benar; hanya ini yang menunda penguncian idle.
+    /// An API request with the right token; only this postpones the idle lock.
     active: bool,
 }
 
@@ -88,14 +89,15 @@ impl Answer {
     }
 }
 
-/// Menjalankan server sampai pengguna menekan "Kunci dan keluar" atau waktu idle habis.
+/// Runs the server until the user presses "Lock and quit" or the idle time runs out.
 pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
-    let server = Server::http("127.0.0.1:0").map_err(|e| format!("gagal memulai server: {e}"))?;
+    let server =
+        Server::http("127.0.0.1:0").map_err(|e| format!("could not start the server: {e}"))?;
     let port = server
         .server_addr()
         .to_ip()
         .map(|addr| addr.port())
-        .ok_or("server tidak memakai alamat IP")?;
+        .ok_or("the server is not using an IP address")?;
     let guard = Guard::new(port);
     let mut session = Session::new(
         vault_path,
@@ -103,28 +105,29 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
         options.idle,
     );
 
-    println!("Server UI berjalan di http://127.0.0.1:{port}/ (hanya dari komputer ini).");
-    // Alamat berisi token sesi; hanya dicetak bila browser tidak dibuka otomatis.
+    println!("UI server running at http://127.0.0.1:{port}/ (from this computer only).");
+    // The address contains the session token; it is only printed if the browser is not opened
+    // automatically.
     if options.open_browser && launch_browser(&guard.start_url()) {
-        println!("Browser dibuka.");
+        println!("Browser opened.");
     } else {
-        println!("Buka alamat ini di browser:\n  {}", guard.start_url());
+        println!("Open this address in a browser:\n  {}", guard.start_url());
     }
-    println!("Tutup dengan tombol \"Kunci dan keluar\" di halaman (atau Ctrl+C).");
+    println!("Stop it with the \"Lock and quit\" button on the page (or Ctrl+C).");
     println!(
-        "Otomatis dikunci dan dihentikan setelah {} menit tanpa aktivitas.",
+        "Locks and stops automatically after {} minute(s) without activity.",
         options.idle.as_secs() / 60
     );
 
-    // Satu thread: `recv_timeout` menunggu permintaan paling lama sampai kejadian terjadwal
-    // berikutnya (clipboard harus dibersihkan, atau waktu idle habis).
+    // One thread: `recv_timeout` waits for a request at most until the next scheduled event
+    // (the clipboard must be cleared, or the idle time runs out).
     let mut last_activity = Instant::now();
     loop {
         let now = Instant::now();
         session.tick(now);
         let idle_deadline = last_activity + options.idle;
         if now >= idle_deadline {
-            println!("Tidak ada aktivitas: vault dikunci dan server dihentikan.");
+            println!("No activity: vault locked and server stopped.");
             break;
         }
         let wake = session
@@ -132,14 +135,14 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
             .map_or(idle_deadline, |due| due.min(idle_deadline));
         let request = server
             .recv_timeout(wake.saturating_duration_since(now))
-            .map_err(|e| format!("server berhenti tak terduga: {e}"))?;
+            .map_err(|e| format!("the server stopped unexpectedly: {e}"))?;
         if let Some(request) = request {
             let outcome = respond(&guard, &mut session, request);
             if outcome.active {
                 last_activity = Instant::now();
             }
             if outcome.quit {
-                println!("Vault dikunci dan server dihentikan.");
+                println!("Vault locked and server stopped.");
                 break;
             }
         }
@@ -148,8 +151,9 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
     Ok(())
 }
 
-/// Membuka alamat di browser bawaan Windows. `rundll32` menerima alamat sebagai argumen
-/// (tanpa lewat shell), jadi tidak butuh pustaka tambahan dan tidak ada risiko injeksi perintah.
+/// Opens the address in the default Windows browser. `rundll32` takes the address as an
+/// argument (not through a shell), so it needs no extra library and has no command injection
+/// risk.
 fn launch_browser(url: &str) -> bool {
     cfg!(windows)
         && Command::new("rundll32")
@@ -158,13 +162,13 @@ fn launch_browser(url: &str) -> bool {
             .is_ok()
 }
 
-/// Yang perlu diketahui loop server setelah satu permintaan dijawab.
+/// What the server loop needs to know after one request has been answered.
 struct Outcome {
     quit: bool,
     active: bool,
 }
 
-/// Menjawab satu permintaan.
+/// Answers one request.
 fn respond(guard: &Guard, session: &mut Session, mut request: Request) -> Outcome {
     let answer = answer(guard, session, &mut request);
     let mut headers: Vec<Header> = SECURITY_HEADERS
@@ -181,7 +185,7 @@ fn respond(guard: &Guard, session: &mut Session, mut request: Request) -> Outcom
         Some(length),
         None,
     );
-    // Klien yang sudah menutup koneksi bukan masalah bagi server.
+    // A client that already closed the connection is not a problem for the server.
     let _ = request.respond(response);
     Outcome {
         quit: answer.quit,
@@ -204,7 +208,7 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
             .iter()
             .find(|(asset_path, _, _)| *asset_path == path)
             .map_or_else(
-                || Answer::error(404, "tidak ditemukan"),
+                || Answer::error(404, "not found"),
                 |&(_, content_type, body)| Answer {
                     status: 200,
                     content_type,
@@ -215,14 +219,14 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
             );
     }
     if method != Method::Post || !path.starts_with("/api/") {
-        return Answer::error(404, "tidak ditemukan");
+        return Answer::error(404, "not found");
     }
 
     if let Err(denied) = guard.check_token(header_value(request, TOKEN_HEADER)) {
         return denied_answer(&denied);
     }
     let Some(body) = read_body(request) else {
-        return Answer::error(413, "permintaan terlalu besar");
+        return Answer::error(413, "request too large");
     };
     let reply = session.handle(&path, &body);
     Answer {
@@ -234,16 +238,16 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
     }
 }
 
-/// Pesan penolakan sengaja umum: tidak menjelaskan bagian mana yang salah.
+/// The rejection message is deliberately generic: it does not say which part was wrong.
 fn denied_answer(denied: &Denied) -> Answer {
     match denied {
-        Denied::Host | Denied::Origin => Answer::error(403, "ditolak"),
-        Denied::Token => Answer::error(401, "token tidak valid"),
+        Denied::Host | Denied::Origin => Answer::error(403, "denied"),
+        Denied::Token => Answer::error(401, "invalid token"),
     }
 }
 
-/// Membaca badan permintaan dengan batas ukuran. Penampungnya dialokasikan sekali supaya tidak
-/// pernah pindah tempat di memori, lalu ditimpa nol saat dibuang (badan bisa berisi password).
+/// Reads the request body with a size limit. The buffer is allocated once so it never moves in
+/// memory, then overwritten with zeros when dropped (the body can contain a password).
 fn read_body(request: &mut Request) -> Option<Zeroizing<Vec<u8>>> {
     let mut body = Zeroizing::new(Vec::with_capacity(MAX_BODY_BYTES + 1));
     request
@@ -262,9 +266,9 @@ fn header_value<'a>(request: &'a Request, name: &'static str) -> Option<&'a str>
         .map(|h| h.value.as_str())
 }
 
-/// Hanya dipanggil dengan teks tetap dari program ini (lihat tes), jadi tidak bisa gagal.
+/// Only called with fixed text from this program (see the test), so it cannot fail.
 fn header(name: &str, value: &str) -> Header {
-    Header::from_bytes(name, value).expect("header tetap harus valid")
+    Header::from_bytes(name, value).expect("fixed headers must be valid")
 }
 
 #[cfg(test)]

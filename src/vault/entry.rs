@@ -1,4 +1,4 @@
-// Entri credential di dalam vault, beserta pencarian dan pemeriksaan nama.
+// A credential entry inside the vault, plus searching and name checks.
 
 use super::{VaultData, VaultError};
 use serde::{Deserialize, Serialize};
@@ -6,9 +6,9 @@ use zeroize::{Zeroize, Zeroizing};
 
 const MAX_NAME_CHARS: usize = 100;
 
-/// Satu credential. Waktu dalam detik sejak 1970 (UTC), lihat modul `clock`.
-/// Hanya password yang ditimpa nol saat entri dibuang; field lain bukan rahasia utama
-/// (seluruh isi vault tetap terenkripsi di disk).
+/// One credential. Times are seconds since 1970 (UTC), see the `clock` module.
+/// Only the password is overwritten with zeros when an entry is dropped; the other fields are
+/// not the main secret (the whole vault stays encrypted on disk anyway).
 #[derive(Serialize, Deserialize)]
 pub struct Entry {
     pub name: String,
@@ -40,7 +40,7 @@ impl Entry {
         }
     }
 
-    /// Mengganti password; yang lama ditimpa nol lebih dulu.
+    /// Replaces the password; the old one is overwritten with zeros first.
     pub fn set_password(&mut self, password: Zeroizing<String>) {
         self.password.zeroize();
         self.password = take_secret(password);
@@ -53,12 +53,12 @@ impl Drop for Entry {
     }
 }
 
-/// Memindahkan isi `String` keluar dari `Zeroizing` tanpa membuat salinan baru di memori.
+/// Moves the contents of a `String` out of `Zeroizing` without making a new copy in memory.
 fn take_secret(mut secret: Zeroizing<String>) -> String {
     std::mem::take(&mut *secret)
 }
 
-/// Hasil `VaultData::merge`: jumlah entri yang ditambah, diganti, dan dilewati.
+/// Result of `VaultData::merge`: how many entries were added, replaced, and skipped.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct MergeReport {
     pub added: usize,
@@ -66,7 +66,7 @@ pub struct MergeReport {
     pub skipped: usize,
 }
 
-/// Perubahan pada satu entri; bidang `None` dibiarkan seperti semula.
+/// Changes to one entry; `None` fields are left as they were.
 #[derive(Default)]
 pub struct Changes {
     pub rename: Option<String>,
@@ -77,7 +77,7 @@ pub struct Changes {
 }
 
 impl VaultData {
-    /// Posisi entri bernama `name`; huruf besar/kecil diabaikan.
+    /// The position of the entry called `name`; letter case is ignored.
     pub fn position(&self, name: &str) -> Result<usize, VaultError> {
         self.entries
             .iter()
@@ -85,15 +85,15 @@ impl VaultData {
             .ok_or_else(|| VaultError::EntryNotFound(name.to_string()))
     }
 
-    /// Memeriksa nama baru: tidak kosong, tidak terlalu panjang, dan belum dipakai entri lain.
-    /// `except` adalah posisi entri yang sedang diubah, supaya boleh tetap memakai namanya sendiri.
+    /// Checks a new name: not empty, not too long, and not used by another entry.
+    /// `except` is the position of the entry being edited, so it may keep its own name.
     pub fn check_name(&self, name: &str, except: Option<usize>) -> Result<(), VaultError> {
         if name.is_empty() {
-            return Err(VaultError::InvalidEntry("nama tidak boleh kosong"));
+            return Err(VaultError::InvalidEntry("name must not be empty"));
         }
         if name.chars().count() > MAX_NAME_CHARS {
             return Err(VaultError::InvalidEntry(
-                "nama terlalu panjang (maksimal 100 karakter)",
+                "name is too long (at most 100 characters)",
             ));
         }
         let taken = self
@@ -107,8 +107,8 @@ impl VaultData {
         Ok(())
     }
 
-    /// Entri yang namanya, username, URL, atau catatannya memuat `query` (password tidak dicari),
-    /// diurutkan menurut nama. `query` kosong berarti semua entri.
+    /// Entries whose name, username, URL, or notes contain `query` (passwords are not searched),
+    /// sorted by name. An empty `query` means all entries.
     pub fn search(&self, query: &str) -> Vec<&Entry> {
         let query = query.to_lowercase();
         let mut found: Vec<&Entry> = self
@@ -124,15 +124,15 @@ impl VaultData {
         found
     }
 
-    /// Menambah entri baru; namanya diperiksa seperti `check_name`.
+    /// Adds a new entry; its name is checked like `check_name`.
     pub fn add(&mut self, entry: Entry) -> Result<(), VaultError> {
         self.check_name(&entry.name, None)?;
         self.entries.push(entry);
         Ok(())
     }
 
-    /// Menerapkan `changes` pada entri bernama `name`. Semua pemeriksaan selesai sebelum ada
-    /// yang diubah, jadi bila gagal entri tetap utuh.
+    /// Applies `changes` to the entry called `name`. All checks finish before anything is
+    /// changed, so on failure the entry stays intact.
     pub fn update(&mut self, name: &str, changes: Changes, now: u64) -> Result<&Entry, VaultError> {
         let index = self.position(name)?;
         if let Some(new_name) = &changes.rename {
@@ -158,8 +158,9 @@ impl VaultData {
         Ok(entry)
     }
 
-    /// Menggabungkan `incoming` ke vault ini. Nama yang sudah ada dilewati, atau digantikan oleh
-    /// entri masuk bila `replace`. Entri yang tidak masuk ditimpa nol saat dibuang.
+    /// Merges `incoming` into this vault. Names that already exist are skipped, or replaced by
+    /// the incoming entry when `replace` is set. Entries that are not taken are overwritten with
+    /// zeros when dropped.
     pub fn merge(&mut self, incoming: Vec<Entry>, replace: bool) -> MergeReport {
         let mut report = MergeReport::default();
         for entry in incoming {
@@ -178,7 +179,7 @@ impl VaultData {
         report
     }
 
-    /// Menghapus entri bernama `name`; password-nya ditimpa nol saat entri dibuang.
+    /// Removes the entry called `name`; its password is overwritten with zeros when dropped.
     pub fn remove(&mut self, name: &str) -> Result<Entry, VaultError> {
         Ok(self.entries.remove(self.position(name)?))
     }

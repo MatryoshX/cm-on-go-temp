@@ -1,26 +1,26 @@
 [package]
 name = "cm"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
-description = "Credential Manager portabel: generator password/PIN + vault terenkripsi"
+description = "Portable credential manager: password/PIN generator + encrypted vault"
 publish = false
 
-# CP1: clap (membaca perintah dari terminal), rand (OsRng = angka acak dari sistem operasi).
-# CP2: pustaka vault.
-# - argon2            : mengubah master password menjadi kunci (Argon2id); "zeroize" menghapus
-#                       memori kerjanya setelah selesai
-# - chacha20poly1305  : enkripsi vault (XChaCha20-Poly1305)
-# - zeroize           : menimpa rahasia di memori dengan nol
-# - serde, serde_json : mengubah isi vault dari/ke JSON
-# - rpassword         : membaca password dari prompt tersembunyi
-# CP3, CP4: tidak ada dependensi baru.
-# CP5: tiny_http, server HTTP sinkron kecil untuk UI web lokal (tanpa async, tanpa TLS).
-# CP6: arboard (clipboard Windows; fitur bawaan "image-data" dimatikan karena hanya teks yang
-#      disalin, sehingga pustaka gambar tidak ikut), qrcode (QR code; fitur bawaan "image" dan
-#      "svg" dimatikan karena QR digambar sendiri oleh terminal dan halaman web).
-# CP7: tidak ada dependensi baru. Proyek dipecah menjadi pustaka (src/lib.rs) dan biner
-#      (src/main.rs) supaya tes integrasi di tests/ bisa memanggil vault; keduanya otomatis
-#      bernama "cm" dan tidak perlu bagian [lib] atau [[bin]].
+# CP1: clap (command-line parsing), rand (OsRng = random numbers from the operating system).
+# CP2: vault libraries.
+# - argon2            : turns the master password into a key (Argon2id); "zeroize" wipes its
+#                       working memory when done
+# - chacha20poly1305  : vault encryption (XChaCha20-Poly1305)
+# - zeroize           : overwrites secrets in memory with zeros
+# - serde, serde_json : converts the vault contents to/from JSON
+# - rpassword         : reads passwords from a hidden prompt
+# CP3, CP4: no new dependencies.
+# CP5: tiny_http, a small synchronous HTTP server for the local web UI (no async, no TLS).
+# CP6: arboard (Windows clipboard; the default "image-data" feature is off because only text is
+#      copied, so no image library comes along), qrcode (QR codes; the default "image" and
+#      "svg" features are off because the terminal and the web page draw the QR themselves).
+# CP7: no new dependencies. The project is split into a library (src/lib.rs) and a binary
+#      (src/main.rs) so the integration tests in tests/ can call the vault; both are
+#      automatically named "cm" and need no [lib] or [[bin]] section.
 [dependencies]
 arboard = { version = "3", default-features = false }
 argon2 = { version = "0.5", default-features = false, features = ["alloc", "zeroize"] }
@@ -34,18 +34,18 @@ serde_json = "1"
 tiny_http = { version = "0.12", default-features = false }
 zeroize = "1"
 
-# Pustaka (termasuk Argon2id) selalu dioptimalkan, juga di build debug. Tanpa ini Argon2id di
-# `cargo run` puluhan kali lebih lambat, sehingga pengukuran parameter (cm init) tidak mewakili
-# kecepatan sebenarnya dan vault mendapat iterasi terlalu sedikit. Kode kita sendiri tetap
-# mudah di-debug.
+# Libraries (including Argon2id) are always optimized, also in debug builds. Without this,
+# Argon2id under `cargo run` is dozens of times slower, so the parameter calibration (cm init)
+# would not reflect the real speed and the vault would get too few iterations. Our own code
+# stays easy to debug.
 [profile.dev.package."*"]
 opt-level = 3
 
-# Profil release untuk USB. Ukuran kecil datang dari strip (membuang simbol debug), LTO (membuang
-# kode yang tidak terpakai) dan panic = "abort". opt-level sengaja tetap 3: "s" dan "z" lebih kecil
-# tetapi membuat Argon2id sekitar 50% lebih lambat (diukur). `cm init` lalu hanya mendapat sekitar
-# dua pertiga iterasi untuk waktu buka yang sama, dan itu melemahkan perlindungan master password.
-# Catatan: dengan LTO aktif, pengaturan opt-level per pustaka tidak berlaku, jadi tidak dipakai.
+# Release profile for the USB stick. The small size comes from strip (drops debug symbols),
+# LTO (drops unused code) and panic = "abort". opt-level deliberately stays at 3: "s" and "z"
+# are smaller but make Argon2id about 50% slower (measured). `cm init` would then get only about
+# two thirds of the iterations for the same unlock time, which weakens the master password
+# protection. Note: with LTO on, per-library opt-level settings have no effect, so none are used.
 [profile.release]
 opt-level = 3
 lto = true

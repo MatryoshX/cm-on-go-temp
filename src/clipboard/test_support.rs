@@ -1,10 +1,11 @@
-// Clipboard palsu untuk tes (hanya ikut dikompilasi oleh `cargo test`).
+// A fake clipboard for tests (only compiled by `cargo test`).
 
 use super::Board;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// Isinya bisa dilihat dan diubah dari tes, misalnya untuk meniru pengguna menyalin hal lain.
+/// Its content can be inspected and changed from a test, for example to imitate the user
+/// copying something else.
 #[derive(Clone, Default)]
 pub struct Fake(pub Rc<RefCell<Option<String>>>);
 
@@ -14,7 +15,7 @@ impl Board for Fake {
         Ok(())
     }
     fn get(&mut self) -> Result<String, String> {
-        self.0.borrow().clone().ok_or_else(|| "kosong".to_string())
+        self.0.borrow().clone().ok_or_else(|| "empty".to_string())
     }
     fn clear(&mut self) -> Result<(), String> {
         *self.0.borrow_mut() = None;

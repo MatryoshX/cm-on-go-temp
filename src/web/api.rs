@@ -1,15 +1,16 @@
-// API JSON untuk UI web: satu `Session` memegang vault yang terbuka dan melayani semua endpoint.
-// Modul ini tidak tahu apa pun tentang HTTP (itu urusan mod.rs); inputnya hanya nama endpoint
-// dan badan JSON, jadi bisa dites langsung.
+// The JSON API for the web UI: one `Session` holds the open vault and serves every endpoint.
+// This module knows nothing about HTTP (that is mod.rs's job); its input is only the endpoint
+// name and the JSON body, so it can be tested directly.
 //
-// Logika vault (tambah/ubah/hapus/cari) memakai fungsi `VaultData` yang sama dengan CLI.
+// The vault logic (add/edit/delete/search) uses the same `VaultData` functions as the CLI.
 //
-// Tentang rahasia:
-// - Master password ditahan di memori selama vault terbuka, karena setiap simpan membuat salt
-//   baru sehingga kunci Argon2id harus diturunkan ulang dari password (format vault tidak berubah).
-// - Daftar dan detail entri tidak pernah memuat password; password hanya keluar lewat
-//   `/api/password` atas permintaan eksplisit.
-// - Pesan error tidak pernah memuat isi permintaan (pesan serde bisa menyertakan nilainya).
+// About secrets:
+// - The master password is kept in memory while the vault is open, because every save makes a
+//   new salt, so the Argon2id key must be derived again from the password (the vault format is
+//   unchanged).
+// - Entry lists and details never contain the password; the password only leaves through
+//   `/api/password`, on explicit request.
+// - Error messages never contain the request content (serde messages can include the value).
 
 use crate::clipboard::Clipboard;
 use crate::clock;
@@ -23,7 +24,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
-/// Jawaban untuk satu panggilan API. `quit` berarti server harus berhenti setelah menjawab.
+/// The answer to one API call. `quit` means the server must stop after answering.
 pub struct Reply {
     pub status: u16,
     pub body: Value,
@@ -44,7 +45,7 @@ impl ApiError {
     }
 
     fn locked() -> Self {
-        Self::new(401, "vault terkunci")
+        Self::new(401, "vault is locked")
     }
 }
 
@@ -65,7 +66,7 @@ impl From<VaultError> for ApiError {
     }
 }
 
-/// Error dari generator (pengaturan yang tidak masuk akal) adalah kesalahan permintaan.
+/// An error from the generator (nonsensical settings) is a mistake in the request.
 impl From<String> for ApiError {
     fn from(message: String) -> Self {
         Self {
@@ -103,7 +104,7 @@ struct NameRequest {
     name: String,
 }
 
-/// Tepat satu dari `name` (password entri) atau `text` (misalnya hasil generator).
+/// Exactly one of `name` (an entry's password) or `text` (for example a generator result).
 #[derive(Deserialize)]
 struct CopyRequest {
     name: Option<String>,
@@ -122,7 +123,7 @@ struct AddRequest {
     password: String,
 }
 
-/// Bidang yang tidak dikirim tidak diubah; password kosong berarti tidak diganti.
+/// Fields that are not sent stay unchanged; an empty password means it is not replaced.
 #[derive(Deserialize)]
 struct EditRequest {
     name: String,
@@ -154,12 +155,12 @@ struct GenerateRequest {
 }
 
 fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, ApiError> {
-    serde_json::from_slice(body).map_err(|_| ApiError::new(400, "permintaan tidak valid"))
+    serde_json::from_slice(body).map_err(|_| ApiError::new(400, "invalid request"))
 }
 
 impl Session {
-    /// `idle` hanya diberitahukan ke halaman (agar ia ikut membersihkan layar); yang
-    /// menghentikan server adalah loop di mod.rs.
+    /// `idle` is only passed on to the page (so it also clears the screen); what stops the
+    /// server is the loop in mod.rs.
     pub fn new(path: PathBuf, clipboard: Clipboard, idle: Duration) -> Self {
         Self {
             path,
@@ -169,17 +170,18 @@ impl Session {
         }
     }
 
-    /// Kapan clipboard harus dibersihkan berikutnya.
+    /// When the clipboard must be cleared next.
     pub fn clipboard_due(&self) -> Option<Instant> {
         self.clipboard.due()
     }
 
-    /// Membersihkan clipboard bila waktunya sudah tiba.
+    /// Clears the clipboard if its time has come.
     pub fn tick(&mut self, now: Instant) {
         report_clear(self.clipboard.clear_if_due(now));
     }
 
-    /// Mengunci: vault dan master password dibuang (ditimpa nol), clipboard dibersihkan.
+    /// Locks: the vault and master password are dropped (overwritten with zeros), and the
+    /// clipboard is cleared.
     pub fn lock(&mut self) {
         self.unlocked = None;
         report_clear(self.clipboard.clear_now());
@@ -245,7 +247,7 @@ impl Session {
                     Ok(json!({}))
                 })
             }
-            _ => Err(ApiError::new(404, "endpoint tidak dikenal")),
+            _ => Err(ApiError::new(404, "unknown endpoint")),
         }
     }
 
@@ -261,8 +263,8 @@ impl Session {
         Ok(json!({ "count": count, "idle_seconds": self.idle.as_secs() }))
     }
 
-    /// Menyalin ke clipboard milik komputer ini lewat server (bukan lewat browser), supaya bisa
-    /// dikecualikan dari riwayat/cloud clipboard dan dibersihkan otomatis.
+    /// Copies to this computer's clipboard through the server (not through the browser), so it
+    /// can be excluded from the history/cloud clipboard and cleared automatically.
     fn copy(&mut self, request: CopyRequest) -> Result<Value, ApiError> {
         let unlocked = self.unlocked.as_ref().ok_or_else(ApiError::locked)?;
         let secret = match (request.name, request.text) {
@@ -271,7 +273,7 @@ impl Session {
                 Zeroizing::new(data.entries[data.position(&name)?].password.clone())
             }
             (None, Some(text)) => Zeroizing::new(text),
-            _ => return Err(ApiError::new(400, "permintaan tidak valid")),
+            _ => return Err(ApiError::new(400, "invalid request")),
         };
         self.clipboard
             .copy(&secret, Instant::now())
@@ -279,42 +281,44 @@ impl Session {
         Ok(json!({ "clear_seconds": self.clipboard.clear_after().as_secs() }))
     }
 
-    /// Mengganti master password. Password saat ini diminta lagi (seperti `cm passwd`) supaya
-    /// orang yang kebetulan memakai browser yang sedang terbuka tidak bisa menggantinya.
-    /// Bila penulisan gagal di tengah jalan, password yang ditahan bisa berbeda dari file,
-    /// jadi sesi dikunci kembali.
+    /// Changes the master password. The current password is asked for again (like `cm passwd`)
+    /// so that someone who happens to use the open browser cannot change it. If writing fails
+    /// halfway, the password held in memory may differ from the file, so the session is locked
+    /// again.
     fn change_password(&mut self, request: PasswdRequest) -> Result<Value, ApiError> {
         let unlocked = self.unlocked.as_mut().ok_or_else(ApiError::locked)?;
         let (current, new) = (Zeroizing::new(request.current), Zeroizing::new(request.new));
         if *current != *unlocked.password {
-            return Err(ApiError::new(401, "master password saat ini salah"));
+            return Err(ApiError::new(401, "current master password is wrong"));
         }
         if new.chars().count() < MIN_MASTER_PASSWORD_CHARS {
             return Err(ApiError::new(
                 400,
-                &format!("master password baru minimal {MIN_MASTER_PASSWORD_CHARS} karakter"),
+                &format!(
+                    "new master password must be at least {MIN_MASTER_PASSWORD_CHARS} characters"
+                ),
             ));
         }
         if *new == *current {
             return Err(ApiError::new(
                 400,
-                "master password baru sama dengan yang lama",
+                "new master password is the same as the old one",
             ));
         }
         if let Err(e) = vault::change_password(&self.path, &new, &unlocked.vault) {
             self.lock();
             return Err(ApiError {
                 status: 500,
-                message: format!("{e}; vault dikunci kembali, buka ulang untuk memeriksa isinya"),
+                message: format!("{e}; vault locked again, reopen it to check its contents"),
             });
         }
         unlocked.password = new;
         Ok(json!({}))
     }
 
-    /// Menerapkan `change` pada vault yang terbuka lalu menyimpannya ke disk.
-    /// Bila menyimpan gagal, isi di memori bisa berbeda dari disk, jadi sesi dikunci kembali
-    /// dan pengguna membuka ulang dari file.
+    /// Applies `change` to the open vault and then saves it to disk. If saving fails, the
+    /// in-memory contents may differ from the disk, so the session is locked again and the user
+    /// reopens from the file.
     fn modify(
         &mut self,
         change: impl FnOnce(&mut VaultData) -> Result<Value, VaultError>,
@@ -325,17 +329,17 @@ impl Session {
             self.lock();
             return Err(ApiError {
                 status: 500,
-                message: format!("{e}; vault dikunci kembali, buka ulang untuk memeriksa isinya"),
+                message: format!("{e}; vault locked again, reopen it to check its contents"),
             });
         }
         Ok(result)
     }
 }
 
-/// Server berjalan di terminal pengguna, jadi kegagalan membersihkan clipboard dilaporkan di sana.
+/// The server runs in the user's terminal, so a failure to clear the clipboard is reported there.
 fn report_clear(result: Result<bool, String>) {
     if let Err(e) = result {
-        eprintln!("Peringatan: {e}. Bersihkan clipboard sendiri.");
+        eprintln!("Warning: {e}. Clear the clipboard yourself.");
     }
 }
 
@@ -362,7 +366,7 @@ fn entry_details(data: &VaultData, name: &str) -> Result<Value, VaultError> {
 
 fn add_entry(data: &mut VaultData, request: AddRequest) -> Result<Value, VaultError> {
     if request.password.is_empty() {
-        return Err(VaultError::InvalidEntry("password tidak boleh kosong"));
+        return Err(VaultError::InvalidEntry("password must not be empty"));
     }
     let name = request.name.trim().to_string();
     data.add(Entry::new(

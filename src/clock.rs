@@ -1,19 +1,19 @@
-// Modul clock: waktu sekarang dan tampilan tanggal, tanpa pustaka tambahan.
+// The clock module: the current time and date formatting, without extra libraries.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Detik sejak 1 Januari 1970 (UTC).
+/// Seconds since 1 January 1970 (UTC).
 pub fn now_unix() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs())
 }
 
-/// Mengubah detik-sejak-1970 menjadi teks seperti "2026-11-26 09:30 UTC".
+/// Turns seconds-since-1970 into text such as "2026-11-26 09:30 UTC".
 pub fn format_utc(unix: u64) -> String {
     let days = (unix / 86_400) as i64;
     let secs = unix % 86_400;
-    // Algoritma Howard Hinnant: jumlah hari sejak 1970-01-01 menjadi tanggal kalender.
+    // Howard Hinnant's algorithm: days since 1970-01-01 to a calendar date.
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let day_of_era = z.rem_euclid(146_097);

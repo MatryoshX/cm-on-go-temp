@@ -1,23 +1,23 @@
-// Lokasi file vault bawaan, ditentukan dari tempat `cm.exe` berada (bukan dari folder kerja),
-// supaya tool tetap menemukan vault-nya walau flashdisk memakai huruf drive berbeda.
+// Default vault location, derived from where `cm.exe` lives (not from the working folder), so
+// the tool still finds its vault when the USB stick gets a different drive letter.
 //
-//   USB:\bin\cm.exe        program
-//   USB:\vault\vault.cmv   vault (folder `vault` dibuat otomatis oleh `cm init`)
+//   USB:\bin\cm.exe        the program
+//   USB:\vault\vault.cmv   the vault (the `vault` folder is created by `cm init`)
 
 use std::path::{Path, PathBuf};
 
 const VAULT_DIR: &str = "vault";
 const VAULT_FILE: &str = "vault.cmv";
 
-/// Vault bawaan: folder `vault` di sebelah folder tempat program berada.
+/// Default vault: the `vault` folder next to the folder the program lives in.
 pub fn default_vault_path() -> Result<PathBuf, String> {
     let exe = std::env::current_exe()
-        .map_err(|e| format!("gagal mengetahui lokasi program (pakai --vault PATH): {e}"))?;
+        .map_err(|e| format!("cannot determine the program location (use --vault PATH): {e}"))?;
     Ok(vault_path_beside(&exe))
 }
 
-/// `<root>/bin/cm.exe` menjadi `<root>/vault/vault.cmv`. Bila program tidak berada di dalam
-/// sebuah folder (misalnya langsung di akar drive), vault diletakkan di folder program itu sendiri.
+/// `<root>/bin/cm.exe` becomes `<root>/vault/vault.cmv`. If the program is not inside a folder
+/// (for example directly at the drive root), the vault goes in the program's own folder.
 fn vault_path_beside(exe: &Path) -> PathBuf {
     let program_dir = exe.parent().unwrap_or(exe);
     let root = program_dir.parent().unwrap_or(program_dir);

@@ -1,11 +1,11 @@
 # Credential Manager (`cm`) - Roadmap V2 (setelah v1.0.0)
 
-Dikunci: 3 Desember 2026 | Pelacak status CP8 dan seterusnya ada di bagian 7
+Dikunci: 3 Desember 2026 (direvisi 3 Desember 2026, lihat bagian 8) | Pelacak status CP7.1 dan seterusnya ada di bagian 7
 
 Dokumen ini melanjutkan `docs/ROADMAP.md` (CP0-CP7, selesai, v1.0.0). Isi ROADMAP.md tidak diubah
 kecuali satu baris penunjuk di bagian atasnya. Aturan di ROADMAP.md bagian 5 (keamanan), 9
 (konsistensi), 10 (format paket), dan 11 (aturan asisten AI) tetap berlaku, dengan tambahan di
-bagian 4 dokumen ini. Pelacak status dan catatan perubahan untuk CP8 dan seterusnya dicatat DI SINI,
+bagian 4 dokumen ini. Pelacak status dan catatan perubahan untuk CP7.1 dan seterusnya dicatat DI SINI,
 bukan di ROADMAP.md bagian 12 dan 13 (yang dibekukan untuk CP0-CP7).
 
 ## 1. Tujuan
@@ -40,6 +40,8 @@ tersendiri setelah v2.0.
 | Cadangan | Memakai master password saat cadangan dibuat. Dibuat dan dipulihkan dari aplikasi (CP13), menggantikan `export`/`import`. Cadangan lama tetap memakai password lama setelah `passwd`, dan ini dijelaskan di panduan |
 | `unsafe` dan `async` | `async` tidak dipakai. `unsafe` tidak dipakai secara bawaan: kode kita memakai `#![forbid(unsafe_code)]` (compiler menolak `unsafe`); pengecualian hanya lewat aturan tambahan 1 di bagian 4. Dependensi baru butuh alasan tertulis dan persetujuan pemilik |
 | Dependensi | Tidak ada crate baru yang direncanakan di CP8-CP13. Aset font dan ikon ter-embed lewat `include_bytes!`/`include_str!` |
+| Bahasa | Penamaan dan komentar kode berbahasa Inggris; teks yang tampil dari program (CLI dan UI web) berbahasa Inggris dengan opsi bahasa Indonesia dipertimbangkan kelak; dokumen `.md`/`.txt` dan pesan skrip `.ps1` berbahasa Indonesia. Rincian di aturan tambahan 10 |
+| Vault selama pengembangan | Hanya vault uji (folder TEMP, password uji). Belum ada vault asli yang dipakai; migrasi dibuktikan dengan fixture, bukan dengan vault asli |
 
 ## 3. Perubahan terhadap kontrak ROADMAP.md
 
@@ -50,6 +52,7 @@ Dicatat sesuai ROADMAP.md bagian 9 butir 2 (CP tambahan, bukan penyisipan):
 - Bagian 3 dan 6, Lokasi data dan isi USB: satu `cm.exe` di akar drive dengan folder `vault\` di sebelahnya (sudah didukung `location.rs`); `bin\` tidak lagi wajib.
 - Bagian 7 (CP6 dan CP7): `export`/`import` diganti `backup`/`restore` di CP13.
 - Bagian 8: TOTP, impor CSV, dan lainnya tetap di luar cakupan sampai disetujui (lihat bagian 6 di sini).
+- Bagian 11, aturan "komentar berbahasa Indonesia": diganti oleh aturan tambahan 10 di sini (komentar kode berbahasa Inggris).
 
 ## 4. Aturan tambahan
 
@@ -80,6 +83,22 @@ Dicatat sesuai ROADMAP.md bagian 9 butir 2 (CP tambahan, bukan penyisipan):
    `generator`, `clipboard`, `qr`, `clock`, `location`). `api.rs` hanya menerjemahkan JSON ke
    fungsi-fungsi itu, dan `app.js` hanya menampilkan. Dengan begitu jendela bisa diganti
    (bagian 9) tanpa menulis ulang logika.
+10. Konvensi bahasa (mulai CP7.1):
+
+    | Bagian | Bahasa |
+    |---|---|
+    | Nama file, folder, fungsi, variabel, nama tes, data uji, dan komentar di semua berkas kode dan konfigurasi (`.rs`, `.js`, `.html`, `.css`, `.toml`, `.ps1`, `.gitignore`) | Inggris, wajar (bukan terjemahan mentah) |
+    | Teks yang tampil dari program: pesan CLI, error, teks `--help`, halaman web `cm ui`, jawaban konfirmasi (`yes`) | Inggris; opsi bahasa Indonesia untuk UI bisa dipertimbangkan kelak (tidak dijadwalkan) |
+    | Isi dokumen `.md` dan `.txt` (README, `docs/`, `README.txt` USB, APPLY.md) | Indonesia |
+    | Pesan dan petunjuk yang dicetak skrip `.ps1`, termasuk skrip pengujian | Indonesia |
+    | Nama file di `docs/` | Bebas (Indonesia atau Inggris) |
+
+    Skrip `.ps1` yang memeriksa teks keluaran program harus mencocokkan teks Inggris yang
+    tampil dari program, sedangkan pesan miliknya sendiri tetap Indonesia. Dokumen lama
+    (ROADMAP.md dan catatan CP0-CP7 di dalamnya) tidak ditulis ulang; nama dan pesan lama yang
+    dikutip di sana mengacu ke versi 1.0.0.
+11. Selama proyek berjalan, semua uji dan verifikasi memakai vault uji di folder TEMP dengan
+    password uji karangan pemilik; vault dan password asli tidak pernah dipakai atau diminta.
 
 ## 5. Skema migrasi vault (standar)
 
@@ -96,7 +115,9 @@ Ukuran adalah perkiraan baris efektif di luar tes dan dokumen; diukur ulang di a
 
 | CP | Versi | Isi | Selesai bila | Perkiraan |
 |---|---|---|---|---|
-| CP8 | 1.1.0 | Format v2 (DEK/KEK) dan migrasi dari v1; `Session` tidak menahan master password; `forbid(unsafe_code)`; fixture v1 | vault v1 asli terbuka dan bermigrasi, menyimpan di UI tidak menunggu Argon2id, `passwd` dan `.bak` benar, semua tes lulus | sekitar 400 |
+| CP7.1 | 1.0.1 | Penyeragaman bahasa pada kode: nama, komentar, tes, dan teks program (CLI dan UI web) menjadi Inggris; dokumen terdampak diperbarui. Tanpa perubahan fitur | `cargo fmt`, `clippy`, dan seluruh tes lulus (95 unit + 16 integrasi), tidak ada kata Indonesia tersisa di kode, UI web dan CLI tampil Inggris | tanpa penambahan fitur; sekitar 5.000 baris berubah (mekanis) |
+| CP7.2 | 1.0.2 | Penyeragaman bahasa pada skrip `.ps1`: nama dan komentar Inggris, pesan Indonesia tetap, pencocokan teks keluaran program disesuaikan, nomor versi dan nama berkas diselaraskan | semua skrip `verify-cp*.ps1` dan `build.ps1` lulus sintaks dan berjalan di Windows pemilik | sekitar 1.700 baris berubah (mekanis) |
+| CP8 | 1.1.0 | Format v2 (DEK/KEK) dan migrasi dari v1; `Session` tidak menahan master password; `forbid(unsafe_code)`; fixture v1 | fixture vault v1 (vault uji) terbuka dan bermigrasi, menyimpan di UI tidak menunggu Argon2id, `passwd` dan `.bak` benar, semua tes lulus | sekitar 400 |
 | CP9 | 1.2.0 | Aplikasi tanpa terminal: `cm.exe` tanpa argumen membuka jendela, modul `shell`, buat vault dari UI, heartbeat (server berhenti sekitar 15 detik setelah jendela ditutup), file kunci agar tidak ada dua penulis, opsi `--profil-bersih` | klik dua kali membuka aplikasi tanpa terminal, menutup jendela menghentikan proses, klik kedua kali tidak menjalankan dua server | sekitar 450 |
 | CP10 | 1.3.0 | Polish: token teal, terang/gelap/sistem, font Noto ter-embed, sidebar navigasi, dialog dan notifikasi, pintasan keyboard, warna angka/simbol | tampilan konsisten di terang dan gelap, kontras teks minimal 4,5:1 (diuji), teks Jepang tampil benar | sekitar 600 |
 | CP11 | 1.4.0 | Layanan dan ikon: field `service`, pengelompokan per layanan, ikon ter-embed, avatar huruf, `add --service` dan `list --service` | entri terkelompok per layanan, ikon muncul tanpa jaringan, vault lama tetap terbuka | sekitar 400 |
@@ -125,6 +146,8 @@ Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan r
 
 | CP | Status | Tag git | Tanggal |
 |---|---|---|---|
+| CP7.1 | Paket dikirim (menunggu verifikasi pemilik di Windows 11) | - | - |
+| CP7.2 | Direncanakan | - | - |
 | CP8 | Direncanakan | - | - |
 | CP9 | Direncanakan | - | - |
 | CP10 | Direncanakan | - | - |
@@ -136,7 +159,7 @@ Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan r
 Backlog setelah v2.0 (usulan, belum disetujui): riwayat password per entri, tempat sampah
 (penghapusan bisa dibatalkan), TOTP, impor CSV dari ekspor password browser, catatan aman dan
 bidang kustom, laporan password lemah/ganda yang berjalan lokal (tanpa pemeriksaan kebocoran
-lewat internet karena melanggar aturan 4).
+lewat internet karena melanggar aturan 4), opsi bahasa Indonesia untuk UI web dan CLI.
 
 ## 8. Catatan perubahan
 
@@ -146,9 +169,31 @@ lewat internet karena melanggar aturan 4).
 - 2026-12-03, revisi dokumen (sebelum CP8 dimulai): ditambah tingkat kualitas dan gerbang kesiapan
   rilis publik (bagian 1), CP14 opsional untuk WebView beserta kriterianya (bagian 6), kebijakan
   pengecualian `unsafe` (bagian 4, aturan 1), aturan fleksibilitas rencana dan pemecahan CP
-  (bagian 4, aturan 7 dan 8). Tidak ada perubahan pada CP8-CP13.
+  (bagian 4, aturan 7 dan 8). Tidak ada perubahan pada CP8-CP14.
 - 2026-12-03, penambahan bagian 9 (pertimbangan masa depan WebView vs native, tidak dijadwalkan) dan
   aturan tambahan 9 (logika bisnis terpisah dari HTTP/JSON). Tidak ada perubahan pada CP8-CP14.
+- 2026-12-03, perubahan rencana atas keputusan pemilik di awal chat CP8 (aturan 7): (1) selama
+  proyek berjalan hanya vault uji yang dipakai (aturan 11); belum ada vault asli, jadi kriteria
+  "selesai bila" CP8 berubah dari "vault v1 asli" menjadi "fixture vault v1 (vault uji)", dan
+  APPLY.md CP8 tidak memuat langkah migrasi vault asli. (2) Konvensi bahasa (aturan 10): nama,
+  komentar, dan teks program menjadi Inggris. Karena menyentuh hampir semua berkas (jauh di atas
+  600 baris, aturan 8), pekerjaannya dipecah menjadi CP7.1 (kode, tes, UI web, dokumen terdampak)
+  dan CP7.2 (skrip `.ps1`) dan dikerjakan SEBELUM CP8 supaya kode CP8 langsung ditulis dengan
+  konvensi baru. Nomor memakai akhiran seperti koreksi CP yang sudah selesai (aturan 7);
+  CP8-CP14 tidak berubah. Versi: CP7.1 = 1.0.1, CP7.2 = 1.0.2.
+- 2026-12-03, CP7.1 (versi 1.0.1, tanpa perubahan fitur): seluruh nama, komentar, nama tes, dan
+  data uji di `src/` dan `tests/` menjadi Inggris; `tests/vault_integritas.rs` menjadi
+  `tests/vault_integrity.rs`; teks CLI (pesan, error, `--help`) dan halaman web (`lang="en"`)
+  menjadi Inggris; pertanyaan konfirmasi dijawab `yes` (sebelumnya `ya`); label kekuatan password
+  menjadi weak/fair/strong/very strong; hitungan entri memakai bentuk tunggal ("1 entry").
+  Jumlah tes: 95 unit (satu tes baru untuk label hitungan entri) dan 16 integrasi. Tidak ada
+  perubahan dependensi, format vault, atau profil release. Dampak yang diketahui dan SENGAJA
+  ditunda ke CP7.2: skrip `verify-cp0` sampai `verify-cp7` masih mencocokkan teks program versi
+  1.0.0 yang berbahasa Indonesia (misalnya "Waktu membuka", "entri", "Tidak ada aktivitas",
+  jawaban "ya") dan nomor versi 1.0.0, sehingga sebagian pemeriksaannya akan melapor GAGAL sampai
+  CP7.2. Skrip baru `scripts/verify-cp7-1.ps1` memverifikasi CP7.1. Dokumen yang menyebut teks
+  program (PANDUAN-HARIAN, BACKUP-PEMULIHAN) dan README diperbarui; ROADMAP.md dan catatan
+  CP0-CP7 tidak ditulis ulang.
 
 ## 9. Pertimbangan masa depan: WebView vs native (tidak dijadwalkan)
 

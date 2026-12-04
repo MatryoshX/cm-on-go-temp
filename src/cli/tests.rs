@@ -6,43 +6,43 @@ fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
 }
 
 #[test]
-fn definisi_perintah_valid() {
+fn command_definitions_are_valid() {
     Cli::command().debug_assert();
 }
 
 #[test]
-fn password_tidak_bisa_dikirim_lewat_argumen() {
-    // `--password` hanya penanda "minta prompt"; nilai di belakangnya ditolak.
-    assert!(parse(&["edit", "bank", "--password", "rahasia"]).is_err());
-    assert!(parse(&["add", "bank", "--password", "rahasia"]).is_err());
+fn password_cannot_be_passed_as_an_argument() {
+    // `--password` is only a "ask me at a prompt" flag; a value after it is rejected.
+    assert!(parse(&["edit", "bank", "--password", "secret"]).is_err());
+    assert!(parse(&["add", "bank", "--password", "secret"]).is_err());
 }
 
 #[test]
-fn generate_dan_password_saling_bertentangan() {
+fn generate_and_password_conflict() {
     assert!(parse(&["edit", "bank", "--password", "--generate"]).is_err());
 }
 
 #[test]
-fn length_hanya_bersama_generate() {
+fn length_only_with_generate() {
     assert!(parse(&["add", "bank", "--length", "12"]).is_err());
     assert!(parse(&["add", "bank", "--generate", "--length", "12"]).is_ok());
 }
 
 #[test]
-fn edit_tanpa_perubahan_ditolak_sebelum_meminta_password() {
+fn edit_without_changes_is_rejected_before_asking_for_a_password() {
     let Ok(Cli {
         command: Command::Edit(args),
         ..
     }) = parse(&["edit", "bank"])
     else {
-        panic!("perintah edit tidak terbaca");
+        panic!("the edit command could not be parsed");
     };
-    let pesan = run_edit(Path::new("tidak-ada.cmv"), args).unwrap_err();
-    assert!(pesan.contains("tidak ada yang diubah"));
+    let message = run_edit(Path::new("missing.cmv"), args).unwrap_err();
+    assert!(message.contains("nothing to change"));
 }
 
 #[test]
-fn vault_bawaan_kosong_dan_bisa_diganti_sebelum_atau_sesudah_perintah() {
+fn default_vault_is_empty_and_can_be_overridden_before_or_after_the_command() {
     assert!(parse(&["list"]).unwrap().vault.is_none());
     let expected = Some(PathBuf::from("a.cmv"));
     assert_eq!(
@@ -56,21 +56,21 @@ fn vault_bawaan_kosong_dan_bisa_diganti_sebelum_atau_sesudah_perintah() {
 }
 
 #[test]
-fn ui_tanpa_vault_ditolak_sebelum_server_dimulai() {
+fn ui_without_a_vault_is_rejected_before_the_server_starts() {
     let Ok(Cli {
         command: Command::Ui(args),
         ..
     }) = parse(&["ui", "--no-open"])
     else {
-        panic!("perintah ui tidak terbaca");
+        panic!("the ui command could not be parsed");
     };
     assert!(args.no_open);
-    let pesan = run_ui(PathBuf::from("tidak-ada.cmv"), &args).unwrap_err();
-    assert!(pesan.contains("vault tidak ditemukan"));
+    let message = run_ui(PathBuf::from("missing.cmv"), &args).unwrap_err();
+    assert!(message.contains("vault not found"));
 }
 
 #[test]
-fn show_hanya_satu_cara_menampilkan_password() {
+fn show_allows_only_one_way_to_display_the_password() {
     assert!(parse(&["show", "bank", "--reveal", "--copy"]).is_err());
     assert!(parse(&["show", "bank", "--reveal", "--qr"]).is_err());
     assert!(parse(&["show", "bank", "--copy", "--qr"]).is_err());
@@ -80,7 +80,7 @@ fn show_hanya_satu_cara_menampilkan_password() {
 }
 
 #[test]
-fn show_group_hanya_bersama_reveal_dan_timeout_dibatasi() {
+fn show_group_only_with_reveal_and_timeout_is_limited() {
     assert!(parse(&["show", "bank", "--group", "4"]).is_err());
     assert!(parse(&["show", "bank", "--reveal", "--group", "4"]).is_ok());
     assert!(parse(&["show", "bank", "--qr", "--timeout", "4"]).is_err());
@@ -89,26 +89,26 @@ fn show_group_hanya_bersama_reveal_dan_timeout_dibatasi() {
 }
 
 #[test]
-fn timeout_tanpa_cara_menampilkan_ditolak_sebelum_meminta_password() {
+fn timeout_without_a_display_mode_is_rejected_before_asking_for_a_password() {
     let Ok(Cli {
         command: Command::Show(args),
         ..
     }) = parse(&["show", "bank", "--timeout", "10"])
     else {
-        panic!("perintah show tidak terbaca");
+        panic!("the show command could not be parsed");
     };
-    let pesan = run_show(Path::new("tidak-ada.cmv"), &args).unwrap_err();
-    assert!(pesan.contains("--timeout hanya bersama"));
+    let message = run_show(Path::new("missing.cmv"), &args).unwrap_err();
+    assert!(message.contains("--timeout only works with"));
 }
 
 #[test]
-fn ui_batas_idle_dan_clipboard_punya_bawaan_dan_rentang() {
+fn ui_idle_and_clipboard_limits_have_defaults_and_ranges() {
     let Ok(Cli {
         command: Command::Ui(args),
         ..
     }) = parse(&["ui"])
     else {
-        panic!("perintah ui tidak terbaca");
+        panic!("the ui command could not be parsed");
     };
     assert_eq!((args.idle_minutes, args.clear_seconds), (5, 20));
     assert!(parse(&["ui", "--idle-minutes", "0"]).is_err());
@@ -118,18 +118,25 @@ fn ui_batas_idle_dan_clipboard_punya_bawaan_dan_rentang() {
 }
 
 #[test]
-fn export_dan_import_diparse_dan_ditolak_sebelum_prompt_bila_file_salah() {
-    assert!(parse(&["export", "cadangan.cmx"]).is_ok());
+fn export_and_import_parse_and_reject_a_missing_file_before_prompting() {
+    assert!(parse(&["export", "backup.cmx"]).is_ok());
     assert!(parse(&["export"]).is_err());
-    assert!(parse(&["import", "cadangan.cmx", "--replace", "--yes"]).is_ok());
+    assert!(parse(&["import", "backup.cmx", "--replace", "--yes"]).is_ok());
 
     let Ok(Cli {
         command: Command::Import(args),
         ..
-    }) = parse(&["import", "tidak-ada.cmx"])
+    }) = parse(&["import", "missing.cmx"])
     else {
-        panic!("perintah import tidak terbaca");
+        panic!("the import command could not be parsed");
     };
-    let pesan = run_import(Path::new("tidak-ada.cmv"), &args).unwrap_err();
-    assert!(pesan.contains("file export tidak ditemukan"));
+    let message = run_import(Path::new("missing.cmv"), &args).unwrap_err();
+    assert!(message.contains("export file not found"));
+}
+
+#[test]
+fn entry_count_label() {
+    assert_eq!(count_label(0), "0 entries");
+    assert_eq!(count_label(1), "1 entry");
+    assert_eq!(count_label(2), "2 entries");
 }

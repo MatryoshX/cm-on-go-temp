@@ -8,16 +8,16 @@ fn setup() -> (Clipboard, Fake, Instant) {
 }
 
 #[test]
-fn salinan_dibersihkan_setelah_waktunya() {
+fn copy_is_cleared_after_its_time() {
     let (mut clipboard, fake, start) = setup();
-    clipboard.copy("rahasia", start).unwrap();
-    assert_eq!(fake.0.borrow().as_deref(), Some("rahasia"));
+    clipboard.copy("secret", start).unwrap();
+    assert_eq!(fake.0.borrow().as_deref(), Some("secret"));
     assert_eq!(clipboard.due(), Some(start + Duration::from_secs(20)));
 
-    // Belum waktunya: tidak ada yang berubah.
+    // Not yet time: nothing changes.
     let early = start + Duration::from_secs(19);
     assert_eq!(clipboard.clear_if_due(early), Ok(false));
-    assert_eq!(fake.0.borrow().as_deref(), Some("rahasia"));
+    assert_eq!(fake.0.borrow().as_deref(), Some("secret"));
 
     let on_time = start + Duration::from_secs(20);
     assert_eq!(clipboard.clear_if_due(on_time), Ok(true));
@@ -26,22 +26,22 @@ fn salinan_dibersihkan_setelah_waktunya() {
 }
 
 #[test]
-fn isi_yang_sudah_diganti_pengguna_tidak_disentuh() {
+fn content_replaced_by_the_user_is_left_alone() {
     let (mut clipboard, fake, start) = setup();
-    clipboard.copy("rahasia", start).unwrap();
-    *fake.0.borrow_mut() = Some("hal lain".to_string());
+    clipboard.copy("secret", start).unwrap();
+    *fake.0.borrow_mut() = Some("something else".to_string());
 
     assert_eq!(clipboard.clear_now(), Ok(false));
-    assert_eq!(fake.0.borrow().as_deref(), Some("hal lain"));
+    assert_eq!(fake.0.borrow().as_deref(), Some("something else"));
     assert_eq!(clipboard.due(), None);
 }
 
 #[test]
-fn salinan_baru_menggantikan_jadwal_lama() {
+fn new_copy_replaces_the_old_schedule() {
     let (mut clipboard, fake, start) = setup();
-    clipboard.copy("satu", start).unwrap();
+    clipboard.copy("one", start).unwrap();
     let later = start + Duration::from_secs(10);
-    clipboard.copy("dua", later).unwrap();
+    clipboard.copy("two", later).unwrap();
 
     assert_eq!(clipboard.due(), Some(later + Duration::from_secs(20)));
     assert_eq!(clipboard.clear_now(), Ok(true));
@@ -49,9 +49,9 @@ fn salinan_baru_menggantikan_jadwal_lama() {
 }
 
 #[test]
-fn tanpa_salinan_tidak_ada_yang_dibersihkan() {
+fn without_a_copy_nothing_is_cleared() {
     let (mut clipboard, fake, _) = setup();
-    *fake.0.borrow_mut() = Some("milik pengguna".to_string());
+    *fake.0.borrow_mut() = Some("user's own".to_string());
     assert_eq!(clipboard.clear_now(), Ok(false));
-    assert_eq!(fake.0.borrow().as_deref(), Some("milik pengguna"));
+    assert_eq!(fake.0.borrow().as_deref(), Some("user's own"));
 }

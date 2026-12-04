@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,27 +11,27 @@
 
 <main id="unlock-view">
   <h1>cm</h1>
-  <p>Masukkan master password untuk membuka vault.</p>
+  <p>Enter the master password to unlock the vault.</p>
   <form id="unlock-form">
     <input id="master" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required autofocus>
-    <button id="unlock-button">Buka</button>
+    <button id="unlock-button">Unlock</button>
   </form>
   <p id="unlock-error" class="error" role="alert"></p>
 </main>
 
 <div id="app-view" hidden>
   <header>
-    <input id="search" type="search" placeholder="Cari nama, username, URL, catatan" autocomplete="off">
-    <button id="btn-add">Tambah</button>
+    <input id="search" type="search" placeholder="Search name, username, URL, notes" autocomplete="off">
+    <button id="btn-add">Add</button>
     <button id="btn-gen">Generator</button>
-    <button id="btn-passwd">Ganti master password</button>
-    <button id="btn-quit">Kunci dan keluar</button>
+    <button id="btn-passwd">Change master password</button>
+    <button id="btn-quit">Lock and quit</button>
   </header>
   <p id="status" role="status"></p>
   <div class="columns">
     <section>
       <table id="list">
-        <thead><tr><th>Nama</th><th>Username</th><th>URL</th></tr></thead>
+        <thead><tr><th>Name</th><th>Username</th><th>URL</th></tr></thead>
         <tbody></tbody>
       </table>
       <p id="count"></p>
@@ -43,65 +43,65 @@
           <dt>Username</dt><dd id="d-username"></dd>
           <dt>Password</dt>
           <dd><span id="d-password"></span>
-            <button id="d-reveal">Tampilkan</button>
-            <button id="d-copy">Salin</button>
-            <button id="d-big-btn">Huruf besar</button>
+            <button id="d-reveal">Show</button>
+            <button id="d-copy">Copy</button>
+            <button id="d-big-btn">Large text</button>
             <button id="d-qr-btn">QR</button></dd>
           <dt>URL</dt><dd id="d-url"></dd>
-          <dt>Catatan</dt><dd id="d-notes"></dd>
-          <dt>Dibuat</dt><dd id="d-created"></dd>
-          <dt>Diubah</dt><dd id="d-updated"></dd>
+          <dt>Notes</dt><dd id="d-notes"></dd>
+          <dt>Created</dt><dd id="d-created"></dd>
+          <dt>Updated</dt><dd id="d-updated"></dd>
         </dl>
         <div id="d-big"></div>
         <canvas id="d-qr" hidden></canvas>
-        <button id="d-edit">Ubah</button>
-        <button id="d-delete">Hapus</button>
+        <button id="d-edit">Edit</button>
+        <button id="d-delete">Delete</button>
       </div>
 
       <form id="form" class="panel" hidden>
         <h2 id="f-title"></h2>
-        <label>Nama <input id="f-name" required maxlength="100" autocomplete="off"></label>
+        <label>Name <input id="f-name" required maxlength="100" autocomplete="off"></label>
         <label>Username <input id="f-username" autocomplete="off"></label>
         <label>Password
           <input id="f-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
         </label>
         <div>
-          <button type="button" id="f-generate">Buat acak</button>
-          <button type="button" id="f-show">Lihat</button>
+          <button type="button" id="f-generate">Generate</button>
+          <button type="button" id="f-show">Show</button>
         </div>
         <label>URL <input id="f-url" autocomplete="off"></label>
-        <label>Catatan (jangan isi rahasia) <textarea id="f-notes" rows="3"></textarea></label>
-        <button type="submit">Simpan</button>
-        <button type="button" id="f-cancel">Batal</button>
+        <label>Notes (do not put secrets here) <textarea id="f-notes" rows="3"></textarea></label>
+        <button type="submit">Save</button>
+        <button type="button" id="f-cancel">Cancel</button>
       </form>
 
       <form id="passwd" class="panel" hidden>
-        <h2>Ganti master password</h2>
-        <label>Master password saat ini <input id="p-current" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
-        <label>Master password baru (minimal 12 karakter) <input id="p-new" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
-        <label>Ulangi master password baru <input id="p-repeat" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
-        <button type="submit">Ganti</button>
-        <button type="button" id="p-cancel">Batal</button>
+        <h2>Change master password</h2>
+        <label>Current master password <input id="p-current" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+        <label>New master password (at least 12 characters) <input id="p-new" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+        <label>Repeat the new master password <input id="p-repeat" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+        <button type="submit">Change</button>
+        <button type="button" id="p-cancel">Cancel</button>
       </form>
 
       <form id="generator" class="panel" hidden>
         <h2>Generator</h2>
-        <label>Jenis
+        <label>Kind
           <select id="g-kind">
             <option value="password">Password</option>
             <option value="pin">PIN</option>
           </select>
         </label>
-        <label>Panjang <input id="g-length" type="number" min="4" max="256" value="20"></label>
-        <label class="check"><input id="g-lower" type="checkbox" checked> huruf kecil</label>
-        <label class="check"><input id="g-upper" type="checkbox" checked> huruf besar</label>
-        <label class="check"><input id="g-digits" type="checkbox" checked> angka</label>
-        <label class="check"><input id="g-symbols" type="checkbox" checked> simbol</label>
-        <label class="check"><input id="g-typing" type="checkbox"> Mudah diketik (tanpa 0 O 1 l I, per 4 karakter)</label>
-        <button type="submit">Buat</button>
+        <label>Length <input id="g-length" type="number" min="4" max="256" value="20"></label>
+        <label class="check"><input id="g-lower" type="checkbox" checked> lowercase letters</label>
+        <label class="check"><input id="g-upper" type="checkbox" checked> uppercase letters</label>
+        <label class="check"><input id="g-digits" type="checkbox" checked> digits</label>
+        <label class="check"><input id="g-symbols" type="checkbox" checked> symbols</label>
+        <label class="check"><input id="g-typing" type="checkbox"> Easy to type (no 0 O 1 l I, groups of 4)</label>
+        <button type="submit">Generate</button>
         <output id="g-result"></output>
         <p id="g-info"></p>
-        <button type="button" id="g-copy" hidden>Salin</button>
+        <button type="button" id="g-copy" hidden>Copy</button>
       </form>
     </section>
   </div>

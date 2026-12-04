@@ -1,19 +1,19 @@
-// Clipboard sistem dengan pembersihan otomatis.
+// The system clipboard with automatic clearing.
 //
-// Setelah password disalin, `Clipboard` mengingat salinannya dan waktu bersihnya. Saat waktunya
-// tiba, clipboard HANYA dikosongkan bila isinya masih sama dengan yang kita salin; kalau
-// pengguna sudah menyalin hal lain, isi itu tidak disentuh. Pemanggil yang menunggu waktunya
-// (CLI memakai `sleep`, server web memakai batas waktu `recv_timeout`); tidak ada thread.
+// After a password is copied, `Clipboard` remembers the copy and when to clear it. When the time
+// comes, the clipboard is cleared ONLY if it still holds what we copied; if the user has copied
+// something else since, that content is left alone. The caller does the waiting (the CLI uses
+// `sleep`, the web server uses the `recv_timeout` limit); there are no threads.
 //
-// Di Windows, salinan ditandai agar tidak masuk riwayat clipboard (Win+V) dan tidak diunggah ke
-// clipboard cloud. Itu permintaan kepada Windows, bukan jaminan: program lain yang sudah
-// membaca clipboard tetap menyimpan salinannya.
+// On Windows the copy is marked so it stays out of the clipboard history (Win+V) and is not
+// uploaded to the cloud clipboard. That is a request to Windows, not a guarantee: programs that
+// have already read the clipboard keep their copy.
 
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
-/// Operasi clipboard yang dibutuhkan. Dipisah dari `Clipboard` supaya logika pembersihan bisa
-/// dites dengan clipboard palsu (clipboard sungguhan tidak ada di lingkungan tes).
+/// The clipboard operations we need. Split from `Clipboard` so the clearing logic can be tested
+/// with a fake clipboard (a real clipboard does not exist in the test environment).
 pub trait Board {
     fn set(&mut self, text: &str) -> Result<(), String>;
     fn get(&mut self) -> Result<String, String>;
@@ -24,7 +24,7 @@ struct SystemBoard;
 
 impl SystemBoard {
     fn open() -> Result<arboard::Clipboard, String> {
-        arboard::Clipboard::new().map_err(|e| format!("clipboard tidak bisa dibuka: {e}"))
+        arboard::Clipboard::new().map_err(|e| format!("cannot open the clipboard: {e}"))
     }
 }
 
@@ -39,23 +39,23 @@ impl Board for SystemBoard {
         };
         request
             .text(text)
-            .map_err(|e| format!("gagal menyalin ke clipboard: {e}"))
+            .map_err(|e| format!("could not copy to the clipboard: {e}"))
     }
 
     fn get(&mut self) -> Result<String, String> {
         Self::open()?
             .get_text()
-            .map_err(|e| format!("gagal membaca clipboard: {e}"))
+            .map_err(|e| format!("could not read the clipboard: {e}"))
     }
 
     fn clear(&mut self) -> Result<(), String> {
         Self::open()?
             .clear()
-            .map_err(|e| format!("gagal mengosongkan clipboard: {e}"))
+            .map_err(|e| format!("could not clear the clipboard: {e}"))
     }
 }
 
-/// Salinan yang menunggu dibersihkan.
+/// A copy waiting to be cleared.
 struct Pending {
     text: Zeroizing<String>,
     due: Instant,
@@ -84,7 +84,7 @@ impl Clipboard {
         self.clear_after
     }
 
-    /// Menyalin `text` dan menjadwalkan pembersihannya `clear_after` dari `now`.
+    /// Copies `text` and schedules clearing it `clear_after` from `now`.
     pub fn copy(&mut self, text: &str, now: Instant) -> Result<(), String> {
         self.board.set(text)?;
         self.pending = Some(Pending {
@@ -94,12 +94,12 @@ impl Clipboard {
         Ok(())
     }
 
-    /// Kapan salinan berikutnya harus dibersihkan (`None` bila tidak ada).
+    /// When the next copy must be cleared (`None` if there is none).
     pub fn due(&self) -> Option<Instant> {
         self.pending.as_ref().map(|p| p.due)
     }
 
-    /// Membersihkan bila waktunya sudah tiba. Hasilnya seperti `clear_now`.
+    /// Clears if the time has come. The result is the same as for `clear_now`.
     pub fn clear_if_due(&mut self, now: Instant) -> Result<bool, String> {
         match self.due() {
             Some(due) if now >= due => self.clear_now(),
@@ -107,9 +107,8 @@ impl Clipboard {
         }
     }
 
-    /// Mengosongkan clipboard sekarang bila isinya masih salinan kita. `Ok(true)` berarti
-    /// dikosongkan; `Ok(false)` berarti tidak ada yang dikosongkan (tidak ada salinan, atau
-    /// pengguna sudah menggantinya).
+    /// Empties the clipboard now if it still holds our copy. `Ok(true)` means it was emptied;
+    /// `Ok(false)` means nothing was emptied (there was no copy, or the user replaced it).
     pub fn clear_now(&mut self) -> Result<bool, String> {
         let Some(pending) = self.pending.take() else {
             return Ok(false);

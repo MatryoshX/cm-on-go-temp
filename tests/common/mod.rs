@@ -1,5 +1,5 @@
-// Pembantu bersama tes integrasi. Tiap berkas di tests/ dikompilasi terpisah dan hanya memakai
-// sebagian pembantu ini, jadi peringatan "tidak terpakai" dimatikan di sini.
+// Helpers shared by the integration tests. Every file in tests/ is compiled separately and only
+// uses some of these helpers, so the "unused" warning is switched off here.
 #![allow(dead_code)]
 
 use cm::vault::{Entry, KdfParams};
@@ -7,16 +7,17 @@ use std::fs;
 use std::path::PathBuf;
 use zeroize::Zeroizing;
 
-pub const MASTER: &str = "master-uji-12345";
+pub const MASTER: &str = "test-master-12345";
 
-/// Parameter Argon2id sekecil mungkin supaya tes cepat; parameter nyata diukur oleh `calibrate`.
+/// The smallest possible Argon2id parameters so tests stay fast; real parameters are measured
+/// by `calibrate`.
 pub const FAST: KdfParams = KdfParams {
     memory_kib: 64,
     iterations: 1,
     parallelism: 1,
 };
 
-/// Folder sementara milik satu tes; dihapus saat dibuang, juga bila tesnya gagal.
+/// A temporary folder owned by one test; removed when dropped, also if the test fails.
 pub struct Scratch(PathBuf);
 
 impl Scratch {

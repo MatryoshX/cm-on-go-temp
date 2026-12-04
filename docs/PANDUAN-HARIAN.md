@@ -3,6 +3,10 @@
 Panduan singkat memakai `cm` sehari-hari. Untuk cadangan dan pemulihan lihat
 `BACKUP-PEMULIHAN.md`; bila flashdisk hilang lihat `FLASHDISK-HILANG.md`.
 
+Catatan bahasa: panduan ini berbahasa Indonesia, tetapi teks yang ditampilkan program (pesan,
+teks bantuan `--help`, dan halaman web `cm ui`) berbahasa Inggris. Kutipan pesan di bawah
+ditulis sebagaimana tampil di layar.
+
 ## Membuka program
 
 `cm.exe` adalah program baris perintah; jangan diklik dua kali. Di File Explorer buka folder
@@ -35,16 +39,17 @@ tempat lain, dan jangan ditulis di flashdisk yang sama.
 | Ganti master password | `.\bin\cm.exe passwd` |
 
 Antarmuka web (`cm ui`) hanya terbuka dari komputer ini, dikunci otomatis setelah 5 menit tanpa
-aktivitas, dan berhenti sendiri. Selesai? Klik **Kunci dan keluar**.
+aktivitas, dan berhenti sendiri. Selesai? Klik **Lock and quit**.
 
 ## Kebiasaan yang disarankan
 
 - Salin folder `vault\` ke tempat lain setiap selesai menambah atau mengubah entri penting
   (lihat `BACKUP-PEMULIHAN.md`).
 - Cabut flashdisk lewat "Safely Remove" setelah semua jendela `cm` ditutup.
-- Setelah memakai `--copy`, biarkan jendela terbuka sampai muncul "Clipboard dibersihkan".
-- Perhatikan pesan error: "master password salah, atau file vault rusak/diubah" sengaja sama
-  untuk kedua kemungkinan, karena secara kriptografis keduanya tidak bisa dibedakan.
+- Setelah memakai `--copy`, biarkan jendela terbuka sampai muncul "Clipboard cleared".
+- Perhatikan pesan error: "wrong master password, or the vault file is corrupt/modified" sengaja
+  sama untuk kedua kemungkinan, karena secara kriptografis keduanya tidak bisa dibedakan.
+- Pertanyaan konfirmasi (misalnya saat `delete`) dijawab dengan mengetik `yes`, lalu Enter.
 
 ## Yang TIDAK dilindungi (batasan yang harus dipahami)
 

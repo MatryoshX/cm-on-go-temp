@@ -1,8 +1,8 @@
 use super::*;
 
-// Pemisah "/" dikenali Windows dan Linux, jadi tes ini sama di keduanya.
+// The "/" separator is understood by Windows and Linux, so this test is the same on both.
 #[test]
-fn vault_di_sebelah_folder_bin() {
+fn vault_is_next_to_bin_folder() {
     assert_eq!(
         vault_path_beside(Path::new("/usb/bin/cm.exe")),
         Path::new("/usb/vault/vault.cmv")
@@ -10,7 +10,7 @@ fn vault_di_sebelah_folder_bin() {
 }
 
 #[test]
-fn program_di_akar_drive_memakai_folder_program() {
+fn program_at_drive_root_uses_program_folder() {
     assert_eq!(
         vault_path_beside(Path::new("/cm.exe")),
         Path::new("/vault/vault.cmv")
@@ -18,7 +18,7 @@ fn program_di_akar_drive_memakai_folder_program() {
 }
 
 #[test]
-fn vault_bawaan_mutlak_dan_tidak_bergantung_folder_kerja() {
+fn default_vault_is_absolute_and_ignores_working_folder() {
     let path = default_vault_path().unwrap();
     assert!(path.is_absolute());
     assert!(path.ends_with("vault/vault.cmv"));

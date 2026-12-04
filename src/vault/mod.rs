@@ -1,14 +1,14 @@
-// Modul vault: file terenkripsi tempat credential disimpan (CP2: kerangka + enkripsi,
-// CP3: daftar entri).
+// The vault module: the encrypted file where credentials are stored (CP2: skeleton + encryption,
+// CP3: entry list).
 //
-// Alur menyimpan : JSON isi vault -> dienkripsi dengan kunci dari Argon2id -> header + data
-//                  -> ditulis atomik (storage.rs).
-// Alur membuka   : baca header -> turunkan kunci dari master password -> dekripsi + periksa
-//                  keaslian -> JSON.
+// Saving : vault JSON -> encrypted with the key from Argon2id -> header + data
+//          -> written atomically (storage.rs).
+// Opening: read header -> derive the key from the master password -> decrypt + check
+//          authenticity -> JSON.
 //
-// Konsep Rust yang muncul di sini: `enum` untuk error, `?` untuk meneruskan error,
-// `Zeroizing<...>` untuk menimpa rahasia dengan nol saat variabelnya dibuang,
-// dan serde (`Serialize`/`Deserialize`) untuk mengubah struct dari/ke JSON.
+// Rust concepts that appear here: `enum` for errors, `?` for passing errors along,
+// `Zeroizing<...>` for overwriting secrets with zeros when the variable is dropped,
+// and serde (`Serialize`/`Deserialize`) for converting structs from/to JSON.
 
 mod crypto;
 mod entry;
@@ -33,7 +33,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use zeroize::Zeroizing;
 
-/// Panjang minimum master password baru (dipakai CLI dan UI web).
+/// Minimum length of a new master password (used by the CLI and the web UI).
 pub const MIN_MASTER_PASSWORD_CHARS: usize = 12;
 
 #[derive(Debug)]
@@ -43,51 +43,51 @@ pub enum VaultError {
     AlreadyExists(PathBuf),
     InvalidFormat(&'static str),
     UnsupportedVersion(u16),
-    /// Password salah dan file rusak/diubah memang tidak bisa dibedakan secara kriptografis.
+    /// A wrong password and a corrupt/modified file cannot be told apart cryptographically.
     WrongPasswordOrCorrupt,
     Crypto(String),
     EntryNotFound(String),
     EntryExists(String),
     InvalidEntry(&'static str),
-    /// Terlalu banyak master password salah berturut-turut; nilainya sisa jeda dalam detik.
+    /// Too many consecutive wrong master passwords; the value is the remaining delay in seconds.
     TooManyAttempts(u64),
 }
 
 impl fmt::Display for VaultError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Io(pesan) | Self::Crypto(pesan) => write!(f, "{pesan}"),
+            Self::Io(message) | Self::Crypto(message) => write!(f, "{message}"),
             Self::NotFound(path) => write!(
                 f,
-                "vault tidak ditemukan: {} (buat dengan `cm init`)",
+                "vault not found: {} (create one with `cm init`)",
                 path.display()
             ),
             Self::AlreadyExists(path) => {
-                write!(f, "file sudah ada: {} (tidak ditimpa)", path.display())
+                write!(f, "file already exists: {} (not overwritten)", path.display())
             }
-            Self::InvalidFormat(sebab) => write!(f, "file vault tidak valid: {sebab}"),
+            Self::InvalidFormat(reason) => write!(f, "invalid vault file: {reason}"),
             Self::UnsupportedVersion(v) => write!(
                 f,
-                "versi format vault {v} tidak didukung (program ini memahami versi {FORMAT_VERSION})"
+                "vault format version {v} is not supported (this program understands version {FORMAT_VERSION})"
             ),
             Self::WrongPasswordOrCorrupt => {
-                write!(f, "master password salah, atau file vault rusak/diubah")
+                write!(f, "wrong master password, or the vault file is corrupt/modified")
             }
-            Self::EntryNotFound(nama) => write!(f, "entri tidak ditemukan: {nama}"),
-            Self::EntryExists(nama) => write!(f, "entri sudah ada: {nama}"),
-            Self::InvalidEntry(sebab) => write!(f, "entri tidak valid: {sebab}"),
-            Self::TooManyAttempts(detik) => write!(
+            Self::EntryNotFound(name) => write!(f, "entry not found: {name}"),
+            Self::EntryExists(name) => write!(f, "entry already exists: {name}"),
+            Self::InvalidEntry(reason) => write!(f, "invalid entry: {reason}"),
+            Self::TooManyAttempts(seconds) => write!(
                 f,
-                "terlalu banyak master password salah; coba lagi dalam {detik} detik"
+                "too many wrong master passwords; try again in {seconds} seconds"
             ),
         }
     }
 }
 
 impl VaultError {
-    /// Pembungkus error I/O dengan keterangan aksi yang gagal, untuk dipakai di `map_err`.
+    /// Wraps an I/O error with a description of the failed action, for use in `map_err`.
     fn from_io(action: &'static str) -> impl Fn(std::io::Error) -> Self {
-        move |e| Self::Io(format!("gagal {action}: {e}"))
+        move |e| Self::Io(format!("could not {action}: {e}"))
     }
 }
 
@@ -97,8 +97,8 @@ impl From<VaultError> for String {
     }
 }
 
-/// Isi vault yang dienkripsi. `#[serde(default)]` membuat vault CP2 (hanya `created_at`)
-/// tetap terbuka dengan daftar entri kosong, jadi format file tidak perlu naik versi.
+/// The encrypted vault contents. `#[serde(default)]` lets a CP2 vault (only `created_at`) still
+/// open with an empty entry list, so the file format did not need a new version.
 #[derive(Serialize, Deserialize)]
 pub struct VaultData {
     pub created_at: u64,
@@ -106,15 +106,16 @@ pub struct VaultData {
     pub entries: Vec<Entry>,
 }
 
-/// Vault yang berhasil dibuka: parameter Argon2id dari header dan isi yang sudah didekripsi.
+/// A vault that was opened successfully: the Argon2id parameters from the header and the
+/// decrypted contents.
 pub struct Vault {
     pub params: KdfParams,
     pub data: VaultData,
 }
 
-/// Membuat file vault baru. Tidak pernah menimpa vault yang sudah ada.
-/// `cm init` sudah memeriksa lebih dulu (supaya tidak meminta password dengan sia-sia);
-/// pemeriksaan di sini adalah pengaman terakhir.
+/// Creates a new vault file. Never overwrites an existing vault.
+/// `cm init` already checks first (so it does not ask for a password in vain); the check here is
+/// the last safeguard.
 pub fn create(path: &Path, password: &str, params: KdfParams) -> Result<(), VaultError> {
     if path.exists() {
         return Err(VaultError::AlreadyExists(path.to_path_buf()));
@@ -126,17 +127,17 @@ pub fn create(path: &Path, password: &str, params: KdfParams) -> Result<(), Vaul
     storage::write_atomic(path, &seal(&data, password, params)?)
 }
 
-/// Membuka vault. Password salah dan file rusak/diubah menghasilkan error yang sama.
+/// Opens a vault. A wrong password and a corrupt/modified file give the same error.
 pub fn open(path: &Path, password: &str) -> Result<Vault, VaultError> {
     let bytes = std::fs::read(path).map_err(|e| match e.kind() {
         ErrorKind::NotFound => VaultError::NotFound(path.to_path_buf()),
-        _ => VaultError::from_io("membaca vault")(e),
+        _ => VaultError::from_io("read the vault")(e),
     })?;
     unseal(&bytes, password)
 }
 
-/// Seperti `open`, tetapi dengan jeda setelah master password salah berulang (lihat throttle.rs).
-/// Berhasil membuka menghapus hitungan salah; hanya password salah/file rusak yang menambahnya.
+/// Like `open`, but with a delay after repeated wrong master passwords (see throttle.rs).
+/// A successful open clears the failure count; only a wrong password/corrupt file adds to it.
 pub fn open_throttled(path: &Path, password: &str) -> Result<Vault, VaultError> {
     throttle::check_delay(path)?;
     let result = open(path, password);
@@ -148,21 +149,21 @@ pub fn open_throttled(path: &Path, password: &str) -> Result<Vault, VaultError> 
     result
 }
 
-/// Menyimpan isi vault yang sudah diubah, dengan master password dan parameter yang sama.
+/// Saves the changed vault contents, with the same master password and parameters.
 pub fn save(path: &Path, password: &str, vault: &Vault) -> Result<(), VaultError> {
     storage::write_atomic(path, &seal(&vault.data, password, vault.params)?)
 }
 
-/// Menyimpan vault dengan master password baru. `.bak` ditulis ulang karena `write_atomic`
-/// menyalin versi lama ke sana, dan versi lama itu masih bisa dibuka dengan password lama.
+/// Saves the vault with a new master password. `.bak` is rewritten because `write_atomic`
+/// copies the old version there, and that old version can still be opened with the old password.
 pub fn change_password(path: &Path, new_password: &str, vault: &Vault) -> Result<(), VaultError> {
     save(path, new_password, vault)?;
     storage::refresh_backup(path)
 }
 
-/// Menulis salinan terenkripsi vault ke `path` dengan password export tersendiri. Formatnya sama
-/// dengan file vault (versi, header, Argon2id, XChaCha20-Poly1305), jadi bisa dibuka dengan
-/// `open` dan tidak ada kripto atau format baru. Tidak pernah menimpa file yang sudah ada.
+/// Writes an encrypted copy of the vault to `path` with its own export password. The format is
+/// the same as a vault file (version, header, Argon2id, XChaCha20-Poly1305), so it can be opened
+/// with `open` and there is no new cryptography or format. Never overwrites an existing file.
 pub fn export(path: &Path, export_password: &str, vault: &Vault) -> Result<(), VaultError> {
     if path.exists() {
         return Err(VaultError::AlreadyExists(path.to_path_buf()));
@@ -170,7 +171,7 @@ pub fn export(path: &Path, export_password: &str, vault: &Vault) -> Result<(), V
     storage::write_atomic(path, &seal(&vault.data, export_password, vault.params)?)
 }
 
-/// Salt dan nonce dibuat baru setiap kali menyimpan.
+/// A fresh salt and nonce are made every time the vault is saved.
 fn seal(data: &VaultData, password: &str, params: KdfParams) -> Result<Vec<u8>, VaultError> {
     params.validate()?;
     let mut salt = [0u8; SALT_LEN];
@@ -187,7 +188,7 @@ fn seal(data: &VaultData, password: &str, params: KdfParams) -> Result<Vec<u8>, 
     let key = crypto::derive_key(password, &salt, &params)?;
     let json =
         Zeroizing::new(serde_json::to_vec(data).map_err(|e| VaultError::Crypto(e.to_string()))?);
-    // Header dipakai sebagai AAD: ikut diautentikasi walau tidak dienkripsi.
+    // The header is used as AAD: it is authenticated even though it is not encrypted.
     let ciphertext = crypto::encrypt(&key, &nonce, &header, &json)?;
 
     let mut file = header.to_vec();
@@ -201,7 +202,7 @@ fn unseal(bytes: &[u8], password: &str) -> Result<Vault, VaultError> {
     let key = crypto::derive_key(password, &header.salt, &header.params)?;
     let json = crypto::decrypt(&key, &header.nonce, aad, ciphertext)?;
     let data = serde_json::from_slice(&json)
-        .map_err(|_| VaultError::InvalidFormat("isi vault tidak bisa dibaca"))?;
+        .map_err(|_| VaultError::InvalidFormat("vault contents cannot be read"))?;
     Ok(Vault {
         params: header.params,
         data,

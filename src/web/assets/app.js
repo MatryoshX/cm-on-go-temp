@@ -3,14 +3,14 @@
 const $ = (id) => document.getElementById(id);
 const PANELS = ["detail", "form", "generator", "passwd"];
 const MASK = "********";
-const REVEAL_MS = 15000; // password terlihat paling lama ini, lalu tersembunyi otomatis
-const QR_MS = 30000; // QR terlihat paling lama ini
-const QUIET = 4; // zona tenang QR (jumlah modul)
+const REVEAL_MS = 15000; // a password stays visible at most this long, then hides itself
+const QR_MS = 30000; // the QR stays visible at most this long
+const QUIET = 4; // QR quiet zone (in modules)
 
-// Kolom rahasia berupa input teks yang disamarkan CSS (-webkit-text-security), bukan
-// type="password": browser hanya menawarkan menyimpan password dari kolom bertipe password.
-// Browser tidak bisa dipaksa; bila CSS itu tidak didukung, kembali ke type="password" supaya
-// isinya tidak pernah terlihat polos.
+// Secret fields are text inputs masked by CSS (-webkit-text-security), not type="password":
+// browsers only offer to save a password from a field of type password. A browser cannot be
+// forced; if that CSS is not supported we fall back to type="password" so the contents are
+// never shown in the clear.
 const MASKS_TEXT = typeof CSS !== "undefined" && CSS.supports("-webkit-text-security", "disc");
 if (!MASKS_TEXT) for (const field of document.querySelectorAll(".secret")) field.type = "password";
 
@@ -23,8 +23,8 @@ function setMasked(field, masked) {
   else field.type = masked ? "password" : "text";
 }
 
-// Token sesi datang lewat bagian "#..." alamat (tidak pernah dikirim ke server), lalu dipindah
-// ke sessionStorage (hilang saat tab ditutup) dan dihapus dari bilah alamat.
+// The session token arrives in the "#..." part of the address (never sent to the server), is
+// moved to sessionStorage (gone when the tab closes), and is removed from the address bar.
 let token = sessionStorage.getItem("cm-token") || "";
 if (location.hash.length > 1) {
   token = location.hash.slice(1);
@@ -32,13 +32,13 @@ if (location.hash.length > 1) {
 }
 history.replaceState(null, "", location.pathname);
 
-let entry = null; // entri yang sedang dilihat (tanpa password)
-let mode = "add"; // "add" atau "edit"
+let entry = null; // the entry being viewed (without its password)
+let mode = "add"; // "add" or "edit"
 let revealed = false;
 let generated = "";
 let hideTimer = 0;
 let idleTimer = 0;
-let idleMs = 0; // diberi tahu server saat vault dibuka
+let idleMs = 0; // told by the server when the vault is unlocked
 
 async function api(path, body = {}) {
   let res;
@@ -50,24 +50,25 @@ async function api(path, body = {}) {
       cache: "no-store",
     });
   } catch {
-    throw new Error("Server tidak bisa dihubungi. Mungkin sudah ditutup (Kunci dan keluar, atau dikunci karena idle).");
+    throw new Error("Cannot reach the server. It may have been closed (Lock and quit, or locked because of inactivity).");
   }
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && data.error === "token tidak valid") {
-    throw new Error("Token tidak valid. Buka halaman lewat alamat yang dicetak oleh cm ui.");
+  if (res.status === 401 && data.error === "invalid token") {
+    throw new Error("Invalid token. Open the page using the address printed by cm ui.");
   }
-  if (!res.ok) throw new Error(data.error || "Permintaan gagal (" + res.status + ")");
+  if (!res.ok) throw new Error(data.error || "Request failed (" + res.status + ")");
   watchIdle();
   return data;
 }
 
-// Halaman dibersihkan bila lama tidak ada panggilan ke server; server menghitung hal yang sama
-// dan berhenti sendiri, jadi tab yang ditinggalkan tidak menyisakan daftar entri di layar.
+// The page clears itself when there has been no call to the server for a long time; the server
+// counts the same thing and stops by itself, so an abandoned tab does not leave the entry list
+// on screen.
 function watchIdle() {
   clearTimeout(idleTimer);
   if (idleMs > 0) {
     idleTimer = setTimeout(
-      () => endSession("Dikunci karena tidak ada aktivitas; server dihentikan. Tutup tab ini."),
+      () => endSession("Locked because of inactivity; the server has stopped. Close this tab."),
       idleMs,
     );
   }
@@ -82,12 +83,12 @@ function endSession(text) {
   document.body.replaceChildren(message);
 }
 
-// Menyembunyikan semua yang menampilkan password entri: teks, tampilan besar, dan QR.
+// Hides everything that shows the entry's password: the text, the large view, and the QR.
 function hideSecrets() {
   clearTimeout(hideTimer);
   revealed = false;
   $("d-password").textContent = MASK;
-  $("d-reveal").textContent = "Tampilkan";
+  $("d-reveal").textContent = "Show";
   $("d-big").replaceChildren();
   $("d-qr").hidden = true;
 }
@@ -96,12 +97,12 @@ function hideLater(ms) {
   clearTimeout(hideTimer);
   hideTimer = setTimeout(() => {
     hideSecrets();
-    say("Password disembunyikan otomatis.");
+    say("Password hidden automatically.");
   }, ms);
 }
 
-// Huruf besar dengan warna per jenis dan jarak tiap 4 karakter; jarak hanya tampilan (CSS),
-// bukan spasi di dalam teks.
+// Large text, colored by character type, with a gap every 4 characters; the gap is display only
+// (CSS), not a space inside the text.
 function renderBig(password) {
   const box = $("d-big");
   box.replaceChildren();
@@ -115,7 +116,7 @@ function renderBig(password) {
   });
 }
 
-// QR hitam di atas putih; "dark" berisi "1" (gelap) atau "0" per modul, baris demi baris.
+// Black QR on white; "dark" holds "1" (dark) or "0" per module, row by row.
 function drawQr({ width, dark }) {
   const scale = 6;
   const size = (width + 2 * QUIET) * scale;
@@ -171,7 +172,7 @@ async function loadList() {
     row.insertCell().textContent = e.username;
     row.insertCell().textContent = e.url;
   }
-  $("count").textContent = entries.length + " entri";
+  $("count").textContent = entries.length + (entries.length === 1 ? " entry" : " entries");
 }
 
 async function openDetail(name) {
@@ -183,17 +184,17 @@ async function openDetail(name) {
   }
 }
 
-// Disalin oleh server (bukan oleh browser) supaya bisa dikecualikan dari riwayat clipboard
-// Windows dan dibersihkan otomatis.
+// Copied by the server (not by the browser) so it can be excluded from the Windows clipboard
+// history and cleared automatically.
 async function copySecret(body) {
   const { clear_seconds } = await api("/api/copy", body);
-  say("Disalin; dibersihkan otomatis dalam " + clear_seconds + " detik bila isinya belum Anda ganti.");
+  say("Copied; cleared automatically in " + clear_seconds + " seconds if you have not replaced it.");
 }
 
 function openForm(editing) {
   mode = editing ? "edit" : "add";
   showPanel("form");
-  $("f-title").textContent = editing ? "Ubah entri" : "Tambah entri";
+  $("f-title").textContent = editing ? "Edit entry" : "Add entry";
   $("f-name").value = editing ? entry.name : "";
   $("f-username").value = editing ? entry.username : "";
   $("f-url").value = editing ? entry.url : "";
@@ -201,7 +202,7 @@ function openForm(editing) {
   $("f-password").value = "";
   setMasked($("f-password"), true);
   $("f-password").required = !editing;
-  $("f-password").placeholder = editing ? "kosong = tidak diubah" : "";
+  $("f-password").placeholder = editing ? "empty = unchanged" : "";
   $("f-name").focus();
 }
 
@@ -233,17 +234,17 @@ $("p-cancel").addEventListener("click", () => showPanel(null));
 $("passwd").addEventListener("submit", (ev) => {
   ev.preventDefault();
   guarded(async () => {
-    if ($("p-new").value !== $("p-repeat").value) throw new Error("Kedua password baru tidak sama.");
+    if ($("p-new").value !== $("p-repeat").value) throw new Error("The two new passwords do not match.");
     await api("/api/passwd", { current: $("p-current").value, new: $("p-new").value });
     showPanel(null);
-    say("Master password diganti; file cadangan .bak ikut diperbarui.");
+    say("Master password changed; the .bak backup file was updated too.");
   });
 });
 
 $("btn-quit").addEventListener("click", () =>
   guarded(async () => {
     await api("/api/quit");
-    endSession("Vault dikunci dan server dihentikan. Tutup tab ini.");
+    endSession("Vault locked and server stopped. Close this tab.");
   }),
 );
 
@@ -254,7 +255,7 @@ $("d-reveal").addEventListener("click", () =>
     hideSecrets();
     $("d-password").textContent = password;
     revealed = true;
-    $("d-reveal").textContent = "Sembunyikan";
+    $("d-reveal").textContent = "Hide";
     hideLater(REVEAL_MS);
   }),
 );
@@ -274,7 +275,7 @@ $("d-qr-btn").addEventListener("click", () =>
     hideSecrets();
     drawQr(qr);
     hideLater(QR_MS);
-    say("QR berisi password saja; hilang otomatis dalam " + QR_MS / 1000 + " detik.");
+    say("The QR contains the password only; it disappears automatically in " + QR_MS / 1000 + " seconds.");
   }),
 );
 
@@ -283,12 +284,12 @@ $("d-edit").addEventListener("click", () => openForm(true));
 
 $("d-delete").addEventListener("click", () =>
   guarded(async () => {
-    if (!confirm("Hapus entri '" + entry.name + "' secara permanen?")) return;
+    if (!confirm("Permanently delete the entry '" + entry.name + "'?")) return;
     await api("/api/delete", { name: entry.name });
     entry = null;
     showPanel(null);
     await loadList();
-    say("Entri dihapus.");
+    say("Entry deleted.");
   }),
 );
 
@@ -308,7 +309,7 @@ $("form").addEventListener("submit", (ev) => {
     $("f-password").value = "";
     await loadList();
     await openDetail(saved.name);
-    say("Tersimpan.");
+    say("Saved.");
   });
 });
 
@@ -344,8 +345,8 @@ $("generator").addEventListener("submit", (ev) => {
     generated = result.password;
     $("g-result").textContent = result.display;
     $("g-info").textContent =
-      "Kekuatan: sekitar " + result.bits + " bit (" + result.label + ")." +
-      (typing ? " Spasi hanya pemisah tampilan, bukan bagian password." : "");
+      "Strength: about " + result.bits + " bits (" + result.label + ")." +
+      (typing ? " Spaces are only a display separator, not part of the password." : "");
     $("g-copy").hidden = false;
     say("");
   });

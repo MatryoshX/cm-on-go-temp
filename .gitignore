@@ -1,8 +1,8 @@
-# Hasil build Rust
+# Rust build output
 /target
 /dist
 
-# Jangan pernah commit vault atau file rahasia
+# Never commit a vault or secret files
 /vault/
 *.cmv
 *.cmx

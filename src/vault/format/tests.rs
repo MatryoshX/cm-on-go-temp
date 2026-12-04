@@ -12,7 +12,7 @@ fn header() -> Header {
     }
 }
 
-// Header + 16 byte "data" palsu, cukup untuk lolos pemeriksaan panjang.
+// Header + 16 bytes of fake "data", enough to pass the length check.
 fn file_with(header: &Header) -> Vec<u8> {
     let mut file = header.to_bytes().to_vec();
     file.extend_from_slice(&[0; TAG_LEN]);
@@ -20,9 +20,9 @@ fn file_with(header: &Header) -> Vec<u8> {
 }
 
 #[test]
-fn header_bolak_balik() {
+fn header_round_trip() {
     let file = file_with(&header());
-    // Tata letak file versi 1 tidak boleh berubah: penanda + versi 1, header 62 byte.
+    // The version 1 file layout must not change: marker + version 1, 62-byte header.
     assert_eq!(file[..AT_MEMORY], *b"CMVAULT\0\x01\0");
     assert_eq!(HEADER_LEN, 62);
     let parsed = Header::parse(&file).unwrap();
@@ -34,7 +34,7 @@ fn header_bolak_balik() {
 }
 
 #[test]
-fn penanda_salah_dan_file_pendek_ditolak() {
+fn wrong_marker_and_short_file_are_rejected() {
     let mut file = file_with(&header());
     file[0] = b'X';
     assert!(matches!(
@@ -47,7 +47,7 @@ fn penanda_salah_dan_file_pendek_ditolak() {
 }
 
 #[test]
-fn versi_tidak_dikenal_ditolak() {
+fn unknown_version_is_rejected() {
     let mut file = file_with(&header());
     file[AT_VERSION] = 2;
     assert!(matches!(
@@ -57,7 +57,7 @@ fn versi_tidak_dikenal_ditolak() {
 }
 
 #[test]
-fn parameter_di_luar_batas_ditolak() {
+fn parameters_out_of_range_are_rejected() {
     for (memory_kib, iterations, parallelism) in [
         (MAX_MEMORY_KIB + 1, 3, 1),
         (64, 0, 1),

@@ -4,9 +4,9 @@ fn entry(name: &str, username: &str) -> Entry {
     Entry::new(
         name.to_string(),
         username.to_string(),
-        Zeroizing::new("rahasia-uji".to_string()),
-        "https://contoh.test".to_string(),
-        "catatan uji".to_string(),
+        Zeroizing::new("test-secret".to_string()),
+        "https://example.test".to_string(),
+        "test note".to_string(),
         100,
     )
 }
@@ -19,33 +19,33 @@ fn data(entries: Vec<Entry>) -> VaultData {
 }
 
 #[test]
-fn entri_baru_dibuat_dan_diubah_pada_waktu_yang_sama() {
+fn new_entry_is_created_and_updated_at_the_same_time() {
     let e = entry("bank", "budi");
     assert_eq!((e.created_at, e.updated_at), (100, 100));
-    assert_eq!(e.password, "rahasia-uji");
+    assert_eq!(e.password, "test-secret");
 }
 
 #[test]
-fn mengganti_password() {
+fn changing_the_password() {
     let mut e = entry("bank", "budi");
-    e.set_password(Zeroizing::new("baru-sekali".to_string()));
-    assert_eq!(e.password, "baru-sekali");
+    e.set_password(Zeroizing::new("brand-new".to_string()));
+    assert_eq!(e.password, "brand-new");
 }
 
 #[test]
-fn nama_dicari_tanpa_membedakan_huruf() {
+fn names_are_looked_up_case_insensitively() {
     let d = data(vec![entry("Bank", "a"), entry("Email", "b")]);
     assert_eq!(d.position("eMAIL").unwrap(), 1);
     assert!(matches!(
-        d.position("sosmed"),
+        d.position("social"),
         Err(VaultError::EntryNotFound(_))
     ));
 }
 
 #[test]
-fn nama_baru_diperiksa() {
+fn new_names_are_checked() {
     let d = data(vec![entry("Bank", "a"), entry("Email", "b")]);
-    assert!(d.check_name("Sosmed", None).is_ok());
+    assert!(d.check_name("Social", None).is_ok());
     assert!(matches!(
         d.check_name("", None),
         Err(VaultError::InvalidEntry(_))
@@ -55,7 +55,7 @@ fn nama_baru_diperiksa() {
         Err(VaultError::InvalidEntry(_))
     ));
     assert!(d.check_name(&"x".repeat(MAX_NAME_CHARS), None).is_ok());
-    // Nama yang sudah dipakai ditolak, kecuali oleh entri yang sedang diubah itu sendiri.
+    // A name already in use is rejected, except by the entry being edited itself.
     assert!(matches!(
         d.check_name("BANK", None),
         Err(VaultError::EntryExists(_))
@@ -65,28 +65,28 @@ fn nama_baru_diperiksa() {
 }
 
 #[test]
-fn pencarian_mencakup_semua_field_kecuali_password() {
+fn search_covers_all_fields_except_the_password() {
     let d = data(vec![entry("Bank", "budi"), entry("Email", "sari")]);
-    assert_eq!(d.search("ban").len(), 1); // nama
-    assert_eq!(d.search("SARI").len(), 1); // username, huruf besar/kecil diabaikan
-    assert_eq!(d.search("contoh.test").len(), 2); // URL
-    assert_eq!(d.search("catatan").len(), 2); // catatan
-    assert!(d.search("rahasia-uji").is_empty()); // password tidak dicari
+    assert_eq!(d.search("ban").len(), 1); // name
+    assert_eq!(d.search("SARI").len(), 1); // username, letter case ignored
+    assert_eq!(d.search("example.test").len(), 2); // URL
+    assert_eq!(d.search("test note").len(), 2); // notes
+    assert!(d.search("test-secret").is_empty()); // password is not searched
 }
 
 #[test]
-fn pencarian_diurutkan_menurut_nama_dan_kosong_berarti_semua() {
+fn search_is_sorted_by_name_and_empty_means_all() {
     let d = data(vec![
         entry("zebra", "a"),
-        entry("Apel", "b"),
-        entry("mangga", "c"),
+        entry("Apple", "b"),
+        entry("mango", "c"),
     ]);
     let names: Vec<&str> = d.search("").iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names, ["Apel", "mangga", "zebra"]);
+    assert_eq!(names, ["Apple", "mango", "zebra"]);
 }
 
 #[test]
-fn tambah_menolak_nama_ganda() {
+fn add_rejects_duplicate_names() {
     let mut d = data(vec![entry("Bank", "a")]);
     d.add(entry("Email", "b")).unwrap();
     assert!(matches!(
@@ -97,28 +97,28 @@ fn tambah_menolak_nama_ganda() {
 }
 
 #[test]
-fn ubah_menerapkan_perubahan_dan_waktu() {
+fn update_applies_changes_and_time() {
     let mut d = data(vec![entry("Bank", "budi")]);
     let changes = Changes {
-        rename: Some("  Bank Utama ".to_string()),
+        rename: Some("  Main Bank ".to_string()),
         username: Some(String::new()),
-        password: Some(Zeroizing::new("baru-sekali".to_string())),
+        password: Some(Zeroizing::new("brand-new".to_string())),
         ..Changes::default()
     };
     let e = d.update("bank", changes, 500).unwrap();
-    assert_eq!(e.name, "Bank Utama");
+    assert_eq!(e.name, "Main Bank");
     assert_eq!(e.username, "");
-    assert_eq!(e.url, "https://contoh.test"); // tidak disebut = tidak berubah
-    assert_eq!(e.password, "baru-sekali");
+    assert_eq!(e.url, "https://example.test"); // not mentioned = unchanged
+    assert_eq!(e.password, "brand-new");
     assert_eq!((e.created_at, e.updated_at), (100, 500));
 }
 
 #[test]
-fn ubah_yang_gagal_tidak_mengubah_apa_pun() {
+fn failed_update_changes_nothing() {
     let mut d = data(vec![entry("Bank", "a"), entry("Email", "b")]);
     let changes = Changes {
         rename: Some("email".to_string()),
-        username: Some("lain".to_string()),
+        username: Some("other".to_string()),
         ..Changes::default()
     };
     assert!(matches!(
@@ -130,13 +130,13 @@ fn ubah_yang_gagal_tidak_mengubah_apa_pun() {
         ("a", 100)
     );
     assert!(matches!(
-        d.update("sosmed", Changes::default(), 500),
+        d.update("social", Changes::default(), 500),
         Err(VaultError::EntryNotFound(_))
     ));
 }
 
 #[test]
-fn hapus_entri() {
+fn remove_entry() {
     let mut d = data(vec![entry("Bank", "a"), entry("Email", "b")]);
     assert_eq!(d.remove("BANK").unwrap().name, "Bank");
     assert_eq!(d.entries.len(), 1);
@@ -144,9 +144,9 @@ fn hapus_entri() {
 }
 
 #[test]
-fn gabung_menambah_yang_baru_dan_melewati_yang_bentrok() {
-    let mut d = data(vec![entry("Bank", "lama")]);
-    let incoming = vec![entry("bank", "masuk"), entry("Email", "b")];
+fn merge_adds_new_entries_and_skips_conflicts() {
+    let mut d = data(vec![entry("Bank", "old")]);
+    let incoming = vec![entry("bank", "incoming"), entry("Email", "b")];
     let report = d.merge(incoming, false);
     assert_eq!(
         report,
@@ -157,13 +157,13 @@ fn gabung_menambah_yang_baru_dan_melewati_yang_bentrok() {
         }
     );
     assert_eq!(d.entries.len(), 2);
-    assert_eq!(d.entries[0].username, "lama");
+    assert_eq!(d.entries[0].username, "old");
 }
 
 #[test]
-fn gabung_dengan_replace_menggantikan_entri_bentrok() {
-    let mut d = data(vec![entry("Bank", "lama")]);
-    let report = d.merge(vec![entry("bank", "masuk")], true);
+fn merge_with_replace_overwrites_conflicting_entries() {
+    let mut d = data(vec![entry("Bank", "old")]);
+    let report = d.merge(vec![entry("bank", "incoming")], true);
     assert_eq!(
         report,
         MergeReport {
@@ -173,5 +173,5 @@ fn gabung_dengan_replace_menggantikan_entri_bentrok() {
         }
     );
     assert_eq!(d.entries.len(), 1);
-    assert_eq!(d.entries[0].username, "masuk");
+    assert_eq!(d.entries[0].username, "incoming");
 }

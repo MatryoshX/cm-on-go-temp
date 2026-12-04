@@ -1,14 +1,14 @@
-// Modul generator: membuat password dan PIN acak.
+// The generator module: creates random passwords and PINs.
 //
-// Konsep Rust yang muncul di sini:
-// - `struct` : mengelompokkan beberapa nilai menjadi satu (Config).
-// - `Result<T, String>` : hasil yang bisa berhasil (Ok) atau gagal (Err dengan pesan).
-// - `#[cfg(test)]` dan `#[test]` : kode tes yang hanya dijalankan oleh `cargo test`.
+// Rust concepts that appear here:
+// - `struct` : groups several values into one (Config).
+// - `Result<T, String>` : an outcome that can succeed (Ok) or fail (Err with a message).
+// - `#[cfg(test)]` and `#[test]` : test code that only `cargo test` runs.
 //
-// Catatan keamanan: seluruh angka acak berasal dari `OsRng`, yaitu pembangkit acak
-// milik sistem operasi (aman untuk kriptografi). Password dan PIN hasil generate
-// dikembalikan sebagai `Zeroizing<String>`, jadi ditimpa nol di memori begitu variabelnya
-// dibuang (termasuk saat password dipindahkan ke vault oleh `cm add --generate`).
+// Security note: all random numbers come from `OsRng`, the operating system's random generator
+// (safe for cryptography). Generated passwords and PINs are returned as `Zeroizing<String>`, so
+// they are overwritten with zeros in memory as soon as the variable is dropped (including when
+// the password is moved into the vault by `cm add --generate`).
 
 use rand::rngs::OsRng;
 use rand::seq::SliceRandom;
@@ -18,14 +18,14 @@ use zeroize::Zeroizing;
 const LOWER: &str = "abcdefghijklmnopqrstuvwxyz";
 const UPPER: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const DIGITS: &str = "0123456789";
-// Simbol dipilih yang mudah dicari di keyboard HP.
+// Symbols chosen to be easy to find on a phone keyboard.
 const SYMBOLS: &str = "!@#$%&*-_=+?.:;,";
-// Karakter yang mudah tertukar saat dibaca: nol/O dan satu/l/I.
+// Characters that are easy to mix up when reading: zero/O and one/l/I.
 const AMBIGUOUS: &str = "0O1lI";
 
 const MAX_LENGTH: usize = 256;
 
-/// Pengaturan untuk membuat satu password.
+/// Settings for creating one password.
 pub struct Config {
     pub length: usize,
     pub lower: bool,
@@ -35,16 +35,16 @@ pub struct Config {
     pub no_ambiguous: bool,
 }
 
-/// Daftar kelompok karakter yang aktif, sudah dibersihkan dari karakter mirip bila diminta.
+/// The enabled character classes, with look-alike characters removed when requested.
 fn active_classes(cfg: &Config) -> Result<Vec<Vec<char>>, String> {
     let mut classes = Vec::new();
-    for (aktif, set) in [
+    for (enabled, set) in [
         (cfg.lower, LOWER),
         (cfg.upper, UPPER),
         (cfg.digits, DIGITS),
         (cfg.symbols, SYMBOLS),
     ] {
-        if !aktif {
+        if !enabled {
             continue;
         }
         let chars: Vec<char> = set
@@ -54,25 +54,25 @@ fn active_classes(cfg: &Config) -> Result<Vec<Vec<char>>, String> {
         classes.push(chars);
     }
     if classes.is_empty() {
-        return Err("minimal satu jenis karakter harus aktif".to_string());
+        return Err("at least one character type must be enabled".to_string());
     }
     Ok(classes)
 }
 
-/// Jumlah karakter berbeda yang mungkin muncul (dipakai untuk menghitung kekuatan).
+/// How many distinct characters can appear (used to compute the strength).
 pub fn pool_size(cfg: &Config) -> Result<usize, String> {
     Ok(active_classes(cfg)?.iter().map(|c| c.len()).sum())
 }
 
-/// Membuat satu password. Dijamin memuat minimal satu karakter dari tiap kelompok aktif.
+/// Creates one password. Guaranteed to contain at least one character of every enabled class.
 pub fn generate(cfg: &Config) -> Result<Zeroizing<String>, String> {
     let classes = active_classes(cfg)?;
     if cfg.length > MAX_LENGTH {
-        return Err(format!("panjang maksimal {MAX_LENGTH} karakter"));
+        return Err(format!("length must be at most {MAX_LENGTH} characters"));
     }
     if cfg.length < classes.len() {
         return Err(format!(
-            "panjang minimal {} untuk jenis karakter yang aktif",
+            "length must be at least {} for the enabled character types",
             classes.len()
         ));
     }
@@ -80,25 +80,25 @@ pub fn generate(cfg: &Config) -> Result<Zeroizing<String>, String> {
     let mut rng = OsRng;
     let mut chars: Zeroizing<Vec<char>> = Zeroizing::new(Vec::with_capacity(cfg.length));
 
-    // 1) Satu karakter dari tiap kelompok, supaya syarat "minimal satu" terpenuhi.
+    // 1) One character from each class, so the "at least one" rule holds.
     for class in &classes {
         chars.push(class[rng.gen_range(0..class.len())]);
     }
-    // 2) Sisanya dipilih dari gabungan semua kelompok.
+    // 2) The rest is drawn from all classes combined.
     let pool: Vec<char> = classes.concat();
     while chars.len() < cfg.length {
         chars.push(pool[rng.gen_range(0..pool.len())]);
     }
-    // 3) Acak urutan, supaya karakter wajib tadi tidak selalu berada di depan.
+    // 3) Shuffle, so the required characters are not always at the front.
     chars.shuffle(&mut rng);
 
     Ok(Zeroizing::new(chars.iter().collect()))
 }
 
-/// Membuat PIN yang hanya berisi angka.
+/// Creates a PIN made of digits only.
 pub fn generate_pin(length: usize) -> Result<Zeroizing<String>, String> {
     if !(4..=32).contains(&length) {
-        return Err("panjang PIN harus 4 sampai 32 digit".to_string());
+        return Err("PIN length must be between 4 and 32 digits".to_string());
     }
     let mut rng = OsRng;
     Ok(Zeroizing::new(
@@ -108,22 +108,22 @@ pub fn generate_pin(length: usize) -> Result<Zeroizing<String>, String> {
     ))
 }
 
-/// Perkiraan kekuatan dalam bit: panjang x log2(jumlah karakter yang mungkin).
-/// Angka ini sedikit di atas nilai sebenarnya karena aturan "minimal satu per kelompok".
+/// Estimated strength in bits: length x log2(number of possible characters).
+/// Slightly above the true value because of the "at least one per class" rule.
 pub fn entropy_bits(pool_size: usize, length: usize) -> f64 {
     length as f64 * (pool_size as f64).log2()
 }
 
 pub fn strength_label(bits: f64) -> &'static str {
     match bits {
-        b if b < 40.0 => "lemah",
-        b if b < 60.0 => "sedang",
-        b if b < 80.0 => "kuat",
-        _ => "sangat kuat",
+        b if b < 40.0 => "weak",
+        b if b < 60.0 => "fair",
+        b if b < 80.0 => "strong",
+        _ => "very strong",
     }
 }
 
-/// Memecah teks per `size` karakter, dipisah spasi (hanya untuk tampilan).
+/// Splits text every `size` characters, separated by spaces (display only).
 pub fn group(text: &str, size: usize) -> String {
     if size == 0 {
         return text.to_string();

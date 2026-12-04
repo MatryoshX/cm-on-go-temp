@@ -1,31 +1,31 @@
 use super::*;
 
 #[test]
-fn modul_berukuran_persegi_dan_hanya_nol_satu() {
+fn modules_are_square_and_only_zeros_and_ones() {
     let (width, cells) = modules("abc123").unwrap();
-    assert_eq!(width, 21); // QR versi 1
+    assert_eq!(width, 21); // QR version 1
     assert_eq!(cells.len(), width * width);
     assert!(cells.chars().all(|c| c == '0' || c == '1'));
-    // Pola penentu posisi di pojok kiri atas: baris pertama diawali 7 modul gelap.
+    // Position pattern in the top-left corner: the first row starts with 7 dark modules.
     assert!(cells.starts_with("1111111"));
 }
 
 #[test]
-fn isi_berbeda_menghasilkan_gambar_berbeda() {
-    assert_ne!(modules("satu").unwrap().1, modules("dua").unwrap().1);
+fn different_content_gives_different_image() {
+    assert_ne!(modules("one").unwrap().1, modules("two").unwrap().1);
 }
 
 #[test]
-fn gambar_terminal_memakai_dua_baris_modul_per_baris_teks() {
+fn terminal_image_uses_two_module_rows_per_text_row() {
     let (width, _) = modules("abc123").unwrap();
     let image = terminal("abc123").unwrap();
-    // Zona tenang 4 modul di tiap sisi; dua baris modul per baris teks.
+    // A 4-module quiet zone on every side; two module rows per text row.
     assert_eq!(image.lines().count(), (width + 8).div_ceil(2));
     assert!(image.contains('\u{2588}'));
 }
 
 #[test]
-fn teks_terlalu_panjang_ditolak_dengan_pesan() {
+fn text_that_is_too_long_is_rejected_with_a_message() {
     let error = modules(&"x".repeat(4000)).unwrap_err();
     assert!(error.contains("QR"));
     assert!(terminal(&"x".repeat(4000)).is_err());

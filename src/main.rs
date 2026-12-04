@@ -1,5 +1,5 @@
-// cm - Credential Manager portabel. Semua logika ada di pustaka (src/lib.rs); file ini hanya
-// pintu masuk.
+// cm - portable credential manager. All logic lives in the library (src/lib.rs); this file is
+// only the entry point.
 
 use std::process::ExitCode;
 

@@ -47,7 +47,8 @@ kondisi sekarang (`Copy-Item vault.cmv vault.cmv.rusak`).
 
 ### 1. Vault tidak bisa dibuka (rusak atau terpotong), tetapi `vault.cmv.bak` ada
 
-`cm` menjawab "master password salah, atau file vault rusak/diubah". Bila yakin password benar:
+`cm` menjawab "wrong master password, or the vault file is corrupt/modified" (pesan program
+berbahasa Inggris). Bila yakin password benar:
 
 ```powershell
 cd E:\vault

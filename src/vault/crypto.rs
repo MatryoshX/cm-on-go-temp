@@ -1,9 +1,9 @@
-// Kriptografi vault. Semua algoritma berasal dari pustaka standar (RustCrypto);
-// tidak ada algoritma buatan sendiri.
+// Vault cryptography. All algorithms come from a standard library (RustCrypto); nothing is
+// home-made.
 //
-// - Argon2id mengubah master password + salt menjadi kunci 32 byte (sengaja lambat).
-// - XChaCha20-Poly1305 mengenkripsi data sekaligus memastikan data (dan header
-//   yang dipakai sebagai AAD) tidak diubah.
+// - Argon2id turns the master password + salt into a 32-byte key (deliberately slow).
+// - XChaCha20-Poly1305 encrypts the data and also guarantees that the data (and the header,
+//   which is used as AAD) has not been modified.
 
 use super::format::{KdfParams, NONCE_LEN, SALT_LEN};
 use super::VaultError;
@@ -15,10 +15,10 @@ use zeroize::Zeroizing;
 
 const KEY_LEN: usize = 32;
 
-/// Kunci enkripsi; otomatis ditimpa nol saat sudah tidak dipakai.
+/// The encryption key; automatically overwritten with zeros when no longer used.
 pub type Key = Zeroizing<[u8; KEY_LEN]>;
 
-// Pengukuran memakai memori tetap 64 MiB.
+// Calibration uses a fixed 64 MiB of memory.
 const CALIBRATION_MEMORY_KIB: u32 = 65_536;
 const MIN_CALIBRATED_ITERATIONS: u32 = 2;
 const MAX_CALIBRATED_ITERATIONS: u32 = 50;
@@ -42,9 +42,10 @@ pub fn derive_key(
     Ok(key)
 }
 
-/// Mengukur komputer ini agar membuka vault memakan waktu mendekati `target`.
-/// Memori tetap 64 MiB; yang disesuaikan jumlah iterasi. Dua tahap: tebakan kasar dari
-/// 1 iterasi (biaya awal tetap membuatnya terlalu pesimis), lalu koreksi dari ukuran nyata.
+/// Measures this computer so that unlocking the vault takes close to `target`.
+/// Memory stays at 64 MiB; the iteration count is what gets adjusted. Two stages: a rough guess
+/// from 1 iteration (the fixed startup cost makes it too pessimistic), then a correction from the
+/// real size.
 pub fn calibrate(target: Duration) -> Result<KdfParams, VaultError> {
     let mut params = KdfParams {
         memory_kib: CALIBRATION_MEMORY_KIB,
@@ -53,7 +54,7 @@ pub fn calibrate(target: Duration) -> Result<KdfParams, VaultError> {
     };
     for _ in 0..2 {
         let start = Instant::now();
-        derive_key("kalibrasi", &[0; SALT_LEN], &params)?;
+        derive_key("calibration", &[0; SALT_LEN], &params)?;
         let elapsed = start.elapsed().as_secs_f64().max(0.001);
         params.iterations = (f64::from(params.iterations) * target.as_secs_f64() / elapsed)
             .round()
@@ -67,7 +68,7 @@ pub fn calibrate(target: Duration) -> Result<KdfParams, VaultError> {
 
 fn cipher(key: &Key) -> Result<XChaCha20Poly1305, VaultError> {
     XChaCha20Poly1305::new_from_slice(&key[..])
-        .map_err(|_| VaultError::Crypto("panjang kunci tidak sesuai".to_string()))
+        .map_err(|_| VaultError::Crypto("key length mismatch".to_string()))
 }
 
 pub fn encrypt(
@@ -84,10 +85,10 @@ pub fn encrypt(
                 aad,
             },
         )
-        .map_err(|_| VaultError::Crypto("enkripsi gagal".to_string()))
+        .map_err(|_| VaultError::Crypto("encryption failed".to_string()))
 }
 
-/// Gagal bila kunci salah ATAU data/AAD berubah; keduanya sengaja tidak dibedakan.
+/// Fails if the key is wrong OR the data/AAD changed; the two are deliberately not told apart.
 pub fn decrypt(
     key: &Key,
     nonce: &[u8; NONCE_LEN],

@@ -1,20 +1,20 @@
-// QR code untuk memindahkan password ke HP (kamera). Isinya password saja, tanpa awalan
-// atau format lain, jadi hasil pindaian bisa langsung ditempel ke kolom password.
+// QR codes for moving a password to a phone (camera). The content is the password only, with
+// no prefix or other format, so the scan result can be pasted straight into a password field.
 //
-// Seluruh gambar dibuat di komputer ini oleh pustaka `qrcode` (tanpa jaringan, tanpa layanan
-// luar). Pustaka itu tidak menimpa nol salinan data di memori kerjanya; hanya teks hasil
-// gambar di sini yang dibungkus `Zeroizing`.
+// The whole image is made on this computer by the `qrcode` library (no network, no outside
+// service). That library does not zero its working copies of the data; only the rendered text
+// here is wrapped in `Zeroizing`.
 
 use qrcode::render::unicode::Dense1x2;
 use qrcode::{Color, QrCode};
 use zeroize::Zeroizing;
 
 fn encode(text: &str) -> Result<QrCode, String> {
-    QrCode::new(text.as_bytes()).map_err(|e| format!("gagal membuat QR code: {e}"))
+    QrCode::new(text.as_bytes()).map_err(|e| format!("could not create the QR code: {e}"))
 }
 
-/// Sisi QR (jumlah modul, tanpa zona tenang) dan isinya baris demi baris: "1" gelap, "0" terang.
-/// Dipakai halaman web, yang menggambarnya di kanvas.
+/// The QR side length (module count, without the quiet zone) and its contents row by row:
+/// "1" dark, "0" light. Used by the web page, which draws it on a canvas.
 pub fn modules(text: &str) -> Result<(usize, String), String> {
     let code = encode(text)?;
     let cells = code
@@ -25,8 +25,9 @@ pub fn modules(text: &str) -> Result<(usize, String), String> {
     Ok((code.width(), cells))
 }
 
-/// Gambar QR dari karakter blok untuk terminal GELAP (bawaan Windows Terminal dan PowerShell):
-/// modul terang digambar sebagai blok penuh, jadi pemindai melihat modul gelap di atas latar terang.
+/// A QR drawn with block characters for a DARK terminal (the Windows Terminal and PowerShell
+/// default): light modules are drawn as full blocks, so a scanner sees dark modules on a light
+/// background.
 pub fn terminal(text: &str) -> Result<Zeroizing<String>, String> {
     let image = encode(text)?
         .render::<Dense1x2>()

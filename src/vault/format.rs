@@ -1,16 +1,16 @@
-// Format file vault, versi 1. File = header tetap 62 byte + data terenkripsi:
+// Vault file format, version 1. File = fixed 62-byte header + encrypted data:
 //
-//   byte  0..8   penanda "CMVAULT\0" (magic)
-//   byte  8..10  versi format (u16)
-//   byte 10..14  Argon2id: memori dalam KiB (u32)
-//   byte 14..18  Argon2id: jumlah iterasi (u32)
-//   byte 18..22  Argon2id: paralelisme (u32)
-//   byte 22..38  salt (16 byte acak)
-//   byte 38..62  nonce (24 byte acak)
-//   byte 62..    JSON terenkripsi + 16 byte tag autentikasi
+//   byte  0..8   marker "CMVAULT\0" (magic)
+//   byte  8..10  format version (u16)
+//   byte 10..14  Argon2id: memory in KiB (u32)
+//   byte 14..18  Argon2id: iteration count (u32)
+//   byte 18..22  Argon2id: parallelism (u32)
+//   byte 22..38  salt (16 random bytes)
+//   byte 38..62  nonce (24 random bytes)
+//   byte 62..    encrypted JSON + 16-byte authentication tag
 //
-// Seluruh angka ditulis little-endian. Header ikut diautentikasi sebagai AAD
-// (lihat mod.rs), jadi mengubah satu byte pun di header membuat vault ditolak.
+// All numbers are little-endian. The header is authenticated as AAD (see mod.rs), so changing
+// even one byte of the header makes the vault get rejected.
 
 use super::VaultError;
 
@@ -22,7 +22,7 @@ pub const HEADER_LEN: usize = AT_NONCE + NONCE_LEN;
 const MAGIC: &[u8; 8] = b"CMVAULT\0";
 const TAG_LEN: usize = 16;
 
-// Posisi tiap bidang di header; masing-masing berurutan setelah bidang sebelumnya.
+// Position of each header field; each follows the previous one.
 const AT_VERSION: usize = MAGIC.len();
 const AT_MEMORY: usize = AT_VERSION + 2;
 const AT_ITERATIONS: usize = AT_MEMORY + 4;
@@ -30,13 +30,13 @@ const AT_PARALLELISM: usize = AT_ITERATIONS + 4;
 const AT_SALT: usize = AT_PARALLELISM + 4;
 const AT_NONCE: usize = AT_SALT + SALT_LEN;
 
-// Batas atas melindungi dari file yang sengaja dibuat agar program menghabiskan memori/waktu.
+// Upper bounds protect against a file crafted to make the program exhaust memory or time.
 const MAX_MEMORY_KIB: u32 = 262_144; // 256 MiB
 const MAX_ITERATIONS: u32 = 100;
 const MAX_PARALLELISM: u32 = 8;
 
-/// Parameter Argon2id. Disimpan di header supaya vault tetap bisa dibuka
-/// walau parameter bawaan program berubah.
+/// Argon2id parameters. Stored in the header so the vault can still be opened even if the
+/// program's defaults change.
 #[derive(Clone, Copy, Debug)]
 pub struct KdfParams {
     pub memory_kib: u32,
@@ -53,7 +53,7 @@ impl KdfParams {
             Ok(())
         } else {
             Err(VaultError::InvalidFormat(
-                "parameter Argon2id di luar batas",
+                "Argon2id parameters out of range",
             ))
         }
     }
@@ -78,13 +78,13 @@ impl Header {
         out
     }
 
-    /// Membaca dan memeriksa header dari seluruh isi file.
+    /// Reads and checks the header from the whole file contents.
     pub fn parse(file: &[u8]) -> Result<Header, VaultError> {
         if !file.starts_with(MAGIC) {
-            return Err(VaultError::InvalidFormat("bukan file vault cm"));
+            return Err(VaultError::InvalidFormat("not a cm vault file"));
         }
         if file.len() < HEADER_LEN + TAG_LEN {
-            return Err(VaultError::InvalidFormat("file vault terpotong"));
+            return Err(VaultError::InvalidFormat("vault file is truncated"));
         }
         let version = u16::from_le_bytes([file[AT_VERSION], file[AT_VERSION + 1]]);
         if version != VERSION {
