@@ -1,25 +1,15 @@
-# CP1 - Cek generator password/PIN: tes otomatis dan beberapa uji perintah.
+# CP1 - Checks the password/PIN generator: automated tests plus a few command checks.
 #
-# Cara menjalankan (dari folder proyek, di PowerShell):
+# Run from the project folder, in PowerShell:
 #   powershell -ExecutionPolicy Bypass -File .\scripts\verify-cp1.ps1
 #
-# Skrip ini membangun program, menjalankan "cargo test", lalu mencoba perintah cm
-# dengan data acak. Tidak ada file yang diubah dan tidak ada yang disimpan.
+# The script builds the program, runs "cargo test", then tries the cm commands with random data.
+# No file is changed and nothing is saved.
 
-# Pindah ke folder proyek (satu tingkat di atas folder scripts).
+. (Join-Path $PSScriptRoot 'common.ps1')
+
+# Move to the project folder (one level above the scripts folder).
 Set-Location (Join-Path $PSScriptRoot '..')
-
-$script:gagal = 0
-
-function Lapor {
-    param([bool]$Lulus, [string]$Pesan)
-    if ($Lulus) {
-        Write-Host ("[OK]    {0}" -f $Pesan) -ForegroundColor Green
-    } else {
-        Write-Host ("[GAGAL] {0}" -f $Pesan) -ForegroundColor Red
-        $script:gagal++
-    }
-}
 
 Write-Host 'CP1 - pemeriksaan generator'
 Write-Host '---------------------------'
@@ -32,39 +22,35 @@ if ($LASTEXITCODE -ne 0) {
 $exe = '.\target\debug\cm.exe'
 
 & cargo test --quiet
-Lapor ($LASTEXITCODE -eq 0) 'cargo test lulus'
+Report ($LASTEXITCODE -eq 0) 'cargo test lulus'
 
-# gen --length 20 harus menghasilkan tepat 20 karakter.
-$keluar = & $exe gen --length 20 2>$null
-$pw = @($keluar)[0]
-Lapor ($pw.Length -eq 20) ('gen --length 20 menghasilkan {0} karakter' -f $pw.Length)
+# gen --length 20 must print exactly 20 characters (the password is the first stdout line).
+$password = @(& $exe gen --length 20 2>$null)[0]
+Report ($password.Length -eq 20) ('gen --length 20 menghasilkan {0} karakter' -f $password.Length)
 
-# --no-ambiguous tidak boleh pernah menghasilkan 0 O 1 l I (100 kali percobaan).
-$bocor = 0
+# --no-ambiguous must never print 0 O 1 l I (100 tries; -cmatch is case-sensitive).
+$leaks = 0
 for ($i = 0; $i -lt 100; $i++) {
-    $keluar = & $exe gen --length 64 --no-ambiguous 2>$null
-    if (@($keluar)[0] -cmatch '[0O1lI]') { $bocor++ }
+    if (@(& $exe gen --length 64 --no-ambiguous 2>$null)[0] -cmatch '[0O1lI]') { $leaks++ }
 }
-Lapor ($bocor -eq 0) ('--no-ambiguous: {0} dari 100 hasil memuat karakter mirip' -f $bocor)
+Report ($leaks -eq 0) ('--no-ambiguous: {0} dari 100 hasil memuat karakter mirip' -f $leaks)
 
-# pin --length 6 harus menghasilkan 6 digit angka.
-$keluar = & $exe pin --length 6 2>$null
-$pin = @($keluar)[0]
-Lapor ($pin -match '^[0-9]{6}$') ('pin --length 6 menghasilkan "{0}"' -f $pin)
+# pin --length 6 must print 6 digits.
+$pin = @(& $exe pin --length 6 2>$null)[0]
+Report ($pin -match '^[0-9]{6}$') ('pin --length 6 menghasilkan "{0}"' -f $pin)
 
-# --group 4 menghasilkan kelompok 4 karakter dipisah spasi.
-$keluar = & $exe gen --length 16 --group 4 2>$null
-Lapor (@($keluar)[0] -match '^\S{4} \S{4} \S{4} \S{4}$') '--group 4 memecah 16 karakter menjadi 4 kelompok'
+# --group 4 prints groups of 4 characters separated by spaces.
+$grouped = @(& $exe gen --length 16 --group 4 2>$null)[0]
+Report ($grouped -match '^\S{4} \S{4} \S{4} \S{4}$') '--group 4 memecah 16 karakter menjadi 4 kelompok'
 
-# Semua jenis karakter dimatikan harus ditolak dengan kode keluar bukan nol.
+# Turning every character type off must be rejected with a non-zero exit code.
 & $exe gen --no-upper --no-lower --no-digits --no-symbols 2>$null | Out-Null
-Lapor ($LASTEXITCODE -ne 0) 'semua jenis karakter dimatikan ditolak'
+Report ($LASTEXITCODE -ne 0) 'semua jenis karakter dimatikan ditolak'
 
 Write-Host '---------------------------'
-if ($script:gagal -eq 0) {
+if ($script:failed -eq 0) {
     Write-Host 'HASIL: semua pemeriksaan LULUS. CP1 selesai.' -ForegroundColor Green
     exit 0
-} else {
-    Write-Host ("HASIL: {0} pemeriksaan GAGAL. Perbaiki dulu sebelum lanjut ke CP2." -f $script:gagal) -ForegroundColor Red
-    exit 1
 }
+Write-Host ('HASIL: {0} pemeriksaan GAGAL. Perbaiki dulu sebelum lanjut ke CP2.' -f $script:failed) -ForegroundColor Red
+exit 1

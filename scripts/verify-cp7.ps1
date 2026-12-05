@@ -1,85 +1,67 @@
-# CP7 - Cek rilis 1.0.0: fmt, clippy, tes (termasuk tes integrasi), build release, latihan
-# pemulihan pada vault UJI, dan uji server web (tab ditutup tanpa "Kunci dan keluar").
+# CP7 - Checks the 1.0.0 release: fmt, clippy, tests (including integration tests), the release
+# build, a recovery drill on a TEST vault, and a web server check (tab closed without "Lock and
+# quit").
 #
-# Cara menjalankan (dari folder proyek, di PowerShell):
+# Run from the project folder, in PowerShell:
 #   powershell -ExecutionPolicy Bypass -File .\scripts\verify-cp7.ps1
 #
-# PENTING: skrip ini membuat vault UJI di folder TEMP (bukan vault aslimu). Karang SEKARANG
-# satu password uji, lalu pakai terus:
-#   MASTER UJI : misalnya "uji-coba-12345"  (minimal 12 karakter)
-# JANGAN pakai password aslimu. Password diketik di prompt tersembunyi (terminal) atau di halaman
-# web dan tidak pernah dibaca skrip. Di terminal kamu mengetiknya 9 kali (setiap langkah
-# menyebutnya); di browser 2 kali. Skrip membangun versi release, jadi butuh beberapa menit.
+# The script creates a TEST vault in the TEMP folder (never the real vault). Passwords are typed
+# at cm's hidden prompt (9 times in the terminal; every step says so) or on the web page (twice)
+# and are never read by the script. Steps that need typing call cm.exe directly, so prompts and
+# error messages show as they are; the result is judged from the exit code ($LASTEXITCODE) and
+# from file contents. Every result is printed again in the summary at the end. The release build
+# makes the script take a few minutes.
 #
-# Langkah yang butuh ketikanmu memanggil cm.exe langsung (bukan lewat fungsi yang menangkap
-# keluaran), jadi prompt dan pesan error tampil apa adanya. Hasil [OK]/[GAGAL] dinilai dari
-# kode keluar ($LASTEXITCODE) dan isi file. Semua hasil dicetak ulang di RINGKASAN pada akhir.
-#
-# Bagian 1 : otomatis tanpa mengetik (fmt, clippy, tes, versi, panduan, build release).
-# Bagian 2 : latihan pemulihan (vault uji dipotong lalu dipulihkan dari .bak dan dari salinan).
-# Bagian 3 : server web: uji manual Unicode dan password 256 karakter, lalu uji auto-lock
-#            setelah tab ditutup tanpa "Kunci dan keluar" (variasi W8).
+# Part 1: automated checks without typing (fmt, clippy, tests, version, guides, release build).
+# Part 2: recovery drill (the test vault is truncated, then restored from .bak and from a copy).
+# Part 3: web server: manual check of Unicode and a 256-character password, then the auto-lock
+#         after a tab is closed without "Lock and quit" (the W8 variation).
 
-# Pindah ke folder proyek (satu tingkat di atas folder scripts).
+. (Join-Path $PSScriptRoot 'common.ps1')
+
+# Move to the project folder (one level above the scripts folder).
 Set-Location (Join-Path $PSScriptRoot '..')
-$proyek = (Get-Location).Path
+$project = (Get-Location).Path
 
-$script:gagal = 0
-$script:rekam = New-Object System.Collections.ArrayList
-
-function Lapor {
-    param([bool]$Lulus, [string]$Pesan)
-    if ($Lulus) {
-        Write-Host ("[OK]    {0}" -f $Pesan) -ForegroundColor Green
-        [void]$script:rekam.Add(("[OK]    {0}" -f $Pesan))
-    } else {
-        Write-Host ("[GAGAL] {0}" -f $Pesan) -ForegroundColor Red
-        [void]$script:rekam.Add(("[GAGAL] {0}" -f $Pesan))
-        $script:gagal++
-    }
-}
-
-function Langkah {
-    param([string]$Teks)
-    Write-Host ''
-    Write-Host ('>> ' + $Teks) -ForegroundColor Cyan
-}
-
-Write-Host 'CP7 - pemeriksaan rilis 1.0.0'
-Write-Host '-----------------------------'
+Write-Host 'CP7 - pemeriksaan rilis'
+Write-Host '-----------------------'
+Write-Host 'Karang SEKARANG satu password uji, lalu pakai terus (JANGAN pakai password aslimu):'
+Write-Host '  MASTER UJI : misalnya "uji-coba-12345" (minimal 12 karakter)'
+Write-Host 'Skrip membuat vault UJI di folder TEMP. Di terminal kamu mengetiknya 9 kali, di browser 2 kali.'
 Write-Host ''
 Write-Host '===== BAGIAN 1 - OTOMATIS (tanpa mengetik) =====' -ForegroundColor Cyan
 
 & cargo fmt --check
-Lapor ($LASTEXITCODE -eq 0) 'cargo fmt --check bersih'
+Report ($LASTEXITCODE -eq 0) 'cargo fmt --check bersih'
 
 & cargo clippy --all-targets --quiet -- -D warnings
-Lapor ($LASTEXITCODE -eq 0) 'cargo clippy --all-targets -D warnings bersih'
+Report ($LASTEXITCODE -eq 0) 'cargo clippy --all-targets -D warnings bersih'
 
 & cargo test --quiet
-Lapor ($LASTEXITCODE -eq 0) 'cargo test lulus (tes unit dan tes integrasi di tests\)'
+Report ($LASTEXITCODE -eq 0) 'cargo test lulus (tes unit dan tes integrasi di tests\)'
 
-Lapor (Select-String -Path 'Cargo.toml' -Pattern '^version = "1\.0\.0"' -Quiet) 'Cargo.toml berversi 1.0.0'
+$cargoVersion = Get-CargoVersion
+Report ([version]$cargoVersion -ge [version]'1.0.0') ('Cargo.toml berversi 1.0.0 atau lebih baru ({0})' -f $cargoVersion)
 
-foreach ($berkas in 'PANDUAN-HARIAN.md', 'BACKUP-PEMULIHAN.md', 'FLASHDISK-HILANG.md') {
-    Lapor (Test-Path (Join-Path 'docs' $berkas)) ('docs\{0} ada' -f $berkas)
+foreach ($guide in 'PANDUAN-HARIAN.md', 'BACKUP-PEMULIHAN.md', 'FLASHDISK-HILANG.md') {
+    Report (Test-Path (Join-Path 'docs' $guide)) ('docs\{0} ada' -f $guide)
 }
 
-Langkah 'Membangun lewat scripts\build.ps1 (beberapa menit)'
+Step 'Membangun lewat scripts\build.ps1 (beberapa menit)'
 & (Join-Path $PSScriptRoot 'build.ps1')
 if ($LASTEXITCODE -ne 0) {
     Write-Host '[GAGAL] build.ps1 gagal. Perbaiki dulu sebelum lanjut.' -ForegroundColor Red
     exit 1
 }
-$usb = Join-Path $proyek 'dist\USB'
+$usb = Join-Path $project 'dist\USB'
 $exe = Join-Path $usb 'bin\cm.exe'
-$versi = ("{0}" -f (& $exe --version)).Trim()
-Lapor ($versi -eq 'cm 1.0.0') ('cm.exe release melaporkan "{0}"' -f $versi)
-$tercatat = (Get-Content (Join-Path $usb 'SHA256.txt') -TotalCount 1).Split(' ')[0]
-$sebenarnya = (Get-FileHash -Algorithm SHA256 -Path $exe).Hash
-Lapor ($tercatat -eq $sebenarnya) 'checksum di SHA256.txt cocok dengan cm.exe'
+$reportedVersion = "$(& $exe --version)".Trim()
+Report ($reportedVersion -eq "cm $cargoVersion") ('cm.exe release melaporkan "{0}"' -f $reportedVersion)
+$recorded = (Get-Content (Join-Path $usb 'SHA256.txt') -TotalCount 1).Split(' ')[0]
+$actual = (Get-FileHash -Algorithm SHA256 -Path $exe).Hash
+Report ($recorded -eq $actual) 'checksum di SHA256.txt cocok dengan cm.exe'
 
-# --- Bagian 2: latihan pemulihan ---
+# --- Part 2: recovery drill ---
 Write-Host ''
 Write-Host '===== BAGIAN 2 - LATIHAN PEMULIHAN (vault uji; ketik MASTER UJI) =====' -ForegroundColor Cyan
 
@@ -89,110 +71,91 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 $vault = Join-Path $dir 'vault.cmv'
 $bak = $vault + '.bak'
 $tmp = $vault + '.tmp'
-$salinan = Join-Path $dir 'salinan-backup.cmv'
+$backupCopy = Join-Path $dir 'backup-copy.cmv'
 
-Langkah 'LANGKAH 1: buat vault uji. Ketik MASTER UJI, lalu ketik lagi yang sama.'
+Step 'LANGKAH 1: buat vault uji. Ketik MASTER UJI, lalu ketik lagi yang sama.'
 & $exe --vault $vault init --target-ms 300
-$k = $LASTEXITCODE
-Lapor (($k -eq 0) -and (Test-Path $vault)) 'init membuat vault uji'
+Report (($LASTEXITCODE -eq 0) -and (Test-Path $vault)) 'init membuat vault uji'
 
-Langkah 'LANGKAH 2: tambah "contoh-satu" dengan password acak. Ketik MASTER UJI.'
-& $exe --vault $vault add contoh-satu --username budi --generate
-$k = $LASTEXITCODE
-Lapor ($k -eq 0) 'add contoh-satu berhasil'
+Step 'LANGKAH 2: tambah "sample-one" dengan password acak. Ketik MASTER UJI.'
+& $exe --vault $vault add sample-one --username budi --generate
+Report ($LASTEXITCODE -eq 0) 'add sample-one berhasil'
 
-Langkah 'LANGKAH 3: tambah "contoh-dua". Ketik MASTER UJI.'
-& $exe --vault $vault add contoh-dua --username sari --generate
-$k = $LASTEXITCODE
-Lapor ($k -eq 0) 'add contoh-dua berhasil'
-Lapor (Test-Path $bak) 'file cadangan .bak ada'
+Step 'LANGKAH 3: tambah "sample-two". Ketik MASTER UJI.'
+& $exe --vault $vault add sample-two --username sari --generate
+Report ($LASTEXITCODE -eq 0) 'add sample-two berhasil'
+Report (Test-Path $bak) 'file cadangan .bak ada'
 
-Copy-Item $vault $salinan
-Write-Host '   (Skrip menyalin vault.cmv sebagai "salinan backup": isinya contoh-satu dan contoh-dua.)'
+Copy-Item $vault $backupCopy
+Write-Host '   (Skrip menyalin vault.cmv sebagai "salinan backup": isinya sample-one dan sample-two.)'
 
-Langkah 'LANGKAH 4: vault dipotong setengah oleh skrip. Ketik MASTER UJI (BENAR); harus ditolak.'
-$isi = [System.IO.File]::ReadAllBytes($vault)
-$potong = New-Object byte[] ([int]($isi.Length / 2))
-[Array]::Copy($isi, $potong, $potong.Length)
-[System.IO.File]::WriteAllBytes($vault, $potong)
+Step 'LANGKAH 4: vault dipotong setengah oleh skrip. Ketik MASTER UJI (BENAR); harus ditolak.'
+$bytes = [System.IO.File]::ReadAllBytes($vault)
+$half = New-Object byte[] ([int]($bytes.Length / 2))
+[Array]::Copy($bytes, $half, $half.Length)
+[System.IO.File]::WriteAllBytes($vault, $half)
 & $exe --vault $vault check
-$k = $LASTEXITCODE
-Lapor ($k -ne 0) 'vault terpotong ditolak walau password benar'
+Report ($LASTEXITCODE -ne 0) 'vault terpotong ditolak walau password benar'
 
-Langkah 'LANGKAH 5: pulihkan dari .bak. Ketik MASTER UJI untuk "show contoh-satu" (harus berhasil).'
+Step 'LANGKAH 5: pulihkan dari .bak. Ketik MASTER UJI untuk "show sample-one" (harus berhasil).'
 Copy-Item $bak $vault -Force
-& $exe --vault $vault show contoh-satu
-$k = $LASTEXITCODE
-Lapor ($k -eq 0) 'setelah dipulihkan dari .bak, contoh-satu ada'
+& $exe --vault $vault show sample-one
+Report ($LASTEXITCODE -eq 0) 'setelah dipulihkan dari .bak, sample-one ada'
 
-Langkah 'LANGKAH 6: ketik MASTER UJI untuk "show contoh-dua" (harus GAGAL: .bak satu penyimpanan lebih lama).'
-& $exe --vault $vault show contoh-dua
-$k = $LASTEXITCODE
-Lapor ($k -ne 0) 'contoh-dua (perubahan terakhir) tidak ada di .bak, sesuai panduan'
+Step 'LANGKAH 6: ketik MASTER UJI untuk "show sample-two" (harus GAGAL: .bak satu penyimpanan lebih lama).'
+& $exe --vault $vault show sample-two
+Report ($LASTEXITCODE -ne 0) 'sample-two (perubahan terakhir) tidak ada di .bak, sesuai panduan'
 
-Langkah 'LANGKAH 7: pulihkan dari salinan backup. Ketik MASTER UJI untuk "show contoh-dua" (harus berhasil).'
-Copy-Item $salinan $vault -Force
-& $exe --vault $vault show contoh-dua
-$k = $LASTEXITCODE
-Lapor ($k -eq 0) 'setelah dipulihkan dari salinan backup, contoh-dua ada'
+Step 'LANGKAH 7: pulihkan dari salinan backup. Ketik MASTER UJI untuk "show sample-two" (harus berhasil).'
+Copy-Item $backupCopy $vault -Force
+& $exe --vault $vault show sample-two
+Report ($LASTEXITCODE -eq 0) 'setelah dipulihkan dari salinan backup, sample-two ada'
 
-Langkah 'LANGKAH 8: sisa penulisan terputus (vault.cmv.tmp) tidak boleh mengganggu. Ketik MASTER UJI.'
-Set-Content -Path $tmp -Value 'sisa tulis terputus' -Encoding ASCII
-& $exe --vault $vault add contoh-tiga --generate
-$k = $LASTEXITCODE
-Lapor ($k -eq 0) 'add berhasil walau ada sisa .tmp'
-Lapor (-not (Test-Path $tmp)) 'sisa .tmp hilang setelah penyimpanan berikutnya'
+Step 'LANGKAH 8: sisa penulisan terputus (vault.cmv.tmp) tidak boleh mengganggu. Ketik MASTER UJI.'
+Set-Content -Path $tmp -Value 'interrupted write leftover' -Encoding ASCII
+& $exe --vault $vault add sample-three --generate
+Report ($LASTEXITCODE -eq 0) 'add berhasil walau ada sisa .tmp'
+Report (-not (Test-Path $tmp)) 'sisa .tmp hilang setelah penyimpanan berikutnya'
 
-# --- Bagian 3: server web ---
+# --- Part 3: web server ---
 Write-Host ''
 Write-Host '===== BAGIAN 3 - SERVER WEB (browser; ketik MASTER UJI di halaman) =====' -ForegroundColor Cyan
 Write-Host 'Putaran 1 (auto-lock 10 menit). Di browser, ketik MASTER UJI, lalu:'
-Write-Host ' U1. Tambah entri dengan nama yang memuat huruf non-Latin dan huruf beraksen (misalnya salin'
-Write-Host '     beberapa huruf kanji dan huruf e beraksen dari halaman web mana pun), password bebas. Simpan,'
-Write-Host '     cari nama itu di kolom cari, buka detailnya: nama harus tampil utuh. Ubah Username menjadi'
-Write-Host '     teks beraksen, simpan, buka lagi: tetap utuh.'
-Write-Host ' U2. Buka Generator, jenis Password, Panjang 256, Buat, klik Salin (clipboard dibersihkan 60 detik). Klik Tambah, nama "panjang",'
-Write-Host '     tempel (Ctrl+V) di kolom Password, Simpan. Buka detailnya, klik Tampilkan: password sepanjang'
-Write-Host '     256 karakter tampil dan tidak error. Lalu klik Kunci dan keluar.'
+Write-Host ' U1. Klik Add dan beri nama yang memuat huruf non-Latin dan huruf beraksen (misalnya salin'
+Write-Host '     beberapa huruf kanji dan huruf e beraksen dari halaman web mana pun), password bebas. Save,'
+Write-Host '     cari nama itu di kolom cari, buka detailnya: nama harus tampil utuh. Klik Edit, ubah Username'
+Write-Host '     menjadi teks beraksen, Save, buka lagi: tetap utuh.'
+Write-Host ' U2. Buka Generator, Kind: Password, Length: 256, Generate, klik Copy (clipboard dibersihkan 60 detik).'
+Write-Host '     Klik Add, nama "long", tempel (Ctrl+V) di kolom Password, Save. Buka detailnya, klik Show:'
+Write-Host '     password sepanjang 256 karakter tampil dan tidak error. Lalu klik "Lock and quit".'
 Write-Host ''
 Read-Host 'Tekan Enter untuk memulai server (putaran 1) dan membuka browser' | Out-Null
 & $exe --vault $vault ui --idle-minutes 10 --clear-seconds 60
-$k = $LASTEXITCODE
-Lapor ($k -eq 0) 'server putaran 1 berhenti dengan normal (kode keluar 0; hasil U1 dan U2: lapor manual)'
+Report ($LASTEXITCODE -eq 0) 'server putaran 1 berhenti dengan normal (kode keluar 0; hasil U1 dan U2: lapor manual)'
 cmd /c "echo off | clip"
 
 Write-Host ''
 Write-Host 'Putaran 2 (auto-lock 1 menit) - variasi W8:'
-Write-Host ' W8. Ketik MASTER UJI di halaman, buka satu entri, lalu TUTUP TAB (jangan klik Kunci dan keluar).'
+Write-Host ' W8. Ketik MASTER UJI di halaman, buka satu entri, lalu TUTUP TAB (jangan klik "Lock and quit").'
 Write-Host '     Lalu tunggu; jangan menyentuh halaman lain milik cm. Dalam sekitar 1 menit terminal ini harus'
-Write-Host '     menampilkan "Tidak ada aktivitas: vault dikunci dan server dihentikan." dan kembali ke skrip.'
+Write-Host '     menampilkan "No activity: vault locked and server stopped." dan kembali ke skrip.'
 Write-Host ''
 Read-Host 'Tekan Enter untuk memulai server (putaran 2) dan membuka browser' | Out-Null
-$jam = [System.Diagnostics.Stopwatch]::StartNew()
+$stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 & $exe --vault $vault ui --idle-minutes 1
-$k = $LASTEXITCODE
-$jam.Stop()
-Lapor ($k -eq 0) ('server putaran 2 berhenti sendiri (kode keluar 0) setelah {0:N0} detik sejak dijalankan' -f $jam.Elapsed.TotalSeconds)
+$exitCode = $LASTEXITCODE
+$stopwatch.Stop()
+Report ($exitCode -eq 0) ('server putaran 2 berhenti sendiri (kode keluar 0) setelah {0:N0} detik sejak dijalankan' -f $stopwatch.Elapsed.TotalSeconds)
 
 Remove-Item -Recurse -Force $dir
 
-Write-Host ''
-Write-Host '=============== RINGKASAN ===============' -ForegroundColor Cyan
-foreach ($baris in $script:rekam) {
-    if ($baris.StartsWith('[GAGAL]')) {
-        Write-Host $baris -ForegroundColor Red
-    } else {
-        Write-Host $baris -ForegroundColor Green
-    }
-}
-Write-Host '-----------------------------------------'
+Write-Record
 Write-Host 'Catat SHA-256 cm.exe (dicetak build.ps1 di atas) di tempat TERPISAH dari flashdisk.'
 Write-Host 'Laporkan juga: hasil U1 dan U2, waktu server putaran 2 berhenti, serta uji manual flashdisk'
 Write-Host 'di drive lain, latihan backup-restore, dan komputer lain (bila ada).'
-if ($script:gagal -eq 0) {
+if ($script:failed -eq 0) {
     Write-Host 'HASIL OTOMATIS: semua pemeriksaan LULUS. CP7 selesai bila U1, U2, dan butir manual juga OK.' -ForegroundColor Green
     exit 0
-} else {
-    Write-Host ("HASIL: {0} pemeriksaan GAGAL. Perbaiki dulu sebelum merilis." -f $script:gagal) -ForegroundColor Red
-    exit 1
 }
+Write-Host ('HASIL: {0} pemeriksaan GAGAL. Perbaiki dulu sebelum merilis.' -f $script:failed) -ForegroundColor Red
+exit 1

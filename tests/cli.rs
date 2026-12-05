@@ -30,10 +30,13 @@ fn assert_rejected(args: &[&str], message: &str) {
 }
 
 #[test]
-fn program_version_is_1_0_1() {
+fn program_reports_the_version_from_cargo_toml() {
     let out = cm(&["--version"]);
     assert!(out.status.success());
-    assert_eq!(text(&out.stdout).trim(), "cm 1.0.1");
+    assert_eq!(
+        text(&out.stdout).trim(),
+        format!("cm {}", env!("CARGO_PKG_VERSION"))
+    );
 }
 
 #[test]

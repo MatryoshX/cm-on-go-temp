@@ -1,61 +1,54 @@
-# CP0 - Cek apakah alat yang dibutuhkan sudah terpasang dan proyek bisa di-build.
+# CP0 - Checks that the required tools are installed and that the project builds.
 #
-# Cara menjalankan (dari folder proyek, di PowerShell):
+# Run from the project folder, in PowerShell:
 #   powershell -ExecutionPolicy Bypass -File .\scripts\verify-cp0.ps1
 #
-# Skrip ini hanya MEMBACA versi alat dan menjalankan "cargo build".
-# Tidak ada yang diinstal atau diubah di komputermu.
+# The script only READS tool versions and runs "cargo build". Nothing is installed or changed.
 
-# Pindah ke folder proyek (satu tingkat di atas folder scripts).
+. (Join-Path $PSScriptRoot 'common.ps1')
+
+# Move to the project folder (one level above the scripts folder).
 Set-Location (Join-Path $PSScriptRoot '..')
 
-$script:gagal = 0
-
-function Cek-Alat {
-    param(
-        [string]$Nama,
-        [string]$Perintah,
-        [bool]$Wajib = $true
-    )
-    $cmd = Get-Command $Perintah -ErrorAction SilentlyContinue
-    if ($null -eq $cmd) {
-        if ($Wajib) {
-            Write-Host ("[GAGAL] {0}: perintah '{1}' tidak ditemukan" -f $Nama, $Perintah) -ForegroundColor Red
-            $script:gagal++
+# Reports the version of a tool on the PATH. A missing optional tool only gives an [INFO] line.
+function Test-Tool {
+    param([string]$Label, [string]$Command, [bool]$Required = $true)
+    if ($null -eq (Get-Command $Command -ErrorAction SilentlyContinue)) {
+        if ($Required) {
+            Report $false ("{0}: perintah '{1}' tidak ditemukan" -f $Label, $Command)
         } else {
-            Write-Host ("[INFO]  {0}: perintah '{1}' tidak ditemukan (opsional)" -f $Nama, $Perintah) -ForegroundColor Yellow
+            Write-Host ("[INFO]  {0}: perintah '{1}' tidak ditemukan (opsional)" -f $Label, $Command) -ForegroundColor Yellow
         }
         return
     }
-    $versi = & $Perintah --version 2>&1 | Select-Object -First 1
-    Write-Host ("[OK]    {0}: {1}" -f $Nama, $versi) -ForegroundColor Green
+    $version = & $Command --version 2>&1 | Select-Object -First 1
+    Report $true ('{0}: {1}' -f $Label, $version)
 }
 
 Write-Host 'CP0 - pemeriksaan lingkungan'
 Write-Host '----------------------------'
-Cek-Alat -Nama 'Rust compiler' -Perintah 'rustc'
-Cek-Alat -Nama 'Cargo' -Perintah 'cargo'
-Cek-Alat -Nama 'Git' -Perintah 'git'
-Cek-Alat -Nama 'VSCode (perintah code)' -Perintah 'code' -Wajib $false
+Test-Tool -Label 'Rust compiler' -Command 'rustc'
+Test-Tool -Label 'Cargo' -Command 'cargo'
+Test-Tool -Label 'Git' -Command 'git'
+Test-Tool -Label 'VSCode (perintah code)' -Command 'code' -Required $false
 
 if (Get-Command cargo -ErrorAction SilentlyContinue) {
     Write-Host ''
     Write-Host 'Mencoba build proyek (ini juga menguji Build Tools / linker)...'
     & cargo build --quiet
     if ($LASTEXITCODE -eq 0) {
-        Write-Host '[OK]    cargo build berhasil' -ForegroundColor Green
-        & cargo run --quiet
+        Report $true 'cargo build berhasil'
+        $run = Capture 'cargo' @('run', '--quiet', '--', '--version')
+        Report (($run.Code -eq 0) -and ($run.Text -match '^cm \d+\.\d+\.\d+')) ('program berjalan: {0}' -f $run.Text.Trim())
     } else {
-        Write-Host '[GAGAL] cargo build gagal. Lihat bagian "Masalah umum" di docs\SETUP-WINDOWS.md' -ForegroundColor Red
-        $script:gagal++
+        Report $false 'cargo build gagal. Lihat bagian "Masalah umum" di docs\SETUP-WINDOWS.md'
     }
 }
 
 Write-Host '----------------------------'
-if ($script:gagal -eq 0) {
+if ($script:failed -eq 0) {
     Write-Host 'HASIL: semua pemeriksaan wajib LULUS. CP0 selesai.' -ForegroundColor Green
     exit 0
-} else {
-    Write-Host ("HASIL: {0} pemeriksaan GAGAL. Perbaiki dulu sebelum lanjut ke CP1." -f $script:gagal) -ForegroundColor Red
-    exit 1
 }
+Write-Host ('HASIL: {0} pemeriksaan GAGAL. Perbaiki dulu sebelum lanjut ke CP1.' -f $script:failed) -ForegroundColor Red
+exit 1

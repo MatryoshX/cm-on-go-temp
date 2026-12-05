@@ -146,8 +146,8 @@ Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan r
 
 | CP | Status | Tag git | Tanggal |
 |---|---|---|---|
-| CP7.1 | Paket dikirim (menunggu verifikasi pemilik di Windows 11) | - | - |
-| CP7.2 | Direncanakan | - | - |
+| CP7.1 | Selesai (diverifikasi pemilik di Windows 11) | cp7.1 | 2026-12-04 |
+| CP7.2 | Paket dikirim (menunggu verifikasi pemilik di Windows 11) | - | - |
 | CP8 | Direncanakan | - | - |
 | CP9 | Direncanakan | - | - |
 | CP10 | Direncanakan | - | - |
@@ -194,6 +194,38 @@ lewat internet karena melanggar aturan 4), opsi bahasa Indonesia untuk UI web da
   CP7.2. Skrip baru `scripts/verify-cp7-1.ps1` memverifikasi CP7.1. Dokumen yang menyebut teks
   program (PANDUAN-HARIAN, BACKUP-PEMULIHAN) dan README diperbarui; ROADMAP.md dan catatan
   CP0-CP7 tidak ditulis ulang.
+- 2026-12-04, verifikasi CP7.1: `verify-cp7-1.ps1` semua `[OK]` dan B1-B6 sesuai di Windows 11
+  pemilik; tag `cp7.1` (commit f9911cb) sudah di-push. Catatan dari verifikasi: konfirmasi
+  interaktif `delete` bekerja normal di terminal PowerShell VSCode di luar skrip, tetapi di dalam
+  `verify-cp7-1.ps1` sempat macet. Penyebabnya belum diketahui; jalan keluarnya, skrip mengirim
+  jawaban `no`/`yes` lewat pipa (seperti `verify-cp3.ps1`), dan prompt master password tetap
+  dibaca dari konsol. Pelacak di bagian 7 diperbarui di paket CP7.2 supaya tidak ada commit
+  tambahan di antaranya.
+- 2026-12-05, CP7.2 (versi 1.0.2, tanpa perubahan fitur program): semua skrip `.ps1` mengikuti
+  aturan 10: nama fungsi, variabel, berkas uji, dan komentar menjadi Inggris, termasuk data uji
+  (`sample-one`, `sample-two`, `example.test`, `wrong-on-purpose-123`, dan seterusnya); pesan
+  yang dicetak tetap Indonesia dan kini menyebut tombol di halaman web persis seperti tampil
+  (Add, Show, Copy, Lock and quit, dan seterusnya). Pencocokan teks keluaran program mengikuti
+  teks Inggris versi 1.0.1 ("Unlock time", "N entries", "No activity", "Import finished",
+  "try again in ... seconds", `yes`). Penyeragaman versi: skrip tidak lagi menuliskan nomor versi;
+  `Cargo.toml` dan `cm --version` dibandingkan satu sama lain, dengan batas bawah per skrip
+  (misalnya `verify-cp7-2.ps1` meminta 1.0.2 atau lebih baru), dan tes `tests/cli.rs` memakai
+  `CARGO_PKG_VERSION`; jadi versi berikutnya tidak lagi memecahkan skrip dan tes lama. Klarifikasi
+  yang tidak mengubah cakupan: (1) fungsi yang sama di banyak skrip (`Report`, `Step`, permintaan
+  HTTP mentah, menjalankan server uji, membaca versi) dipindah ke `scripts/common.ps1` yang
+  di-dot-source; (2) petunjuk "karang password uji" yang sebelumnya hanya ada di komentar kepala
+  skrip kini dicetak di layar saat skrip mulai, karena komentar menjadi Inggris; (3) jawaban `yes`
+  pada konfirmasi `import` di `verify-cp6.ps1` kini dikirim lewat pipa, karena alasan macet di
+  catatan 2026-12-04; (4) `verify-cp0.ps1` menjalankan `cm --version` (bukan `cargo run` tanpa
+  argumen, yang kini mencetak bantuan). Skrip baru `scripts/verify-cp7-2.ps1` (tanpa mengetik):
+  fmt, clippy, tes, versi, lalu setiap skrip diperiksa sintaks, ASCII saja (Windows PowerShell
+  5.1 membaca berkas tanpa BOM sebagai ANSI), komentar Inggris, tanpa nama dan teks program lama;
+  `verify-cp0` dan `verify-cp1` dijalankan sungguhan. Tidak ada perubahan dependensi, format vault,
+  atau profil release. Ukuran: sekitar 1.420 baris skrip (termasuk `common.ps1` 116 baris dan
+  `verify-cp7-2.ps1` 90 baris) menggantikan sekitar 1.500 baris, di bawah perkiraan 1.700 karena
+  fungsi bersama; di luar skrip, perubahan hanya `Cargo.toml`, `tests/cli.rs`, README, dan dokumen
+  ini. Belum diuji: skrip diperiksa sintaksnya dan fungsi bersamanya dicoba di PowerShell 7.4 di
+  Linux, tetapi tidak dijalankan di Windows; itulah yang diverifikasi pemilik.
 
 ## 9. Pertimbangan masa depan: WebView vs native (tidak dijadwalkan)
 

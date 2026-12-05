@@ -1,137 +1,121 @@
-# CP4 - Cek build portable: tes otomatis, isi dist\USB\, dan uji menjalankan salinan USB
-# dari folder lain (meniru flashdisk dengan huruf drive berbeda).
+# CP4 - Checks the portable build: automated tests, the contents of dist\USB\, and running a
+# copy of the USB folder from another folder (imitating a stick with a different drive letter).
 #
-# Cara menjalankan (dari folder proyek, di PowerShell):
+# Run from the project folder, in PowerShell:
 #   powershell -ExecutionPolicy Bypass -File .\scripts\verify-cp4.ps1
 #
-# PENTING: skrip ini membuat vault UJI di folder TEMP (bukan vault aslimu) dan akan 5 kali
-# meminta password. Karang SEKARANG dua password uji, lalu pakai terus:
-#   MASTER UJI : misalnya "uji-coba-12345"  (minimal 12 karakter)
-#   SALAH      : misalnya "salah-sengaja-1" (sengaja berbeda; dipakai untuk uji penolakan)
-# JANGAN pakai password aslimu. Password diketik di prompt tersembunyi dan tidak pernah dibaca
-# skrip. Skrip membutuhkan waktu beberapa menit karena membangun versi release.
+# The script creates a TEST vault in the TEMP folder (never the real vault). Passwords are typed
+# at cm's hidden prompt and are never read by the script. It takes a few minutes because it
+# builds the release version.
 
-# Pindah ke folder proyek (satu tingkat di atas folder scripts).
+. (Join-Path $PSScriptRoot 'common.ps1')
+
+# Move to the project folder (one level above the scripts folder).
 Set-Location (Join-Path $PSScriptRoot '..')
-$proyek = (Get-Location).Path
+$project = (Get-Location).Path
 
-$script:gagal = 0
-
-function Lapor {
-    param([bool]$Lulus, [string]$Pesan)
-    if ($Lulus) {
-        Write-Host ("[OK]    {0}" -f $Pesan) -ForegroundColor Green
-    } else {
-        Write-Host ("[GAGAL] {0}" -f $Pesan) -ForegroundColor Red
-        $script:gagal++
-    }
-}
-
-function Langkah {
-    param([string]$Teks)
-    Write-Host ''
-    Write-Host ('>> ' + $Teks) -ForegroundColor Cyan
-}
-
-# Menjalankan cm lalu menampilkan keluarannya. Mengembalikan kode keluar dan teksnya.
-function Jalankan {
-    param([string]$Exe, [string[]]$Argumen)
-    $teks = & $Exe @Argumen 2>&1 | ForEach-Object { "$_" }
-    $kode = $LASTEXITCODE
-    $semua = $teks -join "`n"
-    Write-Host $semua
-    return [pscustomobject]@{ Kode = $kode; Teks = $semua }
+# Runs cm, prints its output as it is, and returns the exit code and the text.
+function Invoke-CmShow {
+    param([string]$Exe, [string[]]$Arguments)
+    $lines = & $Exe @Arguments 2>&1 | ForEach-Object { "$_" }
+    $code = $LASTEXITCODE
+    $text = $lines -join "`n"
+    Write-Host $text
+    return [pscustomobject]@{ Code = $code; Text = $text }
 }
 
 Write-Host 'CP4 - pemeriksaan build portable'
 Write-Host '--------------------------------'
+Write-Host 'Karang SEKARANG dua password uji, lalu pakai terus (JANGAN pakai password aslimu):'
+Write-Host '  MASTER UJI : misalnya "uji-coba-12345" (minimal 12 karakter)'
+Write-Host '  SALAH      : misalnya "salah-sengaja-1" (sengaja berbeda; untuk uji penolakan)'
+Write-Host 'Skrip membuat vault UJI di folder TEMP dan 5 kali meminta password.'
 
 & cargo test --quiet
-Lapor ($LASTEXITCODE -eq 0) 'cargo test lulus'
+Report ($LASTEXITCODE -eq 0) 'cargo test lulus'
 
-Langkah 'Membangun lewat scripts\build.ps1 (beberapa menit)'
+Step 'Membangun lewat scripts\build.ps1 (beberapa menit)'
 & (Join-Path $PSScriptRoot 'build.ps1')
 if ($LASTEXITCODE -ne 0) {
     Write-Host '[GAGAL] build.ps1 gagal. Perbaiki dulu sebelum lanjut.' -ForegroundColor Red
     exit 1
 }
 
-# --- Isi dist\USB\ ---
-Langkah 'Memeriksa isi dist\USB\'
-$usb = Join-Path $proyek 'dist\USB'
-$exeBuild = Join-Path $usb 'bin\cm.exe'
-Lapor (Test-Path $exeBuild) 'bin\cm.exe ada'
+# --- Contents of dist\USB\ ---
+Step 'Memeriksa isi dist\USB\'
+$usb = Join-Path $project 'dist\USB'
+$builtExe = Join-Path $usb 'bin\cm.exe'
 $readme = Join-Path $usb 'README.txt'
-Lapor (Test-Path $readme) 'README.txt ada'
-$sumFile = Join-Path $usb 'SHA256.txt'
-Lapor (Test-Path $sumFile) 'SHA256.txt ada'
-if ((Test-Path $readme) -and (Test-Path $sumFile) -and (Test-Path $exeBuild)) {
-    $teksReadme = Get-Content $readme -Raw
-    Lapor (($teksReadme -match 'SmartScreen') -and ($teksReadme -match 'Get-FileHash')) 'README.txt memuat catatan SmartScreen dan cara mencocokkan checksum'
-    $tercatat = (Get-Content $sumFile -TotalCount 1).Split(' ')[0]
-    $sebenarnya = (Get-FileHash -Algorithm SHA256 -Path $exeBuild).Hash
-    Lapor ($tercatat -eq $sebenarnya) 'checksum di SHA256.txt cocok dengan cm.exe'
-    $hashRelease = (Get-FileHash -Algorithm SHA256 -Path (Join-Path $proyek 'target\release\cm.exe')).Hash
-    Lapor ($hashRelease -eq $sebenarnya) 'cm.exe di dist sama dengan hasil build release'
+$checksumFile = Join-Path $usb 'SHA256.txt'
+Report (Test-Path $builtExe) 'bin\cm.exe ada'
+Report (Test-Path $readme) 'README.txt ada'
+Report (Test-Path $checksumFile) 'SHA256.txt ada'
+if ((Test-Path $readme) -and (Test-Path $checksumFile) -and (Test-Path $builtExe)) {
+    $readmeText = Get-Content $readme -Raw
+    Report (($readmeText -match 'SmartScreen') -and ($readmeText -match 'Get-FileHash')) 'README.txt memuat catatan SmartScreen dan cara mencocokkan checksum'
+    $recorded = (Get-Content $checksumFile -TotalCount 1).Split(' ')[0]
+    $actual = (Get-FileHash -Algorithm SHA256 -Path $builtExe).Hash
+    Report ($recorded -eq $actual) 'checksum di SHA256.txt cocok dengan cm.exe'
+    $releaseHash = (Get-FileHash -Algorithm SHA256 -Path (Join-Path $project 'target\release\cm.exe')).Hash
+    Report ($releaseHash -eq $actual) 'cm.exe di dist sama dengan hasil build release'
 }
 
-# --- Salinan USB di folder lain ---
-$akar = Join-Path $env:TEMP 'cm-verify-cp4'
-if (Test-Path $akar) { Remove-Item -Recurse -Force $akar }
-$kerja = Join-Path $akar 'folder kerja'
-$flashA = Join-Path $akar 'Flash Uji A'
-$flashB = Join-Path $akar 'Flash Uji B'
-New-Item -ItemType Directory -Force $kerja | Out-Null
-Copy-Item -Recurse $usb $flashA
-$exeA = Join-Path $flashA 'bin\cm.exe'
-$exeB = Join-Path $flashB 'bin\cm.exe'
+# --- Copies of the USB folder in other places ---
+$root = Join-Path $env:TEMP 'cm-verify-cp4'
+if (Test-Path $root) { Remove-Item -Recurse -Force $root }
+$workDir = Join-Path $root 'work folder'
+$stickA = Join-Path $root 'Test Stick A'
+$stickB = Join-Path $root 'Test Stick B'
+New-Item -ItemType Directory -Force $workDir | Out-Null
+Copy-Item -Recurse $usb $stickA
+$exeA = Join-Path $stickA 'bin\cm.exe'
+$exeB = Join-Path $stickB 'bin\cm.exe'
 
-# Semua perintah di bawah dijalankan dari "folder kerja", bukan dari folder USB uji.
-Push-Location $kerja
+# Every command below runs from the work folder, not from a test stick.
+Push-Location $workDir
 
-Langkah 'LANGKAH 1: check sebelum ada vault. Tanpa prompt; pesan harus menyebut vault di sebelah bin\ pada flashdisk uji.'
-$h = Jalankan $exeA @('check')
-Lapor (($h.Kode -ne 0) -and ($h.Teks -like '*Flash Uji A\vault\vault.cmv*')) 'lokasi vault bawaan ada di sebelah bin\, bukan di folder kerja'
+Step 'LANGKAH 1: check sebelum ada vault. Tanpa prompt; pesan harus menyebut vault di sebelah bin\ pada flashdisk uji.'
+$result = Invoke-CmShow $exeA @('check')
+Report (($result.Code -ne 0) -and ($result.Text -like '*Test Stick A\vault\vault.cmv*')) 'lokasi vault bawaan ada di sebelah bin\, bukan di folder kerja'
 
-Langkah 'LANGKAH 2: buat vault uji. Ketik MASTER UJI, lalu ketik lagi yang sama.'
-$h = Jalankan $exeA @('init')
-Lapor ($h.Kode -eq 0) 'init berhasil (dikalibrasi oleh cm.exe release)'
-Lapor (Test-Path (Join-Path $flashA 'vault\vault.cmv')) 'vault terbentuk di vault\ di sebelah bin\ (folder dibuat otomatis)'
-Lapor (-not (Test-Path (Join-Path $kerja 'vault'))) 'tidak ada folder vault di folder kerja'
+Step 'LANGKAH 2: buat vault uji. Ketik MASTER UJI, lalu ketik lagi yang sama.'
+$result = Invoke-CmShow $exeA @('init')
+Report ($result.Code -eq 0) 'init berhasil (dikalibrasi oleh cm.exe release)'
+Report (Test-Path (Join-Path $stickA 'vault\vault.cmv')) 'vault terbentuk di vault\ di sebelah bin\ (folder dibuat otomatis)'
+Report (-not (Test-Path (Join-Path $workDir 'vault'))) 'tidak ada folder vault di folder kerja'
 
-Langkah 'LANGKAH 3: buka vault. Ketik MASTER UJI.'
-$h = Jalankan $exeA @('check')
-Lapor ($h.Kode -eq 0) 'check dengan password benar berhasil'
-if ($h.Teks -match 'Waktu membuka: ([0-9.]+) detik') {
-    $detik = [double]::Parse($Matches[1], [System.Globalization.CultureInfo]::InvariantCulture)
-    Lapor ($detik -le 1.6) ('waktu membuka {0:N2} detik (batas 1.6; targetnya sekitar 1)' -f $detik)
+Step 'LANGKAH 3: buka vault. Ketik MASTER UJI.'
+$result = Invoke-CmShow $exeA @('check')
+Report ($result.Code -eq 0) 'check dengan password benar berhasil'
+if ($result.Text -match 'Unlock time: ([0-9.]+) seconds') {
+    $seconds = [double]::Parse($Matches[1], [System.Globalization.CultureInfo]::InvariantCulture)
+    Report ($seconds -le 1.6) ('waktu membuka {0:N2} detik (batas 1.6; targetnya sekitar 1)' -f $seconds)
 } else {
-    Lapor $false 'waktu membuka tidak terbaca dari keluaran'
+    Report $false 'waktu membuka tidak terbaca dari keluaran ("Unlock time")'
 }
 
-Langkah 'LANGKAH 4: ketik password SALAH.'
-$h = Jalankan $exeA @('check')
-Lapor ($h.Kode -ne 0) 'password salah ditolak'
+Step 'LANGKAH 4: ketik password SALAH.'
+$result = Invoke-CmShow $exeA @('check')
+Report ($result.Code -ne 0) 'password salah ditolak'
 
-Langkah 'LANGKAH 5: salin seluruh flashdisk uji ke "Flash Uji B" (meniru drive lain), lalu buka vault dari sana. Ketik MASTER UJI.'
-Copy-Item -Recurse $flashA $flashB
-$h = Jalankan $exeB @('check')
-Lapor ($h.Kode -eq 0) 'vault ikut pindah bersama salinan dan terbuka dari lokasi baru'
+Step 'LANGKAH 5: salin seluruh flashdisk uji ke "Test Stick B" (meniru drive lain), lalu buka vault dari sana. Ketik MASTER UJI.'
+Copy-Item -Recurse $stickA $stickB
+$result = Invoke-CmShow $exeB @('check')
+Report ($result.Code -eq 0) 'vault ikut pindah bersama salinan dan terbuka dari lokasi baru'
 
-Langkah 'LANGKAH 6: --vault ke file yang tidak ada. Tanpa prompt.'
-$h = Jalankan $exeB @('--vault', (Join-Path $akar 'tidak-ada\v.cmv'), 'check')
-Lapor (($h.Kode -ne 0) -and ($h.Teks -like '*tidak-ada*')) '--vault menggantikan lokasi bawaan'
+Step 'LANGKAH 6: --vault ke file yang tidak ada. Tanpa prompt.'
+$result = Invoke-CmShow $exeB @('--vault', (Join-Path $root 'missing\v.cmv'), 'check')
+Report (($result.Code -ne 0) -and ($result.Text -like '*missing\v.cmv*')) '--vault menggantikan lokasi bawaan'
 
 Pop-Location
-Remove-Item -Recurse -Force $akar
+Remove-Item -Recurse -Force $root
 
 Write-Host ''
 Write-Host '--------------------------------'
-Write-Host 'Catat dan laporkan: baris "Argon2id: memori ..., iterasi ..." dan "Waktu membuka" dari LANGKAH 2-3.'
-if ($script:gagal -eq 0) {
+Write-Host 'Catat dan laporkan: baris "Argon2id: memory ..., iterations ..." dan "Unlock time" dari LANGKAH 2-3.'
+if ($script:failed -eq 0) {
     Write-Host 'HASIL: semua pemeriksaan LULUS. CP4 selesai.' -ForegroundColor Green
     exit 0
-} else {
-    Write-Host ("HASIL: {0} pemeriksaan GAGAL. Perbaiki dulu sebelum lanjut ke CP5." -f $script:gagal) -ForegroundColor Red
-    exit 1
 }
+Write-Host ('HASIL: {0} pemeriksaan GAGAL. Perbaiki dulu sebelum lanjut ke CP5.' -f $script:failed) -ForegroundColor Red
+exit 1

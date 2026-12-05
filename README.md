@@ -4,13 +4,13 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP7.1, versi 1.0.1** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal `cm ui`, dan pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). CP7.1 menyeragamkan penamaan dan bahasa (lihat "Konvensi bahasa" di bawah) tanpa mengubah fitur.
+**Status saat ini: CP7.2, versi 1.0.2** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal `cm ui`, dan pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). CP7.1 menyeragamkan penamaan dan bahasa kode (lihat "Konvensi bahasa" di bawah); CP7.2 menyeragamkan skrip `.ps1` dengan konvensi yang sama. Keduanya tanpa perubahan fitur.
 
 ## Konvensi bahasa
 
 | Bagian | Bahasa |
 |---|---|
-| Nama file, folder, fungsi, variabel, nama tes, komentar di kode (`.rs`, `.js`, `.html`, `.css`, `.toml`, `.ps1`) | Inggris |
+| Nama file, folder, fungsi, variabel, nama tes, data uji, komentar di kode (`.rs`, `.js`, `.html`, `.css`, `.toml`, `.ps1`) | Inggris |
 | Teks yang tampil dari program: pesan CLI, error, teks `--help`, halaman web `cm ui` | Inggris (opsi bahasa Indonesia untuk UI bisa dipertimbangkan kelak) |
 | Isi dokumen `.md` dan `.txt` (README, `docs/`, `README.txt` USB) | Indonesia |
 | Pesan dan petunjuk yang dicetak skrip `.ps1` | Indonesia |
@@ -24,6 +24,7 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `docs/ROADMAP.md` | Roadmap lengkap CP0-CP7, keputusan terkunci, aturan keamanan dan aturan kerja |
 | `docs/ROADMAP-V2.md` | Roadmap lanjutan setelah v1.0.0 (CP7.1, CP7.2, CP8 dan seterusnya), pelacak status baru |
 | `docs/SETUP-WINDOWS.md` | Cara memasang Rust, Git, dan VSCode di Windows 11 |
+| `scripts/common.ps1` | Fungsi bersama skrip verifikasi (hasil [OK]/[GAGAL], permintaan HTTP mentah, server uji); tidak dijalankan sendiri |
 | `scripts/verify-cp0.ps1` | Skrip pengecekan lingkungan dan build |
 | `scripts/verify-cp1.ps1` | Skrip pengecekan generator (tes + uji perintah) |
 | `scripts/verify-cp2.ps1` | Skrip pengecekan vault (tes + uji `init`/`check` pada vault uji) |
@@ -35,12 +36,13 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `scripts/verify-cp6.ps1` | Skrip pengecekan hardening (clipboard, export/import, jeda, auto-lock server, langkah manual QR/browser, vault uji) |
 | `scripts/verify-cp7.ps1` | Skrip pengecekan rilis (fmt, clippy, tes, build release, latihan pemulihan, auto-lock tab ditutup, vault uji) |
 | `scripts/verify-cp7-1.ps1` | Skrip pengecekan CP7.1 (fmt, clippy, tes, penamaan, teks Inggris di program, vault uji) |
+| `scripts/verify-cp7-2.ps1` | Skrip pengecekan CP7.2 (sintaks, ASCII, bahasa, dan sisa teks lama di semua skrip; menjalankan verify-cp0 dan verify-cp1; tanpa mengetik) |
 | `docs/PANDUAN-HARIAN.md` | Pemakaian sehari-hari dan batasan keamanan yang harus dipahami |
 | `docs/BACKUP-PEMULIHAN.md` | Cara membuat backup dan memulihkan vault |
 | `docs/FLASHDISK-HILANG.md` | Langkah bila flashdisk hilang |
 
-Catatan: skrip `verify-cp0` sampai `verify-cp7` masih memeriksa teks program versi 1.0.0
-(berbahasa Indonesia) dan nomor versi lama; skrip itu diselaraskan di CP7.2.
+Catatan: skrip `verify-cp0` sampai `verify-cp7-2` memeriksa versi dengan membandingkan `Cargo.toml`
+dan `cm --version`, sehingga tidak perlu diubah setiap kali versi naik.
 
 ## Pemakaian (CP1)
 
