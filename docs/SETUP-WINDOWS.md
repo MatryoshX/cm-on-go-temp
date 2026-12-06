@@ -91,19 +91,22 @@ cargo --version
 git --version
 ```
 
-Ketiganya harus menampilkan nomor versi. Lalu, di folder proyek (setelah file paket CP0
+Ketiganya harus menampilkan nomor versi. Lalu, di folder proyek (setelah file proyek
 disalin; lihat `APPLY.md` di paket):
 
 ```powershell
 cd C:\dev\credential-manager
-cargo run
+cargo run -- --version
 ```
 
-Hasil yang benar (build pertama butuh beberapa detik):
+Hasil yang benar (build pertama butuh beberapa detik; nomor versi mengikuti `Cargo.toml`):
 
 ```
-cm 0.0.0 - Credential Manager (CP0: toolchain OK)
+cm 1.1.0
 ```
+
+Tanda `--` memisahkan opsi `cargo` dari opsi program `cm`. `cargo run` tanpa tambahan apa pun
+juga berjalan, tetapi hanya mencetak teks bantuan (daftar perintah `cm`); itu normal.
 
 Atau jalankan pemeriksaan otomatis:
 

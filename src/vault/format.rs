@@ -1,24 +1,39 @@
-// Vault file format, version 1. File = fixed 62-byte header + encrypted data:
+// Vault file formats. The program writes version 2 and can still read version 1.
 //
-//   byte  0..8   marker "CMVAULT\0" (magic)
-//   byte  8..10  format version (u16)
-//   byte 10..14  Argon2id: memory in KiB (u32)
-//   byte 14..18  Argon2id: iteration count (u32)
-//   byte 18..22  Argon2id: parallelism (u32)
-//   byte 22..38  salt (16 random bytes)
-//   byte 38..62  nonce (24 random bytes)
-//   byte 62..    encrypted JSON + 16-byte authentication tag
+// Version 2 = fixed 134-byte header + encrypted data. The data is encrypted with a random data
+// key (DEK); the DEK is stored in the header, wrapped (encrypted) with a key derived from the
+// master password (KEK, Argon2id):
 //
-// All numbers are little-endian. The header is authenticated as AAD (see mod.rs), so changing
-// even one byte of the header makes the vault get rejected.
+//   byte   0..8    marker "CMVAULT\0" (magic)
+//   byte   8..10   format version (u16)
+//   byte  10..14   Argon2id: memory in KiB (u32)
+//   byte  14..18   Argon2id: iteration count (u32)
+//   byte  18..22   Argon2id: parallelism (u32)
+//   byte  22..38   salt for the KEK (16 random bytes)
+//   byte  38..62   nonce used to wrap the DEK (24 random bytes)
+//   byte  62..110  the wrapped DEK (32 bytes + 16-byte authentication tag)
+//   byte 110..134  nonce used to encrypt the data (24 random bytes)
+//   byte 134..     encrypted JSON + 16-byte authentication tag
+//
+// Version 1 (read only) has the first 62 bytes in the same places, but byte 38..62 is the data
+// nonce, there is no wrapped DEK, and the encrypted JSON starts at byte 62: the key derived
+// from the master password encrypted the data directly.
+//
+// All numbers are little-endian. The wrapped DEK is authenticated with the header bytes before
+// it as AAD, and the data is authenticated with the whole header as AAD (see mod.rs), so
+// changing even one byte of the header makes the vault get rejected.
 
 use super::VaultError;
 
-pub const VERSION: u16 = 1;
+pub const VERSION: u16 = 2;
+pub const KEY_LEN: usize = 32;
 pub const SALT_LEN: usize = 16;
 pub const NONCE_LEN: usize = 24;
-pub const HEADER_LEN: usize = AT_NONCE + NONCE_LEN;
+pub const HEADER_LEN: usize = AT_DATA_NONCE + NONCE_LEN;
+pub const LEGACY_HEADER_LEN: usize = AT_NONCE + NONCE_LEN;
+pub const WRAPPED_KEY_LEN: usize = KEY_LEN + TAG_LEN;
 
+const LEGACY_VERSION: u16 = 1;
 const MAGIC: &[u8; 8] = b"CMVAULT\0";
 const TAG_LEN: usize = 16;
 
@@ -29,6 +44,8 @@ const AT_ITERATIONS: usize = AT_MEMORY + 4;
 const AT_PARALLELISM: usize = AT_ITERATIONS + 4;
 const AT_SALT: usize = AT_PARALLELISM + 4;
 const AT_NONCE: usize = AT_SALT + SALT_LEN;
+const AT_WRAPPED_KEY: usize = AT_NONCE + NONCE_LEN;
+const AT_DATA_NONCE: usize = AT_WRAPPED_KEY + WRAPPED_KEY_LEN;
 
 // Upper bounds protect against a file crafted to make the program exhaust memory or time.
 const MAX_MEMORY_KIB: u32 = 262_144; // 256 MiB
@@ -59,57 +76,112 @@ impl KdfParams {
     }
 }
 
+/// The header of a version 2 file.
 pub struct Header {
+    pub params: KdfParams,
+    pub salt: [u8; SALT_LEN],
+    pub wrap_nonce: [u8; NONCE_LEN],
+    pub wrapped_key: [u8; WRAPPED_KEY_LEN],
+    pub data_nonce: [u8; NONCE_LEN],
+}
+
+/// The header of a version 1 file.
+pub struct LegacyHeader {
     pub params: KdfParams,
     pub salt: [u8; SALT_LEN],
     pub nonce: [u8; NONCE_LEN],
 }
 
+pub enum Parsed {
+    Current(Header),
+    Legacy(LegacyHeader),
+}
+
 impl Header {
-    pub fn to_bytes(&self) -> [u8; HEADER_LEN] {
-        let mut out = [0u8; HEADER_LEN];
+    /// The header bytes before the wrapped DEK: what authenticates the wrapped DEK. It is a
+    /// separate function because the DEK has to be wrapped before the whole header exists.
+    pub fn wrap_aad(
+        params: &KdfParams,
+        salt: &[u8; SALT_LEN],
+        wrap_nonce: &[u8; NONCE_LEN],
+    ) -> [u8; AT_WRAPPED_KEY] {
+        let mut out = [0u8; AT_WRAPPED_KEY];
         out[..MAGIC.len()].copy_from_slice(MAGIC);
         out[AT_VERSION..AT_MEMORY].copy_from_slice(&VERSION.to_le_bytes());
-        out[AT_MEMORY..AT_ITERATIONS].copy_from_slice(&self.params.memory_kib.to_le_bytes());
-        out[AT_ITERATIONS..AT_PARALLELISM].copy_from_slice(&self.params.iterations.to_le_bytes());
-        out[AT_PARALLELISM..AT_SALT].copy_from_slice(&self.params.parallelism.to_le_bytes());
-        out[AT_SALT..AT_NONCE].copy_from_slice(&self.salt);
-        out[AT_NONCE..].copy_from_slice(&self.nonce);
+        out[AT_MEMORY..AT_ITERATIONS].copy_from_slice(&params.memory_kib.to_le_bytes());
+        out[AT_ITERATIONS..AT_PARALLELISM].copy_from_slice(&params.iterations.to_le_bytes());
+        out[AT_PARALLELISM..AT_SALT].copy_from_slice(&params.parallelism.to_le_bytes());
+        out[AT_SALT..AT_NONCE].copy_from_slice(salt);
+        out[AT_NONCE..].copy_from_slice(wrap_nonce);
         out
     }
 
-    /// Reads and checks the header from the whole file contents.
-    pub fn parse(file: &[u8]) -> Result<Header, VaultError> {
-        if !file.starts_with(MAGIC) {
-            return Err(VaultError::InvalidFormat("not a cm vault file"));
-        }
-        if file.len() < HEADER_LEN + TAG_LEN {
-            return Err(VaultError::InvalidFormat("vault file is truncated"));
-        }
-        let version = u16::from_le_bytes([file[AT_VERSION], file[AT_VERSION + 1]]);
-        if version != VERSION {
-            return Err(VaultError::UnsupportedVersion(version));
-        }
-        let params = KdfParams {
-            memory_kib: u32_at(file, AT_MEMORY),
-            iterations: u32_at(file, AT_ITERATIONS),
-            parallelism: u32_at(file, AT_PARALLELISM),
-        };
-        params.validate()?;
-        let mut salt = [0u8; SALT_LEN];
-        salt.copy_from_slice(&file[AT_SALT..AT_NONCE]);
-        let mut nonce = [0u8; NONCE_LEN];
-        nonce.copy_from_slice(&file[AT_NONCE..HEADER_LEN]);
-        Ok(Header {
+    pub fn to_bytes(&self) -> [u8; HEADER_LEN] {
+        let mut out = [0u8; HEADER_LEN];
+        out[..AT_WRAPPED_KEY].copy_from_slice(&Self::wrap_aad(
+            &self.params,
+            &self.salt,
+            &self.wrap_nonce,
+        ));
+        out[AT_WRAPPED_KEY..AT_DATA_NONCE].copy_from_slice(&self.wrapped_key);
+        out[AT_DATA_NONCE..].copy_from_slice(&self.data_nonce);
+        out
+    }
+}
+
+/// Reads and checks the header (of either version) from the whole file contents.
+pub fn parse(file: &[u8]) -> Result<Parsed, VaultError> {
+    if !file.starts_with(MAGIC) {
+        return Err(VaultError::InvalidFormat("not a cm vault file"));
+    }
+    let truncated = VaultError::InvalidFormat("vault file is truncated");
+    if file.len() < AT_MEMORY {
+        return Err(truncated);
+    }
+    let version = u16::from_le_bytes(array_at(file, AT_VERSION));
+    let header_len = match version {
+        VERSION => HEADER_LEN,
+        LEGACY_VERSION => LEGACY_HEADER_LEN,
+        other => return Err(VaultError::UnsupportedVersion(other)),
+    };
+    if file.len() < header_len + TAG_LEN {
+        return Err(truncated);
+    }
+    let params = KdfParams {
+        memory_kib: u32::from_le_bytes(array_at(file, AT_MEMORY)),
+        iterations: u32::from_le_bytes(array_at(file, AT_ITERATIONS)),
+        parallelism: u32::from_le_bytes(array_at(file, AT_PARALLELISM)),
+    };
+    params.validate()?;
+    let salt = array_at(file, AT_SALT);
+    let nonce = array_at(file, AT_NONCE);
+    Ok(if version == VERSION {
+        Parsed::Current(Header {
+            params,
+            salt,
+            wrap_nonce: nonce,
+            wrapped_key: array_at(file, AT_WRAPPED_KEY),
+            data_nonce: array_at(file, AT_DATA_NONCE),
+        })
+    } else {
+        Parsed::Legacy(LegacyHeader {
             params,
             salt,
             nonce,
         })
-    }
+    })
 }
 
-fn u32_at(bytes: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+/// True if `file` is a version 1 vault (used to keep a copy before the first migrating save).
+pub fn is_legacy(file: &[u8]) -> bool {
+    matches!(parse(file), Ok(Parsed::Legacy(_)))
+}
+
+/// `N` bytes starting at `at`; the caller has already checked that the file is long enough.
+fn array_at<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
+    let mut out = [0u8; N];
+    out.copy_from_slice(&bytes[at..at + N]);
+    out
 }
 
 #[cfg(test)]

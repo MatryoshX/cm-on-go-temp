@@ -147,8 +147,8 @@ Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan r
 | CP | Status | Tag git | Tanggal |
 |---|---|---|---|
 | CP7.1 | Selesai (diverifikasi pemilik di Windows 11) | cp7.1 | 2026-12-04 |
-| CP7.2 | Paket dikirim (menunggu verifikasi pemilik di Windows 11) | - | - |
-| CP8 | Direncanakan | - | - |
+| CP7.2 | Selesai (diverifikasi pemilik di Windows 11) | cp7.2 | 2026-12-05 |
+| CP8 | Paket dikirim (menunggu verifikasi pemilik di Windows 11) | - | - |
 | CP9 | Direncanakan | - | - |
 | CP10 | Direncanakan | - | - |
 | CP11 | Direncanakan | - | - |
@@ -226,6 +226,50 @@ lewat internet karena melanggar aturan 4), opsi bahasa Indonesia untuk UI web da
   fungsi bersama; di luar skrip, perubahan hanya `Cargo.toml`, `tests/cli.rs`, README, dan dokumen
   ini. Belum diuji: skrip diperiksa sintaksnya dan fungsi bersamanya dicoba di PowerShell 7.4 di
   Linux, tetapi tidak dijalankan di Windows; itulah yang diverifikasi pemilik.
+- 2026-12-05, verifikasi CP7.2: diverifikasi pemilik di Windows 11; tag `cp7.2` (commit 8f806fb)
+  sudah di-push. Pelacak bagian 7 diperbarui di paket CP8.
+- 2026-12-06, CP8 (versi 1.1.0; cakupan CP tidak berubah): format vault versi 2. Tata letak header
+  134 byte: marker, versi, parameter Argon2id, salt KEK, nonce pembungkus, DEK terbungkus (32 byte +
+  16 byte tag), nonce data; lalu JSON terenkripsi. 62 byte pertama sama letaknya dengan v1. DEK
+  acak 256 bit dibungkus dengan KEK (Argon2id dari master password) memakai XChaCha20-Poly1305
+  yang sama; tidak ada algoritma atau pustaka baru. AAD pembungkus = byte header sebelum DEK
+  terbungkus; AAD data = seluruh header, jadi mengubah satu byte di mana pun ditolak. Menyimpan
+  hanya membuat nonce data baru dan mengenkripsi dengan DEK: tanpa master password dan tanpa
+  Argon2id. API vault berubah: `save(path, &Vault)` dan `change_password(path, password_baru,
+  &mut Vault)` (keduanya mengembalikan `Option<PathBuf>`, lihat bawah), `Vault` menyimpan DEK
+  sebagai bidang privat dan punya `file_version()`. Keputusan desain: (1) `passwd` membuat DEK
+  BARU. Bila DEK dipertahankan, orang yang memegang salinan lama beserta password lama bisa
+  membuka DEK dan membaca berkas yang baru tanpa password baru. (2) `export` membuat DEK sendiri,
+  jadi berkas export tidak berbagi kunci dengan vault. (3) Migrasi: membuka berkas v1 membuat DEK
+  acak yang dibungkus dengan kunci hasil turunan v1 (salt dan parameter yang sama, tanpa Argon2id
+  tambahan); berkas tidak disentuh sampai simpan pertama. Saat simpan, bila berkas yang diganti
+  adalah v1, isinya disalin ke `vault.cmv.v1` (dibuat dengan `create_new`, tidak pernah ditimpa;
+  bila sudah ada, dibiarkan), lalu berkas v2 ditulis atomik seperti biasa (`.bak` ikut berisi v1).
+  Pemanggil mendapat jalur salinan itu dan mencetak satu pesan ("Vault upgraded ..."): CLI di
+  stderr, server `cm ui` di terminalnya. Salinan `.v1` dan `.bak` lama tetap memakai password lama
+  setelah `passwd`; pesan menyebutnya. `*.v1` masuk `.gitignore`, dengan satu pengecualian untuk
+  fixture. (4) `Session` tidak menyimpan master password. `/api/passwd` memeriksa password saat
+  ini dengan membuka berkas lewat `open_throttled` (kena jeda yang sama dengan unlock); ini satu
+  putaran Argon2id per penggantian password, dan validasi panjang serta "sama dengan yang lama"
+  kini dikerjakan sebelumnya supaya permintaan yang salah tidak memakai Argon2id. Perilaku di UI
+  yang berubah: simpan (Add, Edit, Delete) tidak lagi menunggu sekitar 1 detik. (5) `#![forbid(
+  unsafe_code)]` di `lib.rs` dan `main.rs`. Tes: 102 unit (7 baru: bungkus/buka DEK, DEK acak,
+  header v2 dan v1, AAD pembungkus, `write_once`, kunci tidak berubah saat simpan, DEK baru saat
+  `passwd`) dan 25 integrasi (9 baru di `tests/vault_migration.rs`). Fixture `tests/fixtures/
+  v1-vault.cmv` dibuat terpisah dari kode Rust (Argon2id dan XChaCha20-Poly1305 dari pustaka
+  Python), 3 entri termasuk Unicode, password uji `test-master-12345`, parameter minimum; jadi tes
+  juga membuktikan bahwa format v1 di berkas sungguhan terbaca, bukan hanya buatan kode yang
+  sama. `.gitattributes` menandai `*.cmv` dan `*.cmx` sebagai biner. Tidak ada perubahan dependensi
+  atau profil release. Skrip baru `scripts/verify-cp8.ps1`. Dokumen pengguna (BACKUP-PEMULIHAN,
+  PANDUAN-HARIAN) belum menyebut `vault.cmv.v1` karena belum ada vault asli berformat v1; mereka
+  diperbarui bila itu relevan atau bersama CP13. `docs/SETUP-WINDOWS.md` bagian 5 dirapikan
+  (`cargo run` tanpa argumen kini mencetak bantuan). Ukuran: sekitar 370 baris efektif di luar tes
+  dan dokumen (perkiraan 400), ditambah sekitar 330 baris tes baru dan 218 baris skrip. Diuji
+  di sandbox Linux (Rust 1.85): modul `vault` beserta seluruh tes unit dan integrasinya, dan
+  pemeriksaan tipe, `rustfmt`, dan `clippy -D warnings` untuk `cli.rs` dan `api.rs` terhadap
+  modul pengganti (clipboard, QR, generator, server HTTP). BELUM diuji: tes unit `cli` dan `api`
+  yang tidak berubah, seluruh proyek sekaligus, dan `verify-cp8.ps1` di Windows; itulah yang
+  diverifikasi pemilik.
 
 ## 9. Pertimbangan masa depan: WebView vs native (tidak dijadwalkan)
 

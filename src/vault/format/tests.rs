@@ -8,7 +8,9 @@ fn header() -> Header {
             parallelism: 1,
         },
         salt: [7; SALT_LEN],
-        nonce: [9; NONCE_LEN],
+        wrap_nonce: [8; NONCE_LEN],
+        wrapped_key: [6; WRAPPED_KEY_LEN],
+        data_nonce: [9; NONCE_LEN],
     }
 }
 
@@ -19,41 +21,71 @@ fn file_with(header: &Header) -> Vec<u8> {
     file
 }
 
+fn current(file: &[u8]) -> Header {
+    match parse(file) {
+        Ok(Parsed::Current(header)) => header,
+        _ => panic!("expected a version 2 header"),
+    }
+}
+
 #[test]
 fn header_round_trip() {
     let file = file_with(&header());
-    // The version 1 file layout must not change: marker + version 1, 62-byte header.
-    assert_eq!(file[..AT_MEMORY], *b"CMVAULT\0\x01\0");
-    assert_eq!(HEADER_LEN, 62);
-    let parsed = Header::parse(&file).unwrap();
+    // The version 2 file layout must not change: marker + version 2, 134-byte header.
+    assert_eq!(file[..AT_MEMORY], *b"CMVAULT\0\x02\0");
+    assert_eq!(HEADER_LEN, 134);
+    let parsed = current(&file);
     assert_eq!(parsed.params.memory_kib, 64);
     assert_eq!(parsed.params.iterations, 3);
     assert_eq!(parsed.params.parallelism, 1);
     assert_eq!(parsed.salt, [7; SALT_LEN]);
-    assert_eq!(parsed.nonce, [9; NONCE_LEN]);
+    assert_eq!(parsed.wrap_nonce, [8; NONCE_LEN]);
+    assert_eq!(parsed.wrapped_key, [6; WRAPPED_KEY_LEN]);
+    assert_eq!(parsed.data_nonce, [9; NONCE_LEN]);
+}
+
+#[test]
+fn wrap_aad_is_the_start_of_the_header() {
+    let h = header();
+    let aad = Header::wrap_aad(&h.params, &h.salt, &h.wrap_nonce);
+    assert_eq!(aad[..], h.to_bytes()[..AT_WRAPPED_KEY]);
+}
+
+#[test]
+fn version_1_header_is_recognized() {
+    // Same first 62 bytes as version 2, then straight to the data.
+    let mut file = file_with(&header())[..LEGACY_HEADER_LEN + TAG_LEN].to_vec();
+    file[AT_VERSION] = 1;
+    let Ok(Parsed::Legacy(legacy)) = parse(&file) else {
+        panic!("expected a version 1 header");
+    };
+    assert_eq!(legacy.salt, [7; SALT_LEN]);
+    assert_eq!(legacy.nonce, [8; NONCE_LEN]);
+    assert!(is_legacy(&file));
+    assert!(!is_legacy(&file_with(&header())));
 }
 
 #[test]
 fn wrong_marker_and_short_file_are_rejected() {
     let mut file = file_with(&header());
     file[0] = b'X';
-    assert!(matches!(
-        Header::parse(&file),
-        Err(VaultError::InvalidFormat(_))
-    ));
-    assert!(Header::parse(b"").is_err());
+    assert!(matches!(parse(&file), Err(VaultError::InvalidFormat(_))));
+    assert!(parse(b"").is_err());
+    assert!(parse(&MAGIC[..]).is_err());
     let file = file_with(&header());
-    assert!(Header::parse(&file[..HEADER_LEN]).is_err());
+    assert!(parse(&file[..HEADER_LEN]).is_err());
 }
 
 #[test]
 fn unknown_version_is_rejected() {
-    let mut file = file_with(&header());
-    file[AT_VERSION] = 2;
-    assert!(matches!(
-        Header::parse(&file),
-        Err(VaultError::UnsupportedVersion(2))
-    ));
+    for version in [0, 3] {
+        let mut file = file_with(&header());
+        file[AT_VERSION] = version;
+        assert!(matches!(
+            parse(&file),
+            Err(VaultError::UnsupportedVersion(v)) if v == u16::from(version)
+        ));
+    }
 }
 
 #[test]
@@ -72,6 +104,6 @@ fn parameters_out_of_range_are_rejected() {
             iterations,
             parallelism,
         };
-        assert!(Header::parse(&file_with(&bad)).is_err());
+        assert!(parse(&file_with(&bad)).is_err());
     }
 }

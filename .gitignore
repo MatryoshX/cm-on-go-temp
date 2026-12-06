@@ -9,5 +9,9 @@
 *.fail
 *.bak
 *.tmp
+*.v1
 *.key
 .env
+
+# The one exception: the version 1 test vault (test password only, no real data)
+!/tests/fixtures/v1-vault.cmv

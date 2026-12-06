@@ -4,7 +4,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP7.2, versi 1.0.2** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal `cm ui`, dan pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). CP7.1 menyeragamkan penamaan dan bahasa kode (lihat "Konvensi bahasa" di bawah); CP7.2 menyeragamkan skrip `.ps1` dengan konvensi yang sama. Keduanya tanpa perubahan fitur.
+**Status saat ini: CP8, versi 1.1.0** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal `cm ui`, dan pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). CP7.1 dan CP7.2 menyeragamkan penamaan dan bahasa kode dan skrip (lihat "Konvensi bahasa" di bawah). CP8 mengganti format vault ke versi 2: data dienkripsi dengan kunci data acak yang dibungkus kunci turunan master password, sehingga menyimpan tidak lagi menunggu Argon2id dan UI tidak menahan master password. Vault versi 1 tetap terbuka dan di-upgrade otomatis pada penyimpanan pertama (salinan aslinya disimpan sebagai `vault.cmv.v1`).
 
 ## Konvensi bahasa
 
@@ -37,11 +37,12 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `scripts/verify-cp7.ps1` | Skrip pengecekan rilis (fmt, clippy, tes, build release, latihan pemulihan, auto-lock tab ditutup, vault uji) |
 | `scripts/verify-cp7-1.ps1` | Skrip pengecekan CP7.1 (fmt, clippy, tes, penamaan, teks Inggris di program, vault uji) |
 | `scripts/verify-cp7-2.ps1` | Skrip pengecekan CP7.2 (sintaks, ASCII, bahasa, dan sisa teks lama di semua skrip; menjalankan verify-cp0 dan verify-cp1; tanpa mengetik) |
+| `scripts/verify-cp8.ps1` | Skrip pengecekan CP8 (vault baru versi 2, upgrade fixture versi 1 lewat CLI dan API web, `passwd`, simpan di browser tanpa menunggu Argon2id; vault uji) |
 | `docs/PANDUAN-HARIAN.md` | Pemakaian sehari-hari dan batasan keamanan yang harus dipahami |
 | `docs/BACKUP-PEMULIHAN.md` | Cara membuat backup dan memulihkan vault |
 | `docs/FLASHDISK-HILANG.md` | Langkah bila flashdisk hilang |
 
-Catatan: skrip `verify-cp0` sampai `verify-cp7-2` memeriksa versi dengan membandingkan `Cargo.toml`
+Catatan: skrip `verify-cp0` sampai `verify-cp8` memeriksa versi dengan membandingkan `Cargo.toml`
 dan `cm --version`, sehingga tidak perlu diubah setiap kali versi naik.
 
 ## Pemakaian (CP1)
@@ -145,6 +146,18 @@ memasukkan master password, ada jeda 2 sampai 60 detik; ini hanya mencegah salah
 bukan pelindung dari penyalinan file vault. File export (`.cmx`) memuat semua password: simpan
 terpisah dari vault. Batasan keamanan tiap fitur dijelaskan di `APPLY.md` CP6.
 
+## Format vault (CP8)
+
+File vault versi 2 berisi header 134 byte (marker, versi, parameter Argon2id, salt, DEK terbungkus,
+nonce) lalu data terenkripsi. Data dienkripsi dengan kunci data acak (DEK); DEK dibungkus dengan kunci
+yang diturunkan dari master password lewat Argon2id. Akibatnya menyimpan perubahan tidak menjalankan
+Argon2id dan tidak butuh master password; `cm passwd` membuat DEK baru dan membungkusnya dengan kunci
+dari password baru. Tata letak lengkap ada di komentar kepala `src/vault/format.rs`.
+
+Vault versi 1 (CP2 sampai CP7) tetap terbuka. Membukanya tidak mengubah berkas; penyimpanan pertama
+menulis versi 2 dan menyimpan berkas asli sebagai `vault.cmv.v1` (tidak pernah ditimpa; salinan itu
+tetap memakai master password lama). Program lama tidak bisa membuka vault versi 2.
+
 ## Struktur tes
 
 Tes unit ada di file terpisah di samping modulnya: `src/<modul>/tests.rs` (untuk `src/vault/mod.rs`
@@ -152,21 +165,24 @@ tesnya di `src/vault/tests.rs`, untuk `src/web/mod.rs` di `src/web/tests.rs`). P
 di `src/vault/test_support.rs`, dan clipboard palsu untuk tes di `src/clipboard/test_support.rs`.
 
 Tes integrasi ada di `tests/`: `vault_integrity.rs` (file rusak, terpotong, penulisan terputus,
-pemulihan dari `.bak`), `vault_data.rs` (password sangat panjang, Unicode, 1000 entri), dan `cli.rs`
-(biner `cm` untuk perintah yang tidak meminta password). Pembantu bersama di `tests/common/mod.rs`.
-Proyek terdiri dari pustaka (`src/lib.rs`) dan biner (`src/main.rs`); tes integrasi hanya memanggil
-modul `vault` dari pustaka.
+pemulihan dari `.bak`), `vault_data.rs` (password sangat panjang, Unicode, 1000 entri),
+`vault_migration.rs` (upgrade vault versi 1, memakai fixture `tests/fixtures/v1-vault.cmv`, vault uji
+dengan password uji `test-master-12345`), dan `cli.rs` (biner `cm` untuk perintah yang tidak meminta
+password). Pembantu bersama di `tests/common/mod.rs`. Proyek terdiri dari pustaka (`src/lib.rs`) dan
+biner (`src/main.rs`); tes integrasi hanya memanggil modul `vault` dari pustaka.
 
 ## Perintah dasar
 
 ```powershell
-cargo run          # jalankan program
-cargo build        # build mode debug
-cargo test         # jalankan tes otomatis
+cargo run -- --version   # jalankan program (tanpa tambahan apa pun, program mencetak bantuan)
+cargo build              # build mode debug
+cargo test               # jalankan tes otomatis
 ```
 
 ## Aturan penting
 
-- Jangan pernah memasukkan file vault ke git (sudah dicegah oleh `.gitignore`).
+- Jangan pernah memasukkan file vault ke git (sudah dicegah oleh `.gitignore`; satu-satunya
+  pengecualian adalah fixture uji `tests/fixtures/v1-vault.cmv`).
 - Selama proyek berjalan, semua uji dan verifikasi memakai vault uji di folder TEMP, bukan vault asli.
+- Kode kita tidak memakai `unsafe` (`#![forbid(unsafe_code)]`).
 - Setiap perubahan datang sebagai paket checkpoint (CP). Lihat `docs/ROADMAP.md` dan `docs/ROADMAP-V2.md`.

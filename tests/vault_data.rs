@@ -18,7 +18,7 @@ fn very_long_passwords_for_master_and_entry() {
     let mut big = entry("big", &long_secret);
     big.notes = "n".repeat(200_000);
     opened.data.add(big).unwrap();
-    vault::save(&path, &master, &opened).unwrap();
+    vault::save(&path, &opened).unwrap();
 
     let again = vault::open(&path, &master).unwrap();
     assert_eq!(again.data.entries[0].password, long_secret);
@@ -38,7 +38,7 @@ fn unicode_characters_in_master_names_and_contents() {
     for name in ["Bañk", "銀行", "🔐 vault", "école"] {
         opened.data.add(entry(name, "secret-é-🔑")).unwrap();
     }
-    vault::save(&path, master, &opened).unwrap();
+    vault::save(&path, &opened).unwrap();
 
     let again = vault::open(&path, master).unwrap();
     assert_eq!(again.data.entries.len(), 4);
@@ -85,7 +85,7 @@ fn a_thousand_entries_are_saved_searched_edited_and_deleted() {
     for e in thousand_entries() {
         opened.data.add(e).unwrap();
     }
-    vault::save(&path, MASTER, &opened).unwrap();
+    vault::save(&path, &opened).unwrap();
 
     let mut again = vault::open(&path, MASTER).unwrap();
     assert_eq!(again.data.entries.len(), 1000);
@@ -95,7 +95,7 @@ fn a_thousand_entries_are_saved_searched_edited_and_deleted() {
     assert_eq!(again.data.entries[found].password, "secret-500");
 
     again.data.remove("entry-0001").unwrap();
-    vault::save(&path, MASTER, &again).unwrap();
+    vault::save(&path, &again).unwrap();
     assert_eq!(vault::open(&path, MASTER).unwrap().data.entries.len(), 999);
 }
 

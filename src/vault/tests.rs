@@ -3,12 +3,20 @@ use super::*;
 
 const PASSWORD: &str = "test-password-12345";
 
-fn sealed() -> Vec<u8> {
-    let data = VaultData {
+fn empty_data() -> VaultData {
+    VaultData {
         created_at: 1_700_000_000,
         entries: Vec::new(),
-    };
-    seal(&data, PASSWORD, FAST).unwrap()
+    }
+}
+
+fn sealed_with(data: &VaultData, password: &str) -> Vec<u8> {
+    let protection = Protection::from_password(password, &FAST).unwrap();
+    seal(data, &FAST, &protection).unwrap()
+}
+
+fn sealed() -> Vec<u8> {
+    sealed_with(&empty_data(), PASSWORD)
 }
 
 #[test]
@@ -16,6 +24,7 @@ fn opens_with_the_right_password() {
     let vault = unseal(&sealed(), PASSWORD).unwrap();
     assert_eq!(vault.data.created_at, 1_700_000_000);
     assert_eq!(vault.params.iterations, 1);
+    assert_eq!(vault.file_version(), FORMAT_VERSION);
 }
 
 #[test]
@@ -50,7 +59,7 @@ fn truncated_or_extended_file_is_rejected() {
 
 #[test]
 fn modified_header_is_rejected_even_if_still_valid() {
-    // Iterations 1 -> 2 is still a legal parameter, but the header differs from the encrypted one.
+    // Iterations 1 -> 2 is still a legal parameter, but the header differs from the wrapped one.
     let mut broken = sealed();
     broken[14] = 2;
     assert!(matches!(
@@ -101,7 +110,7 @@ fn entries_are_saved_and_read_back() {
         created_at: 1,
         entries: vec![sample_entry()],
     };
-    let vault = unseal(&seal(&data, PASSWORD, FAST).unwrap(), PASSWORD).unwrap();
+    let vault = unseal(&sealed_with(&data, PASSWORD), PASSWORD).unwrap();
     let entry = &vault.data.entries[0];
     assert_eq!(entry.name, "bank");
     assert_eq!(entry.password, "test-secret");
@@ -125,10 +134,32 @@ fn save_writes_changes_and_leaves_the_old_version_in_bak() {
     create(&path, PASSWORD, FAST).unwrap();
     let mut vault = open(&path, PASSWORD).unwrap();
     vault.data.entries.push(sample_entry());
-    save(&path, PASSWORD, &vault).unwrap();
+    assert!(save(&path, &vault).unwrap().is_none());
 
     assert_eq!(open(&path, PASSWORD).unwrap().data.entries.len(), 1);
     assert!(open(&bak, PASSWORD).unwrap().data.entries.is_empty());
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn saving_keeps_the_key_material_and_only_renews_the_data_nonce() {
+    let dir = scratch_dir("vault-save-keys");
+    let path = dir.join("vault.cmv");
+    create(&path, PASSWORD, FAST).unwrap();
+    let before = std::fs::read(&path).unwrap();
+
+    let mut vault = open(&path, PASSWORD).unwrap();
+    vault.data.entries.push(sample_entry());
+    save(&path, &vault).unwrap();
+    let after = std::fs::read(&path).unwrap();
+
+    // Salt, wrap nonce, and wrapped key are the same: no new Argon2id run and no new key.
+    let nonce_at = HEADER_LEN - NONCE_LEN;
+    assert_eq!(before[..nonce_at], after[..nonce_at]);
+    assert_ne!(before[nonce_at..HEADER_LEN], after[nonce_at..HEADER_LEN]);
+    // A second session that only holds the file and the password reads the saved contents.
+    assert_eq!(open(&path, PASSWORD).unwrap().data.entries.len(), 1);
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -143,13 +174,38 @@ fn changing_the_password_kills_the_old_one_in_vault_and_bak() {
     create(&path, PASSWORD, FAST).unwrap();
     let mut vault = open(&path, PASSWORD).unwrap();
     vault.data.entries.push(sample_entry());
-    save(&path, PASSWORD, &vault).unwrap(); // now .bak exists and uses the old password
-    change_password(&path, NEW, &vault).unwrap();
+    save(&path, &vault).unwrap(); // now .bak exists and uses the old password
+    change_password(&path, NEW, &mut vault).unwrap();
 
     for file in [&path, &bak] {
         assert!(open(file, PASSWORD).is_err());
         assert_eq!(open(file, NEW).unwrap().data.entries.len(), 1);
     }
+    // The vault in memory now belongs to the new password: it saves without asking again.
+    vault.data.entries.push(sample_entry());
+    save(&path, &vault).unwrap();
+    assert_eq!(open(&path, NEW).unwrap().data.entries.len(), 2);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn changing_the_password_makes_a_new_data_key() {
+    const NEW: &str = "new-password-9876";
+    let dir = scratch_dir("vault-passwd-dek");
+    let path = dir.join("vault.cmv");
+    let old_copy = dir.join("old-copy.cmv");
+
+    create(&path, PASSWORD, FAST).unwrap();
+    std::fs::copy(&path, &old_copy).unwrap();
+    let mut vault = open(&path, PASSWORD).unwrap();
+    change_password(&path, NEW, &mut vault).unwrap();
+
+    // Someone with the old copy and the old password knows the old data key, which must be
+    // useless against the new file.
+    let old_key = open(&old_copy, PASSWORD).unwrap().protection.dek;
+    assert_ne!(*old_key, *vault.protection.dek);
+    assert_ne!(*old_key, *open(&path, NEW).unwrap().protection.dek);
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -172,6 +228,8 @@ fn export_opens_with_the_export_password_and_does_not_overwrite() {
     assert_eq!(copy.data.entries.len(), 1);
     assert_eq!(copy.data.entries[0].password, "test-secret");
     assert_eq!(copy.params.iterations, vault.params.iterations);
+    // The export has its own data key, so it shares nothing with the vault's keys.
+    assert_ne!(*copy.protection.dek, *vault.protection.dek);
 
     // It does not overwrite, and leaves no temporary file or .bak behind.
     assert!(matches!(

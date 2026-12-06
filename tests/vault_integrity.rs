@@ -19,7 +19,7 @@ fn vault_with_entries(scratch: &Scratch) -> PathBuf {
             .add(entry(&format!("entry-{i}"), "secret"))
             .unwrap();
     }
-    vault::save(&path, MASTER, &opened).unwrap();
+    vault::save(&path, &opened).unwrap();
     path
 }
 
@@ -50,6 +50,10 @@ fn truncated_empty_or_non_vault_files_are_rejected() {
         62,
         77,
         78,
+        133,
+        134,
+        149,
+        150,
         original.len() / 2,
         original.len() - 1,
     ] {
@@ -89,7 +93,7 @@ fn leftover_tmp_from_an_interrupted_write_does_no_harm() {
     assert_eq!(opened.data.entries.len(), 20);
 
     opened.data.add(entry("new", "x")).unwrap();
-    vault::save(&path, MASTER, &opened).unwrap();
+    vault::save(&path, &opened).unwrap();
     assert!(!tmp.exists());
     assert_eq!(vault::open(&path, MASTER).unwrap().data.entries.len(), 21);
 }
@@ -100,7 +104,7 @@ fn truncated_vault_is_recovered_from_the_bak_one_save_older() {
     let path = vault_with_entries(&scratch);
     let mut opened = vault::open(&path, MASTER).unwrap();
     opened.data.add(entry("latest", "x")).unwrap();
-    vault::save(&path, MASTER, &opened).unwrap(); // `.bak` = 20 entries, vault = 21
+    vault::save(&path, &opened).unwrap(); // `.bak` = 20 entries, vault = 21
 
     let size = fs::metadata(&path).unwrap().len();
     fs::File::options()
@@ -125,8 +129,8 @@ fn bak_and_old_copies_after_changing_the_master_password() {
     let old_copy = scratch.path("old-copy.cmv");
     fs::copy(&path, &old_copy).unwrap();
 
-    let opened = vault::open(&path, MASTER).unwrap();
-    vault::change_password(&path, NEW, &opened).unwrap();
+    let mut opened = vault::open(&path, MASTER).unwrap();
+    vault::change_password(&path, NEW, &mut opened).unwrap();
 
     // `.bak` uses the new password too; a copy made before `passwd` keeps the old one.
     let bak = scratch.path("vault.cmv.bak");

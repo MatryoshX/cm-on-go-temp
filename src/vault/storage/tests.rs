@@ -32,3 +32,16 @@ fn refreshing_the_backup_makes_it_match_the_current_vault() {
 
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn write_once_never_overwrites() {
+    let dir = scratch_dir("storage-once");
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("vault.cmv.v1");
+
+    assert!(write_once(&path, b"first").unwrap());
+    assert!(!write_once(&path, b"second").unwrap());
+    assert_eq!(fs::read(&path).unwrap(), b"first");
+
+    fs::remove_dir_all(&dir).unwrap();
+}

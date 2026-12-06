@@ -7,6 +7,8 @@
 // CP5: `ui` runs the local web UI (see web/mod.rs).
 // CP6: `show` can copy to the clipboard (--copy), show a QR (--qr), and clear the screen
 //      automatically; `export` and `import` for encrypted copies; a delay after wrong passwords.
+// CP8: a version 1 vault is upgraded to format version 2 by the first command that saves it;
+//      the command prints a notice.
 //
 // Rust concepts that appear here:
 // - `#[derive(...)]` : asks Rust to generate code automatically (here for reading arguments).
@@ -429,7 +431,7 @@ fn run_check(vault_path: &Path) -> Result<(), String> {
     let opened = vault::open_throttled(vault_path, &password)?;
 
     println!("Vault valid: {}", vault_path.display());
-    println!("  Format: version {}", vault::FORMAT_VERSION);
+    println!("  Format: version {}", opened.file_version());
     println!("  Created: {}", clock::format_utc(opened.data.created_at));
     println!("  {}", describe_params(&opened.params));
     println!(
@@ -439,11 +441,19 @@ fn run_check(vault_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Asks for the master password and opens the vault. The password is returned for saving again.
+/// Asks for the master password and opens the vault. The password is returned for the commands
+/// that compare it with another password.
 fn open_vault(vault_path: &Path, prompt: &str) -> Result<(Vault, Zeroizing<String>), String> {
     let password = ask_master(vault_path, prompt)?;
     let vault = vault::open_throttled(vault_path, &password)?;
     Ok((vault, password))
+}
+
+/// Tells the user that the save has just upgraded a version 1 vault.
+fn report_upgrade(legacy_copy: Option<PathBuf>) {
+    if let Some(copy) = legacy_copy {
+        eprintln!("{}", vault::upgrade_notice(&copy));
+    }
 }
 
 /// Opens the vault, runs `change` on its contents, then saves and prints its message.
@@ -452,9 +462,9 @@ fn modify_vault(
     vault_path: &Path,
     change: impl FnOnce(&mut VaultData) -> Result<String, String>,
 ) -> Result<(), String> {
-    let (mut vault, password) = open_vault(vault_path, MASTER_PROMPT)?;
+    let (mut vault, _) = open_vault(vault_path, MASTER_PROMPT)?;
     let message = change(&mut vault.data)?;
-    vault::save(vault_path, &password, &vault)?;
+    report_upgrade(vault::save(vault_path, &vault)?);
     println!("{message}");
     Ok(())
 }
@@ -691,12 +701,16 @@ fn run_search(vault_path: &Path, args: &SearchArgs) -> Result<(), String> {
 }
 
 fn run_passwd(vault_path: &Path) -> Result<(), String> {
-    let (vault, old_password) = open_vault(vault_path, "Old master password: ")?;
+    let (mut vault, old_password) = open_vault(vault_path, "Old master password: ")?;
     let new_password = read_new_password("New master password", MIN_MASTER_PASSWORD_CHARS)?;
     if *new_password == *old_password {
         return Err("the new master password is the same as the old one".to_string());
     }
-    vault::change_password(vault_path, &new_password, &vault)?;
+    report_upgrade(vault::change_password(
+        vault_path,
+        &new_password,
+        &mut vault,
+    )?);
     println!("Master password changed. The .bak file was updated too, so it can no longer be opened with the old password.");
     println!("Old copies of the vault that you saved elsewhere still use the old password.");
     Ok(())

@@ -5,9 +5,9 @@
 // The vault logic (add/edit/delete/search) uses the same `VaultData` functions as the CLI.
 //
 // About secrets:
-// - The master password is kept in memory while the vault is open, because every save makes a
-//   new salt, so the Argon2id key must be derived again from the password (the vault format is
-//   unchanged).
+// - The master password is only used to open the vault (and to check it again before changing
+//   it); it is not kept. The open vault holds the random data key, so saving needs neither the
+//   password nor a new Argon2id run (vault format version 2).
 // - Entry lists and details never contain the password; the password only leaves through
 //   `/api/password`, on explicit request.
 // - Error messages never contain the request content (serde messages can include the value).
@@ -76,14 +76,9 @@ impl From<String> for ApiError {
     }
 }
 
-struct Unlocked {
-    vault: Vault,
-    password: Zeroizing<String>,
-}
-
 pub struct Session {
     path: PathBuf,
-    unlocked: Option<Unlocked>,
+    unlocked: Option<Vault>,
     clipboard: Clipboard,
     idle: Duration,
 }
@@ -180,7 +175,7 @@ impl Session {
         report_clear(self.clipboard.clear_if_due(now));
     }
 
-    /// Locks: the vault and master password are dropped (overwritten with zeros), and the
+    /// Locks: the vault and its data key are dropped (overwritten with zeros), and the
     /// clipboard is cleared.
     pub fn lock(&mut self) {
         self.unlocked = None;
@@ -213,22 +208,22 @@ impl Session {
             "/api/copy" => self.copy(parse(body)?),
             "/api/qr" => {
                 let request: NameRequest = parse(body)?;
-                let data = &self.open()?.vault.data;
+                let data = &self.open()?.data;
                 let (width, dark) =
                     qr::modules(&data.entries[data.position(&request.name)?].password)?;
                 Ok(json!({ "width": width, "dark": dark }))
             }
             "/api/entries" => {
                 let request: QueryRequest = parse(body)?;
-                Ok(list_entries(&self.open()?.vault.data, &request.query))
+                Ok(list_entries(&self.open()?.data, &request.query))
             }
             "/api/entry" => {
                 let request: NameRequest = parse(body)?;
-                Ok(entry_details(&self.open()?.vault.data, &request.name)?)
+                Ok(entry_details(&self.open()?.data, &request.name)?)
             }
             "/api/password" => {
                 let request: NameRequest = parse(body)?;
-                let data = &self.open()?.vault.data;
+                let data = &self.open()?.data;
                 Ok(json!({ "password": data.entries[data.position(&request.name)?].password }))
             }
             "/api/passwd" => self.change_password(parse(body)?),
@@ -251,7 +246,7 @@ impl Session {
         }
     }
 
-    fn open(&self) -> Result<&Unlocked, ApiError> {
+    fn open(&self) -> Result<&Vault, ApiError> {
         self.unlocked.as_ref().ok_or_else(ApiError::locked)
     }
 
@@ -259,17 +254,17 @@ impl Session {
         let password = Zeroizing::new(request.password);
         let vault = vault::open_throttled(&self.path, &password)?;
         let count = vault.data.entries.len();
-        self.unlocked = Some(Unlocked { vault, password });
+        self.unlocked = Some(vault);
         Ok(json!({ "count": count, "idle_seconds": self.idle.as_secs() }))
     }
 
     /// Copies to this computer's clipboard through the server (not through the browser), so it
     /// can be excluded from the history/cloud clipboard and cleared automatically.
     fn copy(&mut self, request: CopyRequest) -> Result<Value, ApiError> {
-        let unlocked = self.unlocked.as_ref().ok_or_else(ApiError::locked)?;
+        let vault = self.unlocked.as_ref().ok_or_else(ApiError::locked)?;
         let secret = match (request.name, request.text) {
             (Some(name), None) => {
-                let data = &unlocked.vault.data;
+                let data = &vault.data;
                 Zeroizing::new(data.entries[data.position(&name)?].password.clone())
             }
             (None, Some(text)) => Zeroizing::new(text),
@@ -282,15 +277,13 @@ impl Session {
     }
 
     /// Changes the master password. The current password is asked for again (like `cm passwd`)
-    /// so that someone who happens to use the open browser cannot change it. If writing fails
-    /// halfway, the password held in memory may differ from the file, so the session is locked
-    /// again.
+    /// and checked against the vault file, with the same delay after wrong attempts as
+    /// unlocking, so that someone who happens to use the open browser cannot change it. If
+    /// writing fails halfway, the keys held in memory may differ from the file, so the session
+    /// is locked again.
     fn change_password(&mut self, request: PasswdRequest) -> Result<Value, ApiError> {
-        let unlocked = self.unlocked.as_mut().ok_or_else(ApiError::locked)?;
+        let vault = self.unlocked.as_mut().ok_or_else(ApiError::locked)?;
         let (current, new) = (Zeroizing::new(request.current), Zeroizing::new(request.new));
-        if *current != *unlocked.password {
-            return Err(ApiError::new(401, "current master password is wrong"));
-        }
         if new.chars().count() < MIN_MASTER_PASSWORD_CHARS {
             return Err(ApiError::new(
                 400,
@@ -305,14 +298,17 @@ impl Session {
                 "new master password is the same as the old one",
             ));
         }
-        if let Err(e) = vault::change_password(&self.path, &new, &unlocked.vault) {
-            self.lock();
-            return Err(ApiError {
-                status: 500,
-                message: format!("{e}; vault locked again, reopen it to check its contents"),
-            });
+        vault::open_throttled(&self.path, &current)?;
+        match vault::change_password(&self.path, &new, vault) {
+            Ok(legacy_copy) => report_upgrade(legacy_copy),
+            Err(e) => {
+                self.lock();
+                return Err(ApiError {
+                    status: 500,
+                    message: format!("{e}; vault locked again, reopen it to check its contents"),
+                });
+            }
         }
-        unlocked.password = new;
         Ok(json!({}))
     }
 
@@ -323,14 +319,17 @@ impl Session {
         &mut self,
         change: impl FnOnce(&mut VaultData) -> Result<Value, VaultError>,
     ) -> Result<Value, ApiError> {
-        let unlocked = self.unlocked.as_mut().ok_or_else(ApiError::locked)?;
-        let result = change(&mut unlocked.vault.data)?;
-        if let Err(e) = vault::save(&self.path, &unlocked.password, &unlocked.vault) {
-            self.lock();
-            return Err(ApiError {
-                status: 500,
-                message: format!("{e}; vault locked again, reopen it to check its contents"),
-            });
+        let vault = self.unlocked.as_mut().ok_or_else(ApiError::locked)?;
+        let result = change(&mut vault.data)?;
+        match vault::save(&self.path, vault) {
+            Ok(legacy_copy) => report_upgrade(legacy_copy),
+            Err(e) => {
+                self.lock();
+                return Err(ApiError {
+                    status: 500,
+                    message: format!("{e}; vault locked again, reopen it to check its contents"),
+                });
+            }
         }
         Ok(result)
     }
@@ -340,6 +339,13 @@ impl Session {
 fn report_clear(result: Result<bool, String>) {
     if let Err(e) = result {
         eprintln!("Warning: {e}. Clear the clipboard yourself.");
+    }
+}
+
+/// Also reported in the terminal: the page has no place for it, and it only happens once.
+fn report_upgrade(legacy_copy: Option<PathBuf>) {
+    if let Some(copy) = legacy_copy {
+        eprintln!("{}", vault::upgrade_notice(&copy));
     }
 }
 

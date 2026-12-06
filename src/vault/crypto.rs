@@ -1,21 +1,22 @@
 // Vault cryptography. All algorithms come from a standard library (RustCrypto); nothing is
 // home-made.
 //
-// - Argon2id turns the master password + salt into a 32-byte key (deliberately slow).
-// - XChaCha20-Poly1305 encrypts the data and also guarantees that the data (and the header,
-//   which is used as AAD) has not been modified.
+// - Argon2id turns the master password + salt into a 32-byte key (the KEK, deliberately slow).
+// - XChaCha20-Poly1305 encrypts the data with a random data key (the DEK), wraps the DEK with
+//   the KEK, and also guarantees that the data (and the header, which is used as AAD) has not
+//   been modified.
 
-use super::format::{KdfParams, NONCE_LEN, SALT_LEN};
+use super::format::{KdfParams, KEY_LEN, NONCE_LEN, SALT_LEN, WRAPPED_KEY_LEN};
 use super::VaultError;
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
+use rand::rngs::OsRng;
+use rand::RngCore;
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
-const KEY_LEN: usize = 32;
-
-/// The encryption key; automatically overwritten with zeros when no longer used.
+/// An encryption key; automatically overwritten with zeros when no longer used.
 pub type Key = Zeroizing<[u8; KEY_LEN]>;
 
 // Calibration uses a fixed 64 MiB of memory.
@@ -40,6 +41,13 @@ pub fn derive_key(
         .hash_password_into(password.as_bytes(), salt, &mut *key)
         .map_err(|e| VaultError::Crypto(e.to_string()))?;
     Ok(key)
+}
+
+/// A new random key from the operating system's random generator.
+pub fn random_key() -> Key {
+    let mut key: Key = Zeroizing::new([0u8; KEY_LEN]);
+    OsRng.fill_bytes(&mut *key);
+    key
 }
 
 /// Measures this computer so that unlocking the vault takes close to `target`.
@@ -105,6 +113,34 @@ pub fn decrypt(
         )
         .map(Zeroizing::new)
         .map_err(|_| VaultError::WrongPasswordOrCorrupt)
+}
+
+/// Encrypts the data key `dek` with the key-encrypting key `kek`.
+pub fn wrap_key(
+    kek: &Key,
+    nonce: &[u8; NONCE_LEN],
+    aad: &[u8],
+    dek: &Key,
+) -> Result<[u8; WRAPPED_KEY_LEN], VaultError> {
+    encrypt(kek, nonce, aad, &dek[..])?
+        .try_into()
+        .map_err(|_| VaultError::Crypto("wrapped key length mismatch".to_string()))
+}
+
+/// Reverses `wrap_key`. Fails like `decrypt` if the KEK is wrong or the header changed.
+pub fn unwrap_key(
+    kek: &Key,
+    nonce: &[u8; NONCE_LEN],
+    aad: &[u8],
+    wrapped: &[u8; WRAPPED_KEY_LEN],
+) -> Result<Key, VaultError> {
+    let plain = decrypt(kek, nonce, aad, wrapped)?;
+    let mut dek: Key = Zeroizing::new([0u8; KEY_LEN]);
+    if plain.len() != KEY_LEN {
+        return Err(VaultError::WrongPasswordOrCorrupt);
+    }
+    dek.copy_from_slice(&plain);
+    Ok(dek)
 }
 
 #[cfg(test)]

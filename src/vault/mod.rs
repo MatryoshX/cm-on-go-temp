@@ -1,10 +1,14 @@
 // The vault module: the encrypted file where credentials are stored (CP2: skeleton + encryption,
-// CP3: entry list).
+// CP3: entry list, CP8: format version 2 with a wrapped data key).
 //
-// Saving : vault JSON -> encrypted with the key from Argon2id -> header + data
-//          -> written atomically (storage.rs).
-// Opening: read header -> derive the key from the master password -> decrypt + check
-//          authenticity -> JSON.
+// Keys: a random data key (DEK) encrypts the contents; the DEK is stored in the file header,
+// wrapped with a key (KEK) that Argon2id derives from the master password.
+//
+// Saving : vault JSON -> encrypted with the DEK -> header + data -> written atomically
+//          (storage.rs). No master password and no Argon2id run are needed.
+// Opening: read header -> derive the KEK from the master password -> unwrap the DEK ->
+//          decrypt + check authenticity -> JSON.
+// Version 1 files (no DEK) still open; the first save writes version 2 (see `save`).
 //
 // Rust concepts that appear here: `enum` for errors, `?` for passing errors along,
 // `Zeroizing<...>` for overwriting secrets with zeros when the variable is dropped,
@@ -24,7 +28,8 @@ pub use format::{KdfParams, VERSION as FORMAT_VERSION};
 pub use throttle::check_delay;
 
 use crate::clock;
-use format::{Header, HEADER_LEN, NONCE_LEN, SALT_LEN};
+use crypto::Key;
+use format::{Header, Parsed, HEADER_LEN, NONCE_LEN, SALT_LEN, WRAPPED_KEY_LEN};
 use rand::rngs::OsRng;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
@@ -68,7 +73,7 @@ impl fmt::Display for VaultError {
             Self::InvalidFormat(reason) => write!(f, "invalid vault file: {reason}"),
             Self::UnsupportedVersion(v) => write!(
                 f,
-                "vault format version {v} is not supported (this program understands version {FORMAT_VERSION})"
+                "vault format version {v} is not supported (this program understands versions 1 and {FORMAT_VERSION})"
             ),
             Self::WrongPasswordOrCorrupt => {
                 write!(f, "wrong master password, or the vault file is corrupt/modified")
@@ -106,25 +111,70 @@ pub struct VaultData {
     pub entries: Vec<Entry>,
 }
 
+/// What an open vault needs to be saved again without the master password: the data key and
+/// the header fields that wrap it.
+struct Protection {
+    dek: Key,
+    salt: [u8; SALT_LEN],
+    wrap_nonce: [u8; NONCE_LEN],
+    wrapped_key: [u8; WRAPPED_KEY_LEN],
+}
+
+impl Protection {
+    /// A new random data key, wrapped with `kek` (derived with `params` from `salt`).
+    fn wrap_new_key(
+        kek: &Key,
+        params: &KdfParams,
+        salt: [u8; SALT_LEN],
+    ) -> Result<Self, VaultError> {
+        let dek = crypto::random_key();
+        let mut wrap_nonce = [0u8; NONCE_LEN];
+        OsRng.fill_bytes(&mut wrap_nonce);
+        let aad = Header::wrap_aad(params, &salt, &wrap_nonce);
+        let wrapped_key = crypto::wrap_key(kek, &wrap_nonce, &aad, &dek)?;
+        Ok(Self {
+            dek,
+            salt,
+            wrap_nonce,
+            wrapped_key,
+        })
+    }
+
+    /// A new data key protected by `password`, with a fresh salt.
+    fn from_password(password: &str, params: &KdfParams) -> Result<Self, VaultError> {
+        params.validate()?;
+        let mut salt = [0u8; SALT_LEN];
+        OsRng.fill_bytes(&mut salt);
+        let kek = crypto::derive_key(password, &salt, params)?;
+        Self::wrap_new_key(&kek, params, salt)
+    }
+}
+
 /// A vault that was opened successfully: the Argon2id parameters from the header and the
-/// decrypted contents.
+/// decrypted contents. It keeps the data key, so it can be saved without the master password.
 pub struct Vault {
     pub params: KdfParams,
     pub data: VaultData,
+    protection: Protection,
+    file_version: u16,
+}
+
+impl Vault {
+    /// The format version of the file this vault was opened from.
+    pub fn file_version(&self) -> u16 {
+        self.file_version
+    }
 }
 
 /// Creates a new vault file. Never overwrites an existing vault.
 /// `cm init` already checks first (so it does not ask for a password in vain); the check here is
 /// the last safeguard.
 pub fn create(path: &Path, password: &str, params: KdfParams) -> Result<(), VaultError> {
-    if path.exists() {
-        return Err(VaultError::AlreadyExists(path.to_path_buf()));
-    }
     let data = VaultData {
         created_at: clock::now_unix(),
         entries: Vec::new(),
     };
-    storage::write_atomic(path, &seal(&data, password, params)?)
+    write_new(path, &data, password, &params)
 }
 
 /// Opens a vault. A wrong password and a corrupt/modified file give the same error.
@@ -149,47 +199,107 @@ pub fn open_throttled(path: &Path, password: &str) -> Result<Vault, VaultError> 
     result
 }
 
-/// Saves the changed vault contents, with the same master password and parameters.
-pub fn save(path: &Path, password: &str, vault: &Vault) -> Result<(), VaultError> {
-    storage::write_atomic(path, &seal(&vault.data, password, vault.params)?)
+/// Saves the changed vault contents. Version 2 is always written; if the file being replaced is
+/// a version 1 vault, it is first kept as `<vault>.v1` (never overwritten) and that path is
+/// returned, so the caller can tell the user.
+pub fn save(path: &Path, vault: &Vault) -> Result<Option<PathBuf>, VaultError> {
+    replace(path, &vault.data, &vault.params, &vault.protection)
 }
 
-/// Saves the vault with a new master password. `.bak` is rewritten because `write_atomic`
-/// copies the old version there, and that old version can still be opened with the old password.
-pub fn change_password(path: &Path, new_password: &str, vault: &Vault) -> Result<(), VaultError> {
-    save(path, new_password, vault)?;
-    storage::refresh_backup(path)
+/// Saves the vault with a new master password. A new data key is made too: otherwise someone
+/// with an old copy of the file and the old password could unwrap the data key and read the new
+/// file. `.bak` is rewritten because `write_atomic` copies the old version there, and that old
+/// version can still be opened with the old password.
+pub fn change_password(
+    path: &Path,
+    new_password: &str,
+    vault: &mut Vault,
+) -> Result<Option<PathBuf>, VaultError> {
+    let protection = Protection::from_password(new_password, &vault.params)?;
+    let legacy_copy = replace(path, &vault.data, &vault.params, &protection)?;
+    vault.protection = protection;
+    storage::refresh_backup(path)?;
+    Ok(legacy_copy)
+}
+
+/// The message shown when a save has just upgraded a version 1 vault.
+pub fn upgrade_notice(legacy_copy: &Path) -> String {
+    format!(
+        "Vault upgraded to format version {FORMAT_VERSION}; the previous version is kept as {} (it still uses the old master password).",
+        legacy_copy.display()
+    )
 }
 
 /// Writes an encrypted copy of the vault to `path` with its own export password. The format is
-/// the same as a vault file (version, header, Argon2id, XChaCha20-Poly1305), so it can be opened
-/// with `open` and there is no new cryptography or format. Never overwrites an existing file.
+/// the same as a vault file (version 2, its own data key), so it can be opened with `open` and
+/// there is no new cryptography or format. Never overwrites an existing file.
 pub fn export(path: &Path, export_password: &str, vault: &Vault) -> Result<(), VaultError> {
+    write_new(path, &vault.data, export_password, &vault.params)
+}
+
+/// Writes a vault file that does not exist yet, protected by `password`.
+fn write_new(
+    path: &Path,
+    data: &VaultData,
+    password: &str,
+    params: &KdfParams,
+) -> Result<(), VaultError> {
     if path.exists() {
         return Err(VaultError::AlreadyExists(path.to_path_buf()));
     }
-    storage::write_atomic(path, &seal(&vault.data, export_password, vault.params)?)
+    let protection = Protection::from_password(password, params)?;
+    storage::write_atomic(path, &seal(data, params, &protection)?)
 }
 
-/// A fresh salt and nonce are made every time the vault is saved.
-fn seal(data: &VaultData, password: &str, params: KdfParams) -> Result<Vec<u8>, VaultError> {
-    params.validate()?;
-    let mut salt = [0u8; SALT_LEN];
-    let mut nonce = [0u8; NONCE_LEN];
-    OsRng.fill_bytes(&mut salt);
-    OsRng.fill_bytes(&mut nonce);
+/// Replaces an existing vault file; see `save` for the version 1 copy.
+fn replace(
+    path: &Path,
+    data: &VaultData,
+    params: &KdfParams,
+    protection: &Protection,
+) -> Result<Option<PathBuf>, VaultError> {
+    let sealed = seal(data, params, protection)?;
+    let legacy_copy = keep_legacy_copy(path)?;
+    storage::write_atomic(path, &sealed)?;
+    Ok(legacy_copy)
+}
+
+/// If `path` holds a version 1 vault, keeps it as `<path>.v1` and returns that path. An existing
+/// `.v1` is never overwritten, so it stays the original. A missing or unreadable `path` is not
+/// an error here: the write that follows reports real problems.
+fn keep_legacy_copy(path: &Path) -> Result<Option<PathBuf>, VaultError> {
+    let Ok(bytes) = std::fs::read(path) else {
+        return Ok(None);
+    };
+    if !format::is_legacy(&bytes) {
+        return Ok(None);
+    }
+    let copy = storage::with_suffix(path, "v1");
+    storage::write_once(&copy, &bytes)?;
+    Ok(Some(copy))
+}
+
+/// A fresh data nonce is made every time the vault is saved.
+fn seal(
+    data: &VaultData,
+    params: &KdfParams,
+    protection: &Protection,
+) -> Result<Vec<u8>, VaultError> {
+    let mut data_nonce = [0u8; NONCE_LEN];
+    OsRng.fill_bytes(&mut data_nonce);
     let header = Header {
-        params,
-        salt,
-        nonce,
+        params: *params,
+        salt: protection.salt,
+        wrap_nonce: protection.wrap_nonce,
+        wrapped_key: protection.wrapped_key,
+        data_nonce,
     }
     .to_bytes();
 
-    let key = crypto::derive_key(password, &salt, &params)?;
     let json =
         Zeroizing::new(serde_json::to_vec(data).map_err(|e| VaultError::Crypto(e.to_string()))?);
     // The header is used as AAD: it is authenticated even though it is not encrypted.
-    let ciphertext = crypto::encrypt(&key, &nonce, &header, &json)?;
+    let ciphertext = crypto::encrypt(&protection.dek, &data_nonce, &header, &json)?;
 
     let mut file = header.to_vec();
     file.extend_from_slice(&ciphertext);
@@ -197,15 +307,46 @@ fn seal(data: &VaultData, password: &str, params: KdfParams) -> Result<Vec<u8>, 
 }
 
 fn unseal(bytes: &[u8], password: &str) -> Result<Vault, VaultError> {
-    let header = Header::parse(bytes)?;
-    let (aad, ciphertext) = bytes.split_at(HEADER_LEN);
-    let key = crypto::derive_key(password, &header.salt, &header.params)?;
-    let json = crypto::decrypt(&key, &header.nonce, aad, ciphertext)?;
-    let data = serde_json::from_slice(&json)
+    match format::parse(bytes)? {
+        Parsed::Current(header) => {
+            let kek = crypto::derive_key(password, &header.salt, &header.params)?;
+            let aad = Header::wrap_aad(&header.params, &header.salt, &header.wrap_nonce);
+            let dek = crypto::unwrap_key(&kek, &header.wrap_nonce, &aad, &header.wrapped_key)?;
+            let (header_bytes, ciphertext) = bytes.split_at(HEADER_LEN);
+            let json = crypto::decrypt(&dek, &header.data_nonce, header_bytes, ciphertext)?;
+            let protection = Protection {
+                dek,
+                salt: header.salt,
+                wrap_nonce: header.wrap_nonce,
+                wrapped_key: header.wrapped_key,
+            };
+            vault_from(&json, header.params, protection, format::VERSION)
+        }
+        Parsed::Legacy(header) => {
+            // Version 1: the derived key encrypted the data directly. It becomes the KEK of a
+            // new data key, so the next save can write version 2 without asking for the password.
+            let kek = crypto::derive_key(password, &header.salt, &header.params)?;
+            let (header_bytes, ciphertext) = bytes.split_at(format::LEGACY_HEADER_LEN);
+            let json = crypto::decrypt(&kek, &header.nonce, header_bytes, ciphertext)?;
+            let protection = Protection::wrap_new_key(&kek, &header.params, header.salt)?;
+            vault_from(&json, header.params, protection, 1)
+        }
+    }
+}
+
+fn vault_from(
+    json: &[u8],
+    params: KdfParams,
+    protection: Protection,
+    file_version: u16,
+) -> Result<Vault, VaultError> {
+    let data = serde_json::from_slice(json)
         .map_err(|_| VaultError::InvalidFormat("vault contents cannot be read"))?;
     Ok(Vault {
-        params: header.params,
+        params,
         data,
+        protection,
+        file_version,
     })
 }
 

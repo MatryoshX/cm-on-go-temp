@@ -2,3 +2,5 @@
 *.ps1 text eol=crlf
 *.rs text eol=lf
 *.md text eol=lf
+*.cmv binary
+*.cmx binary
