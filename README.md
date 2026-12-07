@@ -4,7 +4,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP8, versi 1.1.0** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal `cm ui`, dan pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). CP7.1 dan CP7.2 menyeragamkan penamaan dan bahasa kode dan skrip (lihat "Konvensi bahasa" di bawah). CP8 mengganti format vault ke versi 2: data dienkripsi dengan kunci data acak yang dibungkus kunci turunan master password, sehingga menyimpan tidak lagi menunggu Argon2id dan UI tidak menahan master password. Vault versi 1 tetap terbuka dan di-upgrade otomatis pada penyimpanan pertama (salinan aslinya disimpan sebagai `vault.cmv.v1`).
+**Status saat ini: CP9, versi 1.2.0** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal, pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). CP7.1 dan CP7.2 menyeragamkan penamaan dan bahasa kode dan skrip (lihat "Konvensi bahasa" di bawah). CP8 mengganti format vault ke versi 2: data dienkripsi dengan kunci data acak yang dibungkus kunci turunan master password, sehingga menyimpan tidak lagi menunggu Argon2id dan UI tidak menahan master password. Vault versi 1 tetap terbuka dan di-upgrade otomatis pada penyimpanan pertama (salinan aslinya disimpan sebagai `vault.cmv.v1`). CP9 menjadikan `cm.exe` aplikasi biasa: klik dua kali membuka jendela tanpa terminal, vault baru dibuat dari halaman, menutup jendela menghentikan program, dan satu vault hanya dipakai satu program pada satu waktu (file kunci).
 
 ## Konvensi bahasa
 
@@ -38,11 +38,12 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `scripts/verify-cp7-1.ps1` | Skrip pengecekan CP7.1 (fmt, clippy, tes, penamaan, teks Inggris di program, vault uji) |
 | `scripts/verify-cp7-2.ps1` | Skrip pengecekan CP7.2 (sintaks, ASCII, bahasa, dan sisa teks lama di semua skrip; menjalankan verify-cp0 dan verify-cp1; tanpa mengetik) |
 | `scripts/verify-cp8.ps1` | Skrip pengecekan CP8 (vault baru versi 2, upgrade fixture versi 1 lewat CLI dan API web, `passwd`, simpan di browser tanpa menunggu Argon2id; vault uji) |
+| `scripts/verify-cp9.ps1` | Skrip pengecekan CP9 (buat vault dari halaman, kunci instans, heartbeat, jendela asli: klik dua kali, tutup, matikan paksa, `--clean-profile`; vault uji) |
 | `docs/PANDUAN-HARIAN.md` | Pemakaian sehari-hari dan batasan keamanan yang harus dipahami |
 | `docs/BACKUP-PEMULIHAN.md` | Cara membuat backup dan memulihkan vault |
 | `docs/FLASHDISK-HILANG.md` | Langkah bila flashdisk hilang |
 
-Catatan: skrip `verify-cp0` sampai `verify-cp8` memeriksa versi dengan membandingkan `Cargo.toml`
+Catatan: skrip `verify-cp0` sampai `verify-cp9` memeriksa versi dengan membandingkan `Cargo.toml`
 dan `cm --version`, sehingga tidak perlu diubah setiap kali versi naik.
 
 ## Pemakaian (CP1)
@@ -101,7 +102,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
 ```
 
 Hasilnya di `dist\USB\` (`bin\cm.exe`, `README.txt`, `SHA256.txt`). Salin isinya ke flashdisk;
-folder `vault\` dibuat otomatis oleh `cm init`.
+folder `vault\` dibuat otomatis saat vault pertama dibuat.
 
 Lokasi vault bawaan mengikuti lokasi `cm.exe`, bukan folder kerja: `<folder di atas bin>\vault\vault.cmv`
 (contoh: `E:\bin\cm.exe` memakai `E:\vault\vault.cmv`). `--vault PATH` tetap menggantikannya.
@@ -113,11 +114,11 @@ dengan `dist\USB\bin\cm.exe` (lihat `APPLY.md` CP4).
 ## Pemakaian (CP5)
 
 UI web lokal untuk semua fungsi CP3 (daftar, cari, lihat, tambah, ubah, hapus, ganti master password)
-plus generator. Vault harus sudah ada (`cm init`).
+plus generator.
 
 ```powershell
-cargo run -- ui                        # server di 127.0.0.1 (port acak), browser terbuka otomatis
-cargo run -- ui --no-open              # tanpa membuka browser; alamat lengkap dicetak di terminal
+cargo run -- ui                        # server di 127.0.0.1 (port acak), jendela terbuka otomatis
+cargo run -- ui --no-open              # tanpa membuka jendela; alamat lengkap dicetak di terminal
 cargo run -- --vault D:\x\v.cmv ui     # pakai file vault lain
 ```
 
@@ -145,6 +146,26 @@ Clipboard hanya dikosongkan bila isinya masih password yang disalin. Setelah tig
 memasukkan master password, ada jeda 2 sampai 60 detik; ini hanya mencegah salah ketik berulang,
 bukan pelindung dari penyalinan file vault. File export (`.cmx`) memuat semua password: simpan
 terpisah dari vault. Batasan keamanan tiap fitur dijelaskan di `APPLY.md` CP6.
+
+## Pemakaian (CP9)
+
+Aplikasi tanpa terminal. Di Windows, klik dua kali `cm.exe` (atau jalankan tanpa argumen):
+
+```powershell
+.\bin\cm.exe                        # membuka aplikasi: jendela tanpa tab, tanpa jendela hitam yang tertinggal
+.\bin\cm.exe ui --clean-profile     # jendela dengan profil browser sementara yang kosong (tanpa ekstensimu)
+.\bin\cm.exe --help                 # daftar perintah (bantuan tidak lagi tampil bila tanpa argumen)
+```
+
+- Jendela adalah browser dalam mode aplikasi (`--app=`): Edge dulu, lalu Brave; bila keduanya tidak
+  ada, halaman terbuka sebagai tab di browser bawaan (kecuali `--clean-profile`, yang butuh salah satunya).
+- Bila vault belum ada, halaman menawarkan membuatnya (master password dua kali; komputer diukur dulu
+  untuk parameter Argon2id, beberapa detik). `cm ui` tidak lagi menolak vault yang belum ada.
+- Halaman mengirim sinyal "masih terbuka" tiap 5 detik. Bila sinyal berhenti sekitar 15 detik (jendela
+  ditutup), vault dikunci dan program berhenti. Sinyal itu tidak menunda auto-lock karena tidak aktif.
+- Satu vault, satu program: `cm ui` dan perintah yang menyimpan (`add`, `edit`, `delete`, `import`,
+  `passwd`) mengambil kunci `vault.cmv.lock`. Di Windows kunci itu dipegang sistem operasi dan lepas
+  sendiri bila `cm` mati mendadak. Perintah yang hanya membaca tidak butuh kunci.
 
 ## Format vault (CP8)
 
@@ -174,7 +195,7 @@ biner (`src/main.rs`); tes integrasi hanya memanggil modul `vault` dari pustaka.
 ## Perintah dasar
 
 ```powershell
-cargo run -- --version   # jalankan program (tanpa tambahan apa pun, program mencetak bantuan)
+cargo run -- --version   # jalankan program (tanpa tambahan apa pun, program membuka aplikasi)
 cargo build              # build mode debug
 cargo test               # jalankan tes otomatis
 ```

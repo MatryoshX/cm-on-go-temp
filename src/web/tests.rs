@@ -47,6 +47,22 @@ fn secret_fields_in_markup_are_not_type_password() {
     // back to type="password" if the browser cannot mask through CSS.
     let html = ASSETS[0].2;
     assert!(!html.contains("type=\"password\""));
-    assert!(html.matches("class=\"secret\"").count() >= 5);
+    assert!(html.matches("class=\"secret\"").count() >= 7);
     assert!(ASSETS[2].2.contains("-webkit-text-security"));
+}
+
+#[test]
+fn the_page_sends_its_heartbeat_to_the_path_the_server_answers() {
+    let script = ASSETS[1].2;
+    assert!(script.contains(&format!("\"{PING_PATH}\"")));
+    // The page's interval (5 s) must leave room for missed pings before the server gives up.
+    assert!(script.contains("PING_MS = 5000"));
+    assert!(schedule::HEARTBEAT_TIMEOUT >= Duration::from_secs(10));
+}
+
+#[test]
+fn the_heartbeat_is_not_use_of_the_vault() {
+    let heartbeat = Answer::heartbeat();
+    assert!(heartbeat.ping && !heartbeat.active && !heartbeat.quit);
+    assert_eq!(heartbeat.status, 200);
 }

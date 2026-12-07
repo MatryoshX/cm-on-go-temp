@@ -6,26 +6,44 @@ tidak ada koneksi internet, tidak ada cloud. Data disimpan di vault terenkripsi.
 
 ISI FOLDER INI
   bin\cm.exe    program
-  vault\        tempat vault; dibuat otomatis oleh "cm init". Jangan dihapus.
+  vault\        tempat vault; dibuat otomatis saat vault pertama dibuat. Jangan dihapus.
   README.txt    berkas ini
   SHA256.txt    checksum cm.exe (lihat bagian CHECKSUM)
 
-CARA MEMAKAI
-cm.exe adalah program baris perintah. Jangan diklik dua kali (jendelanya langsung
-menutup). Buka PowerShell di folder ini: di File Explorer klik bilah alamat,
-ketik "powershell", lalu Enter. Setelah itu:
+CARA MEMAKAI: APLIKASI (tanpa terminal)
+Klik dua kali bin\cm.exe. Sebuah jendela hitam boleh berkedip sebentar, lalu jendela
+aplikasi terbuka (memakai Edge atau Brave bila ada, tanpa tab dan bilah alamat).
+- Pertama kali: halaman menawarkan membuat vault. Pilih master password (minimal 12
+  karakter) dan ketik dua kali.
+- Selanjutnya: ketik master password untuk membuka vault.
+- Selesai: klik "Lock and quit". Menutup jendela dengan tombol X juga menghentikan
+  program (sekitar 15 detik kemudian), dan program mengunci sendiri setelah 5 menit
+  tanpa aktivitas.
+- Klik dua kali lagi saat aplikasi sudah terbuka tidak membuka yang kedua; sebuah jendela
+  hitam muncul sebentar dengan pesan "already open". Satu vault hanya boleh dipakai
+  satu program pada satu waktu.
+- File vault\vault.cmv.lock muncul selama program berjalan dan hilang sendiri. Tidak
+  perlu dihapus.
 
-  .\bin\cm.exe init                 buat vault (sekali saja; master password minimal 12 karakter)
+CARA MEMAKAI: TERMINAL (perintah)
+Buka PowerShell di folder ini: di File Explorer klik bilah alamat, ketik "powershell",
+lalu Enter. Setelah itu:
+
+  .\bin\cm.exe init                 buat vault lewat terminal (master password minimal 12 karakter)
   .\bin\cm.exe add bank --generate  tambah entri dengan password acak
   .\bin\cm.exe list                 daftar entri (tanpa password)
   .\bin\cm.exe show bank --reveal   tampilkan password 15 detik, lalu layar dibersihkan
   .\bin\cm.exe show bank --copy     salin ke clipboard; dikosongkan setelah 20 detik
   .\bin\cm.exe show bank --qr       QR code password untuk kamera HP; hilang setelah 30 detik
   .\bin\cm.exe gen --length 16 --group 4   password mudah diketik di HP
-  .\bin\cm.exe ui                   antarmuka web lokal; dikunci otomatis setelah 5 menit tanpa aktivitas
+  .\bin\cm.exe ui                   aplikasi dari terminal (sama seperti klik dua kali)
+  .\bin\cm.exe ui --clean-profile   jendela dengan profil browser kosong (tanpa ekstensimu)
   .\bin\cm.exe export cadangan.cmx  salinan terenkripsi (dengan password export tersendiri)
   .\bin\cm.exe import cadangan.cmx  gabungkan entri dari file export
   .\bin\cm.exe --help               semua perintah
+
+Perintah yang mengubah vault (add, edit, delete, import, passwd) ditolak selama jendela
+aplikasi terbuka; tutup aplikasinya dulu.
 
 Vault selalu dicari di folder "vault" di sebelah folder "bin", di drive mana pun
 flashdisk ini dipasang. Untuk memakai vault di lokasi lain: --vault PATH.
@@ -35,6 +53,9 @@ PENTING
 - Jika flashdisk rusak atau hilang tanpa salinan, data hilang. Salin folder vault\
   (vault.cmv dan vault.cmv.bak) ke tempat aman secara berkala.
 - Program tidak melindungi dari komputer yang terinfeksi keylogger atau malware.
+- Jendela aplikasi adalah jendela browser (Edge atau Brave). Ekstensi browser bisa ikut
+  berjalan di dalamnya; untuk menghindarinya jalankan "cm.exe ui --clean-profile" dari
+  PowerShell. Folder cm-profile-* yang tertinggal di %TEMP% aman dihapus.
 - "show --reveal" dan "--qr" membersihkan layar dengan cls, jadi SELURUH isi jendela terminal
   ikut hilang. Ctrl+C membatalkan pembersihan layar dan clipboard; setelah Ctrl+C, bersihkan sendiri.
 - Jangan menutup jendela PowerShell saat "show --copy" menunggu: clipboard baru dibersihkan

@@ -11,8 +11,10 @@ mod cli;
 mod clipboard;
 mod clock;
 mod generator;
+mod instance_lock;
 mod location;
 mod qr;
+mod shell;
 pub mod vault;
 mod web;
 

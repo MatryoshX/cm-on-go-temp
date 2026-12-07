@@ -5,6 +5,9 @@
 // - The page (HTML/CSS/JS) is embedded in cm.exe through `include_str!`; there are no external
 //   sources.
 // - Every API call must pass `Guard` (Host, Origin, token) and is then forwarded to `Session`.
+// - CP9: the window itself is opened by `shell`; the page sends a heartbeat (`/api/ping`) and the
+//   server stops when it stops coming (see `schedule`). Only one server can use a vault at a
+//   time (`InstanceLock`).
 //
 // Rust concepts that appear here: `include_str!` (inserts a file's contents at compile time),
 // iterators (`incoming_requests`), `Option`/`let ... else` for early rejection, and `&mut` for
@@ -12,20 +15,26 @@
 
 mod api;
 mod guard;
+mod schedule;
 
 use crate::clipboard::Clipboard;
+use crate::instance_lock::InstanceLock;
+use crate::shell;
 use api::Session;
 use guard::{Denied, Guard, TOKEN_HEADER};
+use schedule::Schedule;
 use serde_json::json;
 use std::io::{Cursor, Read};
 use std::path::PathBuf;
-use std::process::Command;
 use std::time::{Duration, Instant};
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 use zeroize::Zeroizing;
 
 const MAX_BODY_BYTES: usize = 64 * 1024;
 const JSON: &str = "application/json";
+
+/// The page's heartbeat. It is answered before the session sees it and never counts as activity.
+const PING_PATH: &str = "/api/ping";
 
 /// Pages served without a token (their content is not secret): address, content type, content.
 const ASSETS: [(&str, &str, &str); 3] = [
@@ -62,6 +71,8 @@ const SECURITY_HEADERS: [(&str, &str); 4] = [
 /// Settings for `cm ui`.
 pub struct Options {
     pub open_browser: bool,
+    /// Open the window with a temporary, empty browser profile.
+    pub clean_profile: bool,
     /// With no authorized API call for this long, the vault is locked and the server stops.
     pub idle: Duration,
     /// How long before a copied password is cleared from the clipboard.
@@ -75,6 +86,8 @@ struct Answer {
     quit: bool,
     /// An API request with the right token; only this postpones the idle lock.
     active: bool,
+    /// A heartbeat from the page.
+    ping: bool,
 }
 
 impl Answer {
@@ -85,12 +98,27 @@ impl Answer {
             body: json!({ "error": message }).to_string(),
             quit: false,
             active: false,
+            ping: false,
+        }
+    }
+
+    fn heartbeat() -> Self {
+        Self {
+            status: 200,
+            content_type: JSON,
+            body: json!({}).to_string(),
+            quit: false,
+            active: false,
+            ping: true,
         }
     }
 }
 
-/// Runs the server until the user presses "Lock and quit" or the idle time runs out.
+/// Runs the server until the user presses "Lock and quit", the window is closed, or the idle
+/// time runs out. The vault does not have to exist yet: the page offers to create it.
 pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
+    // Held until the server stops, so no other cm saves to this vault in the meantime.
+    let _lock = InstanceLock::acquire(&vault_path)?;
     let server =
         Server::http("127.0.0.1:0").map_err(|e| format!("could not start the server: {e}"))?;
     let port = server
@@ -106,40 +134,54 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
     );
 
     println!("UI server running at http://127.0.0.1:{port}/ (from this computer only).");
-    // The address contains the session token; it is only printed if the browser is not opened
-    // automatically.
-    if options.open_browser && launch_browser(&guard.start_url()) {
-        println!("Browser opened.");
+    // The address contains the session token; it is only printed if no window was opened.
+    let window = if options.open_browser {
+        shell::open(&guard.start_url(), options.clean_profile)
+    } else {
+        None
+    };
+    if window.is_some() {
+        println!("Window opened.");
     } else {
         println!("Open this address in a browser:\n  {}", guard.start_url());
+        if options.clean_profile {
+            println!("No Edge or Brave was found, so a clean profile is not possible.");
+        }
     }
     println!("Stop it with the \"Lock and quit\" button on the page (or Ctrl+C).");
+    println!(
+        "Closing the window also stops it (after about {} seconds).",
+        schedule::HEARTBEAT_TIMEOUT.as_secs()
+    );
     println!(
         "Locks and stops automatically after {} minute(s) without activity.",
         options.idle.as_secs() / 60
     );
 
     // One thread: `recv_timeout` waits for a request at most until the next scheduled event
-    // (the clipboard must be cleared, or the idle time runs out).
-    let mut last_activity = Instant::now();
+    // (the clipboard must be cleared, the idle time runs out, or the heartbeat is missing).
+    let mut schedule = Schedule::new(options.idle, Instant::now());
     loop {
         let now = Instant::now();
         session.tick(now);
-        let idle_deadline = last_activity + options.idle;
-        if now >= idle_deadline {
-            println!("No activity: vault locked and server stopped.");
+        if let Some(reason) = schedule.stop_reason(now) {
+            println!("{reason}");
             break;
         }
-        let wake = session
-            .clipboard_due()
-            .map_or(idle_deadline, |due| due.min(idle_deadline));
+        let wait = schedule
+            .wake_at(session.clipboard_due())
+            .saturating_duration_since(now);
         let request = server
-            .recv_timeout(wake.saturating_duration_since(now))
+            .recv_timeout(wait)
             .map_err(|e| format!("the server stopped unexpectedly: {e}"))?;
         if let Some(request) = request {
             let outcome = respond(&guard, &mut session, request);
+            let now = Instant::now();
             if outcome.active {
-                last_activity = Instant::now();
+                schedule.note_activity(now);
+            }
+            if outcome.ping {
+                schedule.note_ping(now);
             }
             if outcome.quit {
                 println!("Vault locked and server stopped.");
@@ -151,21 +193,11 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
     Ok(())
 }
 
-/// Opens the address in the default Windows browser. `rundll32` takes the address as an
-/// argument (not through a shell), so it needs no extra library and has no command injection
-/// risk.
-fn launch_browser(url: &str) -> bool {
-    cfg!(windows)
-        && Command::new("rundll32")
-            .args(["url.dll,FileProtocolHandler", url])
-            .spawn()
-            .is_ok()
-}
-
 /// What the server loop needs to know after one request has been answered.
 struct Outcome {
     quit: bool,
     active: bool,
+    ping: bool,
 }
 
 /// Answers one request.
@@ -190,6 +222,7 @@ fn respond(guard: &Guard, session: &mut Session, mut request: Request) -> Outcom
     Outcome {
         quit: answer.quit,
         active: answer.active,
+        ping: answer.ping,
     }
 }
 
@@ -215,6 +248,7 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
                     body: body.to_string(),
                     quit: false,
                     active: false,
+                    ping: false,
                 },
             );
     }
@@ -224,6 +258,9 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
 
     if let Err(denied) = guard.check_token(header_value(request, TOKEN_HEADER)) {
         return denied_answer(&denied);
+    }
+    if path == PING_PATH {
+        return Answer::heartbeat();
     }
     let Some(body) = read_body(request) else {
         return Answer::error(413, "request too large");
@@ -235,6 +272,7 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
         body: reply.body.to_string(),
         quit: reply.quit,
         active: true,
+        ping: false,
     }
 }
 

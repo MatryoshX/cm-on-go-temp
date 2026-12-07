@@ -11,10 +11,18 @@
 
 <main id="unlock-view">
   <h1>cm</h1>
-  <p>Enter the master password to unlock the vault.</p>
-  <form id="unlock-form">
-    <input id="master" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required autofocus>
-    <button id="unlock-button">Unlock</button>
+  <div id="unlock-panel">
+    <p>Enter the master password to unlock the vault.</p>
+    <form id="unlock-form">
+      <input id="master" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required autofocus>
+      <button id="unlock-button">Unlock</button>
+    </form>
+  </div>
+  <form id="create-form" hidden>
+    <p>No vault was found next to this program. Choose a master password of at least 12 characters. If it is forgotten, the vault cannot be recovered.</p>
+    <label>Master password <input id="c-master" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+    <label>Repeat the master password <input id="c-repeat" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+    <button id="create-button">Create vault</button>
   </form>
   <p id="unlock-error" class="error" role="alert"></p>
 </main>

@@ -327,3 +327,51 @@ fn repeated_wrong_passwords_give_429_during_the_delay() {
     assert!(reply.body["error"].as_str().unwrap().contains("seconds"));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn status_tells_whether_a_vault_exists() {
+    let dir = scratch_dir("api-status");
+    let path = dir.join("vault.cmv");
+    let mut session = new_session(path.clone()).0;
+    assert_eq!(
+        call(&mut session, "/api/status", json!({})).body["exists"],
+        false
+    );
+    vault::create(&path, MASTER, FAST).unwrap();
+    assert_eq!(
+        call(&mut session, "/api/status", json!({})).body["exists"],
+        true
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_new_vault_is_created_from_the_page_and_opened() {
+    let dir = scratch_dir("api-create");
+    // The folder does not exist yet either, as on a fresh USB stick.
+    let path = dir.join("vault").join("vault.cmv");
+    let mut session = new_session(path.clone()).0;
+    session.unlock_target = Duration::from_millis(1);
+
+    let short = call(&mut session, "/api/create", json!({ "password": "short" }));
+    assert_eq!(short.status, 400);
+    assert!(!path.exists());
+
+    let reply = call(&mut session, "/api/create", json!({ "password": MASTER }));
+    assert_eq!(reply.status, 200);
+    assert_eq!(reply.body["count"], 0);
+    assert_eq!(reply.body["idle_seconds"], 300);
+    assert!(!reply.body.to_string().contains(MASTER));
+
+    // The vault is open already, and what is added is saved with the same master password.
+    assert_eq!(add(&mut session, "bank", "secret-one").status, 200);
+    let on_disk = vault::open(&path, MASTER).unwrap();
+    assert_eq!(on_disk.data.entries.len(), 1);
+    assert_eq!(on_disk.file_version(), vault::FORMAT_VERSION);
+
+    // An existing vault is never replaced.
+    let again = call(&mut session, "/api/create", json!({ "password": MASTER }));
+    assert_eq!(again.status, 409);
+    assert_eq!(vault::open(&path, MASTER).unwrap().data.entries.len(), 1);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

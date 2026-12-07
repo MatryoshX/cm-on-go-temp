@@ -75,9 +75,11 @@ fn vault_commands_without_a_vault_are_rejected_before_the_prompt() {
         &["list"],
         &["show", "x"],
         &["search", "x"],
+        &["add", "x", "--generate"],
+        &["edit", "x", "--generate"],
+        &["delete", "x", "--yes"],
         &["passwd"],
         &["export", "copy.cmx"],
-        &["ui", "--no-open"],
     ] {
         let mut args = vec!["--vault", missing];
         args.extend_from_slice(command);
@@ -108,4 +110,29 @@ fn init_and_export_do_not_overwrite_existing_files() {
         "file already exists",
     );
     assert_eq!(fs::read(&existing).unwrap(), b"user's own");
+}
+
+// Where a leftover lock file counts as "held" (not Windows, see instance_lock.rs), a command
+// that saves must be refused before the password prompt. On Windows a lock is only held by a
+// running cm; the checks in scripts\verify-cp9.ps1 cover that.
+#[cfg(not(windows))]
+#[test]
+fn commands_that_save_are_refused_while_the_vault_is_locked() {
+    let scratch = Scratch::new("locked");
+    let path = scratch.path("vault.cmv");
+    vault::create(&path, MASTER, FAST).unwrap();
+    fs::write(scratch.path("vault.cmv.lock"), b"").unwrap();
+    let vault_arg = path.to_str().unwrap();
+
+    for command in [
+        &["add", "x", "--generate"][..],
+        &["edit", "x", "--generate"],
+        &["delete", "x", "--yes"],
+        &["passwd"],
+        &["import", vault_arg],
+    ] {
+        let mut args = vec!["--vault", vault_arg];
+        args.extend_from_slice(command);
+        assert_rejected(&args, "already open");
+    }
 }

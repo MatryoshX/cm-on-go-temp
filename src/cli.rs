@@ -9,6 +9,8 @@
 //      automatically; `export` and `import` for encrypted copies; a delay after wrong passwords.
 // CP8: a version 1 vault is upgraded to format version 2 by the first command that saves it;
 //      the command prints a notice.
+// CP9: `cm` without arguments (a double-click) starts the application window without a console;
+//      commands that save to the vault take the instance lock (see instance_lock.rs).
 //
 // Rust concepts that appear here:
 // - `#[derive(...)]` : asks Rust to generate code automatically (here for reading arguments).
@@ -21,8 +23,10 @@
 use crate::clipboard::Clipboard;
 use crate::clock;
 use crate::generator::{self, Config};
+use crate::instance_lock::InstanceLock;
 use crate::location;
 use crate::qr;
+use crate::shell;
 use crate::vault::{self, Changes, Entry, KdfParams, Vault, VaultData, MIN_MASTER_PASSWORD_CHARS};
 use crate::web;
 use clap::{Args, Parser, Subcommand};
@@ -41,11 +45,15 @@ const REVEAL_SECONDS: u64 = 15;
 const QR_SECONDS: u64 = 30;
 const COPY_SECONDS: u64 = 20;
 
+// A double-click that fails closes its console window with the program; this keeps the error
+// readable for a moment.
+const ERROR_PAUSE: Duration = Duration::from_secs(3);
+
 #[derive(Parser)]
 #[command(
     name = "cm",
     version,
-    about = "Portable credential manager",
+    about = "Portable credential manager (run without arguments to open the application window)",
     arg_required_else_help = true
 )]
 struct Cli {
@@ -80,7 +88,7 @@ enum Command {
     Delete(DeleteArgs),
     /// Change the master password
     Passwd,
-    /// Run the local web UI on 127.0.0.1 and open it in the browser
+    /// Run the local web UI on 127.0.0.1 and open it in a window (also creates a missing vault)
     Ui(UiArgs),
     /// Save an encrypted copy of the vault to another file (with its own export password)
     Export(ExportArgs),
@@ -135,9 +143,13 @@ struct InitArgs {
 
 #[derive(Args)]
 struct UiArgs {
-    /// Do not open the browser; the full address is printed in the terminal
+    /// Do not open a window; the full address is printed in the terminal
     #[arg(long)]
     no_open: bool,
+    /// Open the window with a temporary, empty browser profile (none of your browser's
+    /// extensions or saved data are loaded; the profile is deleted afterwards)
+    #[arg(long, conflicts_with = "no_open")]
+    clean_profile: bool,
     /// Minutes without activity before the vault is locked and the server stops
     #[arg(long, value_name = "MINUTES", default_value_t = 5, value_parser = clap::value_parser!(u64).range(1..=120))]
     idle_minutes: u64,
@@ -252,11 +264,30 @@ struct DeleteArgs {
 }
 
 pub fn run() -> ExitCode {
-    let cli = Cli::parse();
+    // `cm` alone (a double-click on cm.exe) opens the application; clap would print the help.
+    let bare = std::env::args_os().len() == 1;
     // `gen` and `pin` do not use the vault, so a failure to determine its location is only
     // reported by the commands that need it.
+    let result = if bare {
+        location::default_vault_path().and_then(|path| run_app(&path))
+    } else {
+        run_command(Cli::parse())
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("Error: {message}");
+            if bare {
+                thread::sleep(ERROR_PAUSE);
+            }
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run_command(cli: Cli) -> Result<(), String> {
     let vault = cli.vault.map_or_else(location::default_vault_path, Ok);
-    let result = match cli.command {
+    match cli.command {
         Command::Gen(args) => run_gen(&args),
         Command::Pin(args) => run_pin(&args),
         Command::Init(args) => vault.and_then(|path| run_init(&path, &args)),
@@ -271,14 +302,16 @@ pub fn run() -> ExitCode {
         Command::Ui(args) => vault.and_then(|path| run_ui(path, &args)),
         Command::Export(args) => vault.and_then(|path| run_export(&path, &args)),
         Command::Import(args) => vault.and_then(|path| run_import(&path, &args)),
-    };
-    match result {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(message) => {
-            eprintln!("Error: {message}");
-            ExitCode::FAILURE
-        }
     }
+}
+
+/// Starts the application: this program again as `cm ui`, without a console window, so the
+/// window that is left is the application's own. The vault lock is checked first (and released
+/// again at once), so a second double-click says why nothing opened instead of failing out of
+/// sight in the hidden process.
+fn run_app(vault_path: &Path) -> Result<(), String> {
+    InstanceLock::acquire(vault_path)?;
+    shell::spawn_hidden(&["ui".into()])
 }
 
 fn check_count(count: usize) -> Result<(), String> {
@@ -457,11 +490,15 @@ fn report_upgrade(legacy_copy: Option<PathBuf>) {
 }
 
 /// Opens the vault, runs `change` on its contents, then saves and prints its message.
-/// If `change` fails, the vault file is not touched.
+/// If `change` fails, the vault file is not touched. The instance lock is taken before the
+/// password prompt and kept until the save is done, so an open window and this command cannot
+/// overwrite each other's changes.
 fn modify_vault(
     vault_path: &Path,
     change: impl FnOnce(&mut VaultData) -> Result<String, String>,
 ) -> Result<(), String> {
+    ensure_vault_exists(vault_path)?;
+    let _lock = InstanceLock::acquire(vault_path)?;
     let (mut vault, _) = open_vault(vault_path, MASTER_PROMPT)?;
     let message = change(&mut vault.data)?;
     report_upgrade(vault::save(vault_path, &vault)?);
@@ -701,6 +738,8 @@ fn run_search(vault_path: &Path, args: &SearchArgs) -> Result<(), String> {
 }
 
 fn run_passwd(vault_path: &Path) -> Result<(), String> {
+    ensure_vault_exists(vault_path)?;
+    let _lock = InstanceLock::acquire(vault_path)?;
     let (mut vault, old_password) = open_vault(vault_path, "Old master password: ")?;
     let new_password = read_new_password("New master password", MIN_MASTER_PASSWORD_CHARS)?;
     if *new_password == *old_password {
@@ -716,12 +755,12 @@ fn run_passwd(vault_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The vault must already exist; the master password is entered on the web page, not in the
-/// terminal.
+/// The vault does not have to exist: the page offers to create it. The master password is
+/// entered on the web page, not in the terminal.
 fn run_ui(vault_path: PathBuf, args: &UiArgs) -> Result<(), String> {
-    ensure_vault_exists(&vault_path)?;
     let options = web::Options {
         open_browser: !args.no_open,
+        clean_profile: args.clean_profile,
         idle: Duration::from_secs(args.idle_minutes * 60),
         clear_after: Duration::from_secs(args.clear_seconds),
     };

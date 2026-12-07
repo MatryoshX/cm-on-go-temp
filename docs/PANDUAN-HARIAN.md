@@ -4,25 +4,38 @@ Panduan singkat memakai `cm` sehari-hari. Untuk cadangan dan pemulihan lihat
 `BACKUP-PEMULIHAN.md`; bila flashdisk hilang lihat `FLASHDISK-HILANG.md`.
 
 Catatan bahasa: panduan ini berbahasa Indonesia, tetapi teks yang ditampilkan program (pesan,
-teks bantuan `--help`, dan halaman web `cm ui`) berbahasa Inggris. Kutipan pesan di bawah
+teks bantuan `--help`, dan halaman web aplikasi) berbahasa Inggris. Kutipan pesan di bawah
 ditulis sebagaimana tampil di layar.
 
-## Membuka program
+## Dua cara memakai `cm`
 
-`cm.exe` adalah program baris perintah; jangan diklik dua kali. Di File Explorer buka folder
-flashdisk, klik bilah alamat, ketik `powershell`, lalu Enter. Semua perintah di bawah dijalankan
-dari folder itu (awalan `.\bin\`).
+**1. Aplikasi (cara biasa).** Klik dua kali `bin\cm.exe` di flashdisk. Jendela hitam boleh
+berkedip sebentar, lalu jendela aplikasi terbuka (Edge atau Brave dalam mode aplikasi, tanpa tab
+dan bilah alamat; bila keduanya tidak ada, halaman terbuka sebagai tab di browser bawaan).
 
-Pertama kali saja, buat vault dengan `cm.exe` yang ada di flashdisk (bukan build percobaan):
+- Pertama kali, halaman menawarkan membuat vault: pilih master password (minimal 12 karakter,
+  kalimat panjang yang kamu ingat, jangan dipakai di tempat lain, jangan ditulis di flashdisk
+  yang sama) dan ketik dua kali. Membuat vault butuh beberapa detik karena komputer diukur
+  dulu untuk menentukan kekuatan Argon2id.
+- Selanjutnya halaman meminta master password untuk membuka vault.
+- Selesai? Klik **Lock and quit**. Menutup jendela dengan tombol X juga menghentikan program
+  sekitar 15 detik kemudian, dan program mengunci sendiri setelah 5 menit tanpa aktivitas.
+- Klik dua kali lagi saat aplikasi sudah terbuka tidak membuka yang kedua: sebuah jendela hitam
+  muncul sekitar 3 detik dengan pesan "the vault is already open in another cm window or
+  command". Satu vault hanya boleh dipakai satu program pada satu waktu, supaya dua program
+  tidak saling menimpa perubahan.
+
+**2. Terminal (perintah).** Di File Explorer buka folder flashdisk, klik bilah alamat, ketik
+`powershell`, lalu Enter. Semua perintah di bawah dijalankan dari folder itu (awalan `.\bin\`).
+`.\bin\cm.exe --help` menampilkan semua perintah; `cm.exe` tanpa argumen membuka aplikasi.
+
+Vault juga bisa dibuat dari terminal dengan `cm.exe` yang ada di flashdisk (bukan build percobaan):
 
 ```powershell
 .\bin\cm.exe init
 ```
 
-Master password minimal 12 karakter. Pilih kalimat panjang yang kamu ingat, jangan dipakai di
-tempat lain, dan jangan ditulis di flashdisk yang sama.
-
-## Pekerjaan sehari-hari
+## Pekerjaan sehari-hari lewat terminal
 
 | Keperluan | Perintah |
 |---|---|
@@ -35,21 +48,26 @@ tempat lain, dan jangan ditulis di flashdisk yang sama.
 | Pindah ke HP lewat kamera | `.\bin\cm.exe show bank --qr` |
 | Ketik manual di HP | `.\bin\cm.exe show bank --reveal --group 4` |
 | Password baru yang mudah diketik | `.\bin\cm.exe gen --length 16 --group 4 --no-ambiguous` |
-| Antarmuka web lokal | `.\bin\cm.exe ui` |
+| Aplikasi dari terminal | `.\bin\cm.exe ui` |
+| Aplikasi dengan profil browser kosong | `.\bin\cm.exe ui --clean-profile` |
 | Ganti master password | `.\bin\cm.exe passwd` |
 
-Antarmuka web (`cm ui`) hanya terbuka dari komputer ini, dikunci otomatis setelah 5 menit tanpa
-aktivitas, dan berhenti sendiri. Selesai? Klik **Lock and quit**.
+Perintah yang mengubah vault (`add`, `edit`, `delete`, `import`, `passwd`) ditolak selama aplikasi
+terbuka; tutup aplikasinya dulu. Perintah yang hanya membaca (`list`, `show`, `search`, `check`)
+tetap bisa dipakai.
 
 ## Kebiasaan yang disarankan
 
 - Salin folder `vault\` ke tempat lain setiap selesai menambah atau mengubah entri penting
   (lihat `BACKUP-PEMULIHAN.md`).
-- Cabut flashdisk lewat "Safely Remove" setelah semua jendela `cm` ditutup.
+- Cabut flashdisk lewat "Safely Remove" setelah aplikasi ditutup dan semua jendela `cm` selesai.
 - Setelah memakai `--copy`, biarkan jendela terbuka sampai muncul "Clipboard cleared".
 - Perhatikan pesan error: "wrong master password, or the vault file is corrupt/modified" sengaja
   sama untuk kedua kemungkinan, karena secara kriptografis keduanya tidak bisa dibedakan.
 - Pertanyaan konfirmasi (misalnya saat `delete`) dijawab dengan mengetik `yes`, lalu Enter.
+- File `vault.cmv.lock` di folder `vault\` hanya ada selama `cm` berjalan dan hilang sendiri.
+  Jangan dihapus saat aplikasi terbuka. Bila `cm` mati mendadak, Windows melepas kuncinya
+  sendiri; berkasnya boleh dihapus tetapi tidak perlu.
 
 ## Yang TIDAK dilindungi (batasan yang harus dipahami)
 
@@ -58,6 +76,15 @@ aktivitas, dan berhenti sendiri. Selesai? Klik **Lock and quit**.
 - **Orang yang mengintip layar** saat password ditampilkan, termasuk kamera di belakangmu.
 - **Master password yang lemah.** Orang yang memegang salinan file vault bisa menebaknya tanpa
   batas di komputernya sendiri; hanya Argon2id dan master password yang kuat yang menghalangi.
+- **Jendela aplikasi adalah jendela browser.** Data halaman ada di proses browser, dan string
+  JavaScript di sana tidak bisa ditimpa nol. Ekstensi browsermu (misalnya pengelola password
+  atau ekstensi yang membaca isi halaman) bisa ikut berjalan di jendela itu, karena jendela
+  memakai profil browsermu. Untuk jendela tanpa ekstensi, jalankan `.\bin\cm.exe ui --clean-profile`
+  (profil sementara yang kosong, dihapus setelah selesai; butuh Edge atau Brave). Folder
+  `cm-profile-*` di `%TEMP%` yang tertinggal aman dihapus.
+- **Jendela yang diminimalkan lama.** Browser memperlambat timer jendela yang tersembunyi; bila
+  itu membuat sinyal "jendela masih terbuka" terlambat lebih dari sekitar 15 detik, program
+  berhenti dan mengunci vault. Tidak ada data yang hilang; buka lagi dengan klik dua kali.
 - **Jeda setelah password salah** (2 sampai 60 detik mulai kesalahan ketiga) hanya mencegah salah
   ketik berulang di program ini. Ia tidak menghalangi penyalinan file vault, dan catatannya
   (`vault.cmv.fail`) bisa dihapus siapa pun yang bisa menulis di flashdisk.

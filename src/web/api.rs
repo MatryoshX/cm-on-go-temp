@@ -5,9 +5,9 @@
 // The vault logic (add/edit/delete/search) uses the same `VaultData` functions as the CLI.
 //
 // About secrets:
-// - The master password is only used to open the vault (and to check it again before changing
-//   it); it is not kept. The open vault holds the random data key, so saving needs neither the
-//   password nor a new Argon2id run (vault format version 2).
+// - The master password is only used to open or create the vault (and to check it again before
+//   changing it); it is not kept. The open vault holds the random data key, so saving needs
+//   neither the password nor a new Argon2id run (vault format version 2).
 // - Entry lists and details never contain the password; the password only leaves through
 //   `/api/password`, on explicit request.
 // - Error messages never contain the request content (serde messages can include the value).
@@ -23,6 +23,9 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
+
+/// The unlock time a new vault is calibrated for (the same default as `cm init`).
+const UNLOCK_TARGET: Duration = Duration::from_millis(1000);
 
 /// The answer to one API call. `quit` means the server must stop after answering.
 pub struct Reply {
@@ -54,7 +57,7 @@ impl From<VaultError> for ApiError {
         let status = match e {
             VaultError::WrongPasswordOrCorrupt => 401,
             VaultError::EntryNotFound(_) => 404,
-            VaultError::EntryExists(_) => 409,
+            VaultError::EntryExists(_) | VaultError::AlreadyExists(_) => 409,
             VaultError::InvalidEntry(_) => 400,
             VaultError::TooManyAttempts(_) => 429,
             _ => 500,
@@ -81,10 +84,13 @@ pub struct Session {
     unlocked: Option<Vault>,
     clipboard: Clipboard,
     idle: Duration,
+    /// How long opening a newly created vault should take (tests make it tiny).
+    unlock_target: Duration,
 }
 
+/// The master password, for unlocking an existing vault or creating a new one.
 #[derive(Deserialize)]
-struct UnlockRequest {
+struct PasswordRequest {
     password: String,
 }
 
@@ -162,6 +168,7 @@ impl Session {
             unlocked: None,
             clipboard,
             idle,
+            unlock_target: UNLOCK_TARGET,
         }
     }
 
@@ -199,6 +206,8 @@ impl Session {
 
     fn dispatch(&mut self, endpoint: &str, body: &[u8]) -> Result<Value, ApiError> {
         match endpoint {
+            "/api/status" => Ok(json!({ "exists": self.path.exists() })),
+            "/api/create" => self.create_vault(parse(body)?),
             "/api/unlock" => self.unlock(parse(body)?),
             "/api/generate" => generate(&parse(body)?),
             "/api/quit" => {
@@ -250,12 +259,35 @@ impl Session {
         self.unlocked.as_ref().ok_or_else(ApiError::locked)
     }
 
-    fn unlock(&mut self, request: UnlockRequest) -> Result<Value, ApiError> {
-        let password = Zeroizing::new(request.password);
-        let vault = vault::open_throttled(&self.path, &password)?;
+    fn unlock(&mut self, request: PasswordRequest) -> Result<Value, ApiError> {
+        self.open_with(&Zeroizing::new(request.password))
+    }
+
+    /// Opens the vault file with `password` and keeps it open for this session.
+    fn open_with(&mut self, password: &str) -> Result<Value, ApiError> {
+        let vault = vault::open_throttled(&self.path, password)?;
         let count = vault.data.entries.len();
         self.unlocked = Some(vault);
         Ok(json!({ "count": count, "idle_seconds": self.idle.as_secs() }))
+    }
+
+    /// Creates the vault when there is none yet (the page asks for the password twice), with
+    /// Argon2id parameters measured on this computer, and opens it. Like `cm init`, this should
+    /// run in the release build: the measurement reflects the speed of the running program.
+    fn create_vault(&mut self, request: PasswordRequest) -> Result<Value, ApiError> {
+        let password = Zeroizing::new(request.password);
+        if password.chars().count() < MIN_MASTER_PASSWORD_CHARS {
+            return Err(ApiError::new(
+                400,
+                &format!("master password must be at least {MIN_MASTER_PASSWORD_CHARS} characters"),
+            ));
+        }
+        if self.path.exists() {
+            return Err(ApiError::new(409, "a vault already exists"));
+        }
+        let params = vault::calibrate(self.unlock_target)?;
+        vault::create(&self.path, &password, params)?;
+        self.open_with(&password)
     }
 
     /// Copies to this computer's clipboard through the server (not through the browser), so it

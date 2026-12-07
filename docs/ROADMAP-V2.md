@@ -148,8 +148,8 @@ Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan r
 |---|---|---|---|
 | CP7.1 | Selesai (diverifikasi pemilik di Windows 11) | cp7.1 | 2026-12-04 |
 | CP7.2 | Selesai (diverifikasi pemilik di Windows 11) | cp7.2 | 2026-12-05 |
-| CP8 | Paket dikirim (menunggu verifikasi pemilik di Windows 11) | - | - |
-| CP9 | Direncanakan | - | - |
+| CP8 | Selesai (diverifikasi pemilik di Windows 11) | cp8 | 2026-12-06 |
+| CP9 | Paket dikirim (menunggu verifikasi pemilik di Windows 11) | - | - |
 | CP10 | Direncanakan | - | - |
 | CP11 | Direncanakan | - | - |
 | CP12 | Direncanakan | - | - |
@@ -270,6 +270,38 @@ lewat internet karena melanggar aturan 4), opsi bahasa Indonesia untuk UI web da
   modul pengganti (clipboard, QR, generator, server HTTP). BELUM diuji: tes unit `cli` dan `api`
   yang tidak berubah, seluruh proyek sekaligus, dan `verify-cp8.ps1` di Windows; itulah yang
   diverifikasi pemilik.
+- 2026-12-06, verifikasi CP8: diverifikasi pemilik di Windows 11; commit af1eead, tag `cp8`, sudah
+  di-push. Mulai CP9, tanggal verifikasi di pelacak = tanggal commit ke GitHub.
+- 2026-12-06, CP9 (versi 1.2.0; cakupan CP tidak berubah): (1) Opsi `--profil-bersih` di bagian 6
+  bernama `--clean-profile` mengikuti aturan 10. (2) File kunci memakai kunci eksklusif Windows
+  (`share_mode(0)` lewat `std`, tanpa `unsafe`), bukan nomor proses: Windows melepasnya sendiri
+  bila `cm` mati, jadi tidak ada kunci basi dan tidak perlu menunggu. `forbid(unsafe_code)` tidak
+  berubah; pilihan yang lebih akurat dipertimbangkan setelah CP13. Di Linux (tes) berkas yang
+  tertinggal dianggap kunci; Windows satu-satunya target. (3) Heartbeat `/api/ping` dijawab
+  sebelum sesi dan tidak menunda auto-lock; server berhenti 15 detik setelah ping terakhir, dan
+  baru berlaku setelah ping pertama (jadi `--no-open` hanya terkena batas idle). Risiko yang
+  diuji di Windows: browser memperlambat timer jendela yang diminimalkan lama (langkah K6 di
+  `verify-cp9.ps1`); bila terjadi, diperbaiki sebagai CP9.1. (4) `cm` tanpa argumen kini membuka
+  aplikasi (bantuan lewat `--help`); `cm ui` menerima vault yang belum ada. (5) Jendela memakai
+  profil browser pemilik secara bawaan (ekstensi bisa ikut berjalan); `--clean-profile` untuk
+  profil sementara. (6) Perubahan kecil: pesan halaman "Close this tab" menjadi "Close this
+  window"; teks catatan di skrip verifikasi lama (misalnya W8) menyebut "No activity", padahal
+  menutup jendela kini menghasilkan "The window was closed" setelah sekitar 15 detik.
+  Tidak ada perubahan dependensi, format vault, atau profil release. Ukuran: sekitar 440 baris
+  efektif di luar tes dan dokumen (perkiraan 480). Diuji di sandbox Linux (Rust 1.85): seluruh
+  kode CP9 dikompilasi bersama modul lain, `clippy -D warnings` bersih untuk berkas CP9 (satu
+  peringatan `format_collect` di `guard.rs` yang tidak diubah muncul di clippy 1.85 sandbox),
+  50 tes unit yang relevan (modul baru, `web/api`, `web/tests`) dan 6 tes integrasi `tests/cli.rs`
+  lulus, dan server sungguhan diuji dari luar: buat vault lewat API, kunci menolak server kedua dan
+  `cm add`, heartbeat menghentikan server (15 detik) dengan pesan dan kunci dihapus. BELUM diuji:
+  seluruh suite proyek sekaligus (hanya modul yang berubah; tes `vault`, `clipboard`, `generator`,
+  `qr`, `clock`, `location`, `guard`, `throttle`, `cli` lain tidak dijalankan di sandbox), cabang
+  `cfg(windows)` (`share_mode`, `CREATE_NO_WINDOW`, pencarian Edge/Brave, jendela `--app=`,
+  `--clean-profile`), dan `verify-cp9.ps1`; itulah yang diverifikasi pemilik. Setelah verifikasi pertama (2026-12-06): satu tes diperbaiki (tes menghapus folder selagi kunci
+  dipegang; Windows menolak), pesan "already open" kini dicetak sebelum jeda 3 detik, K6 dirancang
+  ulang (batas tidak aktif 15 menit, karena bawaan 5 menit lebih pendek dari waktu minimalkan), dan
+  `--clean-profile` menambahkan `--disable-sync` dan `--disable-extensions` setelah Edge menawarkan
+  masuk otomatis dengan akun Windows di profil sementara (efeknya diuji ulang di K7).
 
 ## 9. Pertimbangan masa depan: WebView vs native (tidak dijadwalkan)
 

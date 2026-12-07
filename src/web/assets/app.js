@@ -6,6 +6,7 @@ const MASK = "********";
 const REVEAL_MS = 15000; // a password stays visible at most this long, then hides itself
 const QR_MS = 30000; // the QR stays visible at most this long
 const QUIET = 4; // QR quiet zone (in modules)
+const PING_MS = 5000; // heartbeat: the server stops when it stays silent for about 15 seconds
 
 // Secret fields are text inputs masked by CSS (-webkit-text-security), not type="password":
 // browsers only offer to save a password from a field of type password. A browser cannot be
@@ -38,6 +39,7 @@ let revealed = false;
 let generated = "";
 let hideTimer = 0;
 let idleTimer = 0;
+let pingTimer = 0;
 let idleMs = 0; // told by the server when the vault is unlocked
 
 async function api(path, body = {}) {
@@ -50,7 +52,7 @@ async function api(path, body = {}) {
       cache: "no-store",
     });
   } catch {
-    throw new Error("Cannot reach the server. It may have been closed (Lock and quit, or locked because of inactivity).");
+    throw new Error("Cannot reach the server. It may have been closed (Lock and quit, locked because of inactivity, or the window was closed).");
   }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && data.error === "invalid token") {
@@ -61,6 +63,21 @@ async function api(path, body = {}) {
   return data;
 }
 
+// Tells the server that this window is still open. It is a plain fetch, not api(): a heartbeat
+// is not use of the vault, so it must not postpone the idle lock (here or on the server).
+function ping() {
+  fetch("/api/ping", {
+    method: "POST",
+    headers: { "X-CM-Token": token },
+    cache: "no-store",
+  }).catch(() => {});
+}
+
+function startHeartbeat() {
+  ping();
+  pingTimer = setInterval(ping, PING_MS);
+}
+
 // The page clears itself when there has been no call to the server for a long time; the server
 // counts the same thing and stops by itself, so an abandoned tab does not leave the entry list
 // on screen.
@@ -68,7 +85,7 @@ function watchIdle() {
   clearTimeout(idleTimer);
   if (idleMs > 0) {
     idleTimer = setTimeout(
-      () => endSession("Locked because of inactivity; the server has stopped. Close this tab."),
+      () => endSession("Locked because of inactivity; the server has stopped. Close this window."),
       idleMs,
     );
   }
@@ -77,6 +94,7 @@ function watchIdle() {
 function endSession(text) {
   clearTimeout(hideTimer);
   clearTimeout(idleTimer);
+  clearInterval(pingTimer);
   sessionStorage.removeItem("cm-token");
   const message = document.createElement("p");
   message.textContent = text;
@@ -206,22 +224,64 @@ function openForm(editing) {
   $("f-name").focus();
 }
 
+// Leaves the unlock/create screen for the entry list once the server has opened the vault.
+async function enterApp(idleSeconds) {
+  idleMs = idleSeconds * 1000;
+  watchIdle();
+  $("unlock-view").hidden = true;
+  $("app-view").hidden = false;
+  await loadList();
+}
+
+// Shows the create form instead of the unlock form when there is no vault yet.
+async function chooseStartScreen() {
+  try {
+    const { exists } = await api("/api/status");
+    if (!exists) {
+      $("unlock-panel").hidden = true;
+      $("create-form").hidden = false;
+      $("c-master").focus();
+    }
+  } catch (e) {
+    $("unlock-error").textContent = e.message;
+  }
+}
+
 $("unlock-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   $("unlock-error").textContent = "";
   $("unlock-button").disabled = true;
   try {
     const { idle_seconds } = await api("/api/unlock", { password: $("master").value });
-    idleMs = idle_seconds * 1000;
-    watchIdle();
     $("master").value = "";
-    $("unlock-view").hidden = true;
-    $("app-view").hidden = false;
-    await loadList();
+    await enterApp(idle_seconds);
   } catch (e) {
     $("unlock-error").textContent = e.message;
   } finally {
     $("unlock-button").disabled = false;
+  }
+});
+
+$("create-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("unlock-error").textContent = "";
+  if ($("c-master").value !== $("c-repeat").value) {
+    $("unlock-error").textContent = "The two passwords do not match.";
+    return;
+  }
+  // Measuring this computer's speed takes a few seconds.
+  $("create-button").disabled = true;
+  $("create-button").textContent = "Creating...";
+  try {
+    const { idle_seconds } = await api("/api/create", { password: $("c-master").value });
+    $("c-master").value = "";
+    $("c-repeat").value = "";
+    await enterApp(idle_seconds);
+  } catch (e) {
+    $("unlock-error").textContent = e.message;
+  } finally {
+    $("create-button").disabled = false;
+    $("create-button").textContent = "Create vault";
   }
 });
 
@@ -244,7 +304,7 @@ $("passwd").addEventListener("submit", (ev) => {
 $("btn-quit").addEventListener("click", () =>
   guarded(async () => {
     await api("/api/quit");
-    endSession("Vault locked and server stopped. Close this tab.");
+    endSession("Vault locked and server stopped. Close this window.");
   }),
 );
 
@@ -352,3 +412,6 @@ $("generator").addEventListener("submit", (ev) => {
   });
 });
 $("g-copy").addEventListener("click", () => guarded(() => copySecret({ text: generated })));
+
+startHeartbeat();
+chooseStartScreen();

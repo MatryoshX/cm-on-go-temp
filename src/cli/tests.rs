@@ -56,17 +56,28 @@ fn default_vault_is_empty_and_can_be_overridden_before_or_after_the_command() {
 }
 
 #[test]
-fn ui_without_a_vault_is_rejected_before_the_server_starts() {
+fn ui_window_options() {
     let Ok(Cli {
         command: Command::Ui(args),
         ..
-    }) = parse(&["ui", "--no-open"])
+    }) = parse(&["ui", "--clean-profile"])
     else {
         panic!("the ui command could not be parsed");
     };
-    assert!(args.no_open);
-    let message = run_ui(PathBuf::from("missing.cmv"), &args).unwrap_err();
+    assert!(args.clean_profile && !args.no_open);
+    // A clean profile only exists for an opened window.
+    assert!(parse(&["ui", "--clean-profile", "--no-open"]).is_err());
+    assert!(parse(&["ui", "--no-open"]).is_ok());
+}
+
+#[test]
+fn modifying_commands_check_that_the_vault_exists_before_locking_or_asking() {
+    let scratch = std::env::temp_dir().join(format!("cm-cli-{}-missing", std::process::id()));
+    let missing = scratch.join("vault.cmv");
+    let message = run_passwd(&missing).unwrap_err();
     assert!(message.contains("vault not found"));
+    // Nothing was created next to a vault that does not exist (no lock file, no folder).
+    assert!(!scratch.exists());
 }
 
 #[test]
