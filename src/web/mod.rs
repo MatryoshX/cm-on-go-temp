@@ -9,6 +9,8 @@
 //   (`InstanceLock`).
 // - CP9.1: the page tells the server when its window is closing (`/api/closed`); the server
 //   stops shortly after unless the page calls again, as it does after a reload (see `schedule`).
+// - CP10: the page's fonts are embedded as well (`/fonts/...`), so it still loads nothing from
+//   outside.
 //
 // Rust concepts that appear here: `include_str!` (inserts a file's contents at compile time),
 // iterators (`incoming_requests`), `Option`/`let ... else` for early rejection, and `&mut` for
@@ -38,22 +40,83 @@ const JSON: &str = "application/json";
 /// never counts as activity.
 const CLOSED_PATH: &str = "/api/closed";
 
-/// Pages served without a token (their content is not secret): address, content type, content.
-const ASSETS: [(&str, &str, &str); 3] = [
-    (
-        "/",
-        "text/html; charset=utf-8",
-        include_str!("assets/index.html"),
-    ),
+/// Files served without a token (their content is not secret): address, content type, content.
+type Asset = (&'static str, &'static str, &'static [u8]);
+
+const HTML: &str = "text/html; charset=utf-8";
+const FONT: &str = "font/woff2";
+
+const ASSETS: [Asset; 15] = [
+    ("/", HTML, include_bytes!("assets/index.html")),
     (
         "/app.js",
         "text/javascript; charset=utf-8",
-        include_str!("assets/app.js"),
+        include_bytes!("assets/app.js"),
     ),
     (
         "/style.css",
         "text/css; charset=utf-8",
-        include_str!("assets/style.css"),
+        include_bytes!("assets/style.css"),
+    ),
+    (
+        "/fonts/OFL.txt",
+        "text/plain; charset=utf-8",
+        include_bytes!("assets/fonts/OFL.txt"),
+    ),
+    (
+        "/fonts/jp-latin.woff2",
+        FONT,
+        include_bytes!("assets/fonts/jp-latin.woff2"),
+    ),
+    (
+        "/fonts/jp-latin-ext.woff2",
+        FONT,
+        include_bytes!("assets/fonts/jp-latin-ext.woff2"),
+    ),
+    (
+        "/fonts/jp-kana-a.woff2",
+        FONT,
+        include_bytes!("assets/fonts/jp-kana-a.woff2"),
+    ),
+    (
+        "/fonts/jp-kana-b.woff2",
+        FONT,
+        include_bytes!("assets/fonts/jp-kana-b.woff2"),
+    ),
+    (
+        "/fonts/jp-kana-mu.woff2",
+        FONT,
+        include_bytes!("assets/fonts/jp-kana-mu.woff2"),
+    ),
+    (
+        "/fonts/jp-kana-wi.woff2",
+        FONT,
+        include_bytes!("assets/fonts/jp-kana-wi.woff2"),
+    ),
+    (
+        "/fonts/jp-kana-mo.woff2",
+        FONT,
+        include_bytes!("assets/fonts/jp-kana-mo.woff2"),
+    ),
+    (
+        "/fonts/jp-kana-ka.woff2",
+        FONT,
+        include_bytes!("assets/fonts/jp-kana-ka.woff2"),
+    ),
+    (
+        "/fonts/jp-kana-ke.woff2",
+        FONT,
+        include_bytes!("assets/fonts/jp-kana-ke.woff2"),
+    ),
+    (
+        "/fonts/jp-punctuation.woff2",
+        FONT,
+        include_bytes!("assets/fonts/jp-punctuation.woff2"),
+    ),
+    (
+        "/fonts/mono-latin.woff2",
+        FONT,
+        include_bytes!("assets/fonts/mono-latin.woff2"),
     ),
 ];
 
@@ -62,8 +125,8 @@ const ASSETS: [(&str, &str, &str); 3] = [
 const SECURITY_HEADERS: [(&str, &str); 4] = [
     (
         "Content-Security-Policy",
-        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; \
-         base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; \
+         connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     ),
     ("Cache-Control", "no-store"),
     ("X-Content-Type-Options", "nosniff"),
@@ -84,7 +147,7 @@ pub struct Options {
 struct Answer {
     status: u16,
     content_type: &'static str,
-    body: String,
+    body: Vec<u8>,
     quit: bool,
     /// An API request with the right token; only this postpones the idle lock.
     active: bool,
@@ -97,7 +160,7 @@ impl Answer {
         Self {
             status,
             content_type: JSON,
-            body: json!({ "error": message }).to_string(),
+            body: json!({ "error": message }).to_string().into_bytes(),
             quit: false,
             active: false,
             closing: false,
@@ -108,7 +171,7 @@ impl Answer {
         Self {
             status: 200,
             content_type: JSON,
-            body: json!({}).to_string(),
+            body: json!({}).to_string().into_bytes(),
             quit: false,
             active: false,
             closing: true,
@@ -210,7 +273,7 @@ fn respond(guard: &Guard, session: &mut Session, mut request: Request) -> Outcom
         .map(|&(name, value)| header(name, value))
         .collect();
     headers.push(header("Content-Type", answer.content_type));
-    let body = answer.body.into_bytes();
+    let body = answer.body;
     let length = body.len();
     let response = Response::new(
         StatusCode(answer.status),
@@ -247,7 +310,7 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
                 |&(_, content_type, body)| Answer {
                     status: 200,
                     content_type,
-                    body: body.to_string(),
+                    body: body.to_vec(),
                     quit: false,
                     active: false,
                     closing: false,
@@ -271,7 +334,7 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
     Answer {
         status: reply.status,
         content_type: JSON,
-        body: reply.body.to_string(),
+        body: reply.body.to_string().into_bytes(),
         quit: reply.quit,
         active: true,
         closing: false,

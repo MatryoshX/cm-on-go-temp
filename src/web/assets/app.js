@@ -6,6 +6,9 @@ const MASK = "********";
 const REVEAL_MS = 15000; // a password stays visible at most this long, then hides itself
 const QR_MS = 30000; // the QR stays visible at most this long
 const QUIET = 4; // QR quiet zone (in modules)
+const TOAST_MS = 5000; // a notice stays this long; an error stays twice as long
+const MAX_TOASTS = 3;
+const NAV = { generator: "btn-gen", passwd: "btn-passwd" }; // the other panels belong to "Entries"
 
 // Secret fields are text inputs masked by CSS (-webkit-text-security), not type="password":
 // browsers only offer to save a password from a field of type password. A browser cannot be
@@ -151,9 +154,45 @@ function drawQr({ width, dark }) {
   canvas.hidden = false;
 }
 
+// A notice that disappears by itself (or when clicked); errors stay longer.
 function say(message, isError = false) {
-  $("status").textContent = message;
-  $("status").className = isError ? "error" : "";
+  const box = $("toasts");
+  const toast = document.createElement("p");
+  toast.className = isError ? "toast error" : "toast";
+  toast.setAttribute("role", isError ? "alert" : "status");
+  toast.textContent = message;
+  toast.addEventListener("click", () => toast.remove());
+  setTimeout(() => toast.remove(), isError ? 2 * TOAST_MS : TOAST_MS);
+  box.append(toast);
+  while (box.children.length > MAX_TOASTS) box.firstChild.remove();
+}
+
+// Asks a yes/no question in a dialog; Esc or Cancel answers no.
+function ask(title, text, yesLabel) {
+  const dialog = $("confirm");
+  $("confirm-title").textContent = title;
+  $("confirm-text").textContent = text;
+  $("confirm-yes").textContent = yesLabel;
+  dialog.returnValue = "";
+  return new Promise((resolve) => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true });
+    dialog.showModal();
+    $("confirm-no").focus();
+  });
+}
+
+function applyTheme(theme) {
+  if (theme === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  $("theme").value = theme;
+}
+
+async function loadTheme() {
+  try {
+    applyTheme((await api("/api/settings")).theme);
+  } catch {
+    // The start screen already reports a server that cannot be reached.
+  }
 }
 
 async function guarded(task) {
@@ -172,7 +211,11 @@ function showPanel(id) {
   $("g-info").textContent = "";
   $("g-copy").hidden = true;
   for (const field of ["p-current", "p-new", "p-repeat"]) $(field).value = "";
-  say("");
+  const current = NAV[id] || "nav-entries";
+  for (const button of document.querySelectorAll("#sidebar .nav")) {
+    if (button.id === current) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
 }
 
 async function loadList() {
@@ -228,6 +271,7 @@ async function enterApp(idleSeconds) {
   watchIdle();
   $("unlock-view").hidden = true;
   $("app-view").hidden = false;
+  showPanel(null);
   await loadList();
 }
 
@@ -342,7 +386,7 @@ $("d-edit").addEventListener("click", () => openForm(true));
 
 $("d-delete").addEventListener("click", () =>
   guarded(async () => {
-    if (!confirm("Permanently delete the entry '" + entry.name + "'?")) return;
+    if (!(await ask("Delete entry", "Permanently delete the entry '" + entry.name + "'?", "Delete"))) return;
     await api("/api/delete", { name: entry.name });
     entry = null;
     showPanel(null);
@@ -406,9 +450,48 @@ $("generator").addEventListener("submit", (ev) => {
       "Strength: about " + result.bits + " bits (" + result.label + ")." +
       (typing ? " Spaces are only a display separator, not part of the password." : "");
     $("g-copy").hidden = false;
-    say("");
   });
 });
 $("g-copy").addEventListener("click", () => guarded(() => copySecret({ text: generated })));
 
+$("nav-entries").addEventListener("click", () => {
+  showPanel(null);
+  $("search").focus();
+});
+$("theme").addEventListener("change", () =>
+  guarded(async () => {
+    applyTheme($("theme").value);
+    await api("/api/theme", { theme: $("theme").value });
+  }),
+);
+$("confirm-yes").addEventListener("click", () => $("confirm").close("yes"));
+$("confirm-no").addEventListener("click", () => $("confirm").close("no"));
+
+// Esc leaves the open panel (the form counts as Cancel).
+function closePanel() {
+  if (!$("form").hidden) $("f-cancel").click();
+  else if (PANELS.some((id) => !$(id).hidden)) showPanel(null);
+}
+
+// Single-key shortcuts work only outside text fields; a dialog handles its own keys.
+const SHORTCUTS = {
+  "/": () => $("search").focus(),
+  n: () => openForm(false),
+  g: () => showPanel("generator"),
+  c: () => {
+    if (!$("detail").hidden) guarded(() => copySecret({ name: entry.name }));
+  },
+};
+
+document.addEventListener("keydown", (ev) => {
+  if ($("app-view").hidden || $("confirm").open || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+  if (ev.key === "Escape") return closePanel();
+  const shortcut = SHORTCUTS[ev.key];
+  if (shortcut && !ev.target.closest("input, textarea, select")) {
+    ev.preventDefault();
+    shortcut();
+  }
+});
+
 chooseStartScreen();
+loadTheme();

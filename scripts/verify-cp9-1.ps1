@@ -77,7 +77,7 @@ if ($LASTEXITCODE -ne 0) {
 $debugExe = (Resolve-Path '.\target\debug\cm.exe').Path
 
 $run = Capture $debugExe @('ui', '--help')
-Report (($run.Code -eq 0) -and ($run.Text -match '(?s)--idle-minutes.*?\[default: 2\]')) 'batas tidak aktif bawaan cm ui adalah 2 menit'
+Report (($run.Code -eq 0) -and ($run.Text -match '(?s)--idle-minutes.*?\[default: 5\]')) 'batas tidak aktif bawaan cm ui adalah 5 menit'
 
 $dir = Join-Path $env:TEMP 'cm-verify-cp9-1'
 if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
@@ -204,7 +204,7 @@ Start-Sleep -Seconds 1
 
 Write-Host ''
 Write-Host ' K3: jendela yang diminimalkan lama. Skrip menjalankan aplikasi dengan batas tidak aktif 15 menit,'
-Write-Host '     supaya batas 2 menit tidak ikut berperan. Di jendela: ketik MASTER UJI, buka entri "k-test",'
+Write-Host '     supaya batas bawaan 5 menit tidak ikut berperan. Di jendela: ketik MASTER UJI, buka entri "k-test",'
 Write-Host '     lalu MINIMALKAN jendela selama 6 menit atau lebih, pulihkan, dan klik entri itu lagi.'
 Write-Host '     - Jendela masih bekerja dan terminal ini TIDAK menampilkan "The window was closed": OK.'
 Write-Host '     - Terminal menampilkan "The window was closed" selagi jendela diminimalkan, atau muncul'

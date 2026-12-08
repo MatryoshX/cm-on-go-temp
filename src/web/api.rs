@@ -2,7 +2,8 @@
 // This module knows nothing about HTTP (that is mod.rs's job); its input is only the endpoint
 // name and the JSON body, so it can be tested directly.
 //
-// The vault logic (add/edit/delete/search) uses the same `VaultData` functions as the CLI.
+// The vault logic (add/edit/delete/search) uses the same `VaultData` functions as the CLI. The
+// theme setting (`/api/settings`, `/api/theme`) needs no open vault: the unlock page uses it too.
 //
 // About secrets:
 // - The master password is only used to open or create the vault (and to check it again before
@@ -16,6 +17,7 @@ use crate::clipboard::Clipboard;
 use crate::clock;
 use crate::generator::{self, Config};
 use crate::qr;
+use crate::settings::{self, Theme};
 use crate::vault::{self, Changes, Entry, Vault, VaultData, VaultError, MIN_MASTER_PASSWORD_CHARS};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
@@ -136,6 +138,11 @@ struct EditRequest {
 }
 
 #[derive(Deserialize)]
+struct ThemeRequest {
+    theme: Theme,
+}
+
+#[derive(Deserialize)]
 struct PasswdRequest {
     current: String,
     new: String,
@@ -207,6 +214,13 @@ impl Session {
     fn dispatch(&mut self, endpoint: &str, body: &[u8]) -> Result<Value, ApiError> {
         match endpoint {
             "/api/status" => Ok(json!({ "exists": self.path.exists() })),
+            "/api/settings" => Ok(json!({ "theme": settings::load_theme(&self.path) })),
+            "/api/theme" => {
+                let request: ThemeRequest = parse(body)?;
+                settings::save_theme(&self.path, request.theme)
+                    .map_err(|e| ApiError::new(500, &e))?;
+                Ok(json!({ "theme": request.theme }))
+            }
             "/api/create" => self.create_vault(parse(body)?),
             "/api/unlock" => self.unlock(parse(body)?),
             "/api/generate" => generate(&parse(body)?),

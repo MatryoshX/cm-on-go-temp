@@ -14,6 +14,7 @@ mod generator;
 mod instance_lock;
 mod location;
 mod qr;
+mod settings;
 mod shell;
 pub mod vault;
 mod web;

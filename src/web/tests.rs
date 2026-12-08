@@ -1,5 +1,24 @@
 use super::*;
 
+fn find(path: &str) -> &'static Asset {
+    ASSETS
+        .iter()
+        .find(|(asset_path, _, _)| *asset_path == path)
+        .unwrap_or_else(|| panic!("no asset {path}"))
+}
+
+/// The text of a text asset (HTML, script, style sheet).
+fn text(path: &str) -> &'static str {
+    std::str::from_utf8(find(path).2).unwrap()
+}
+
+/// The pages of the application (the licence text is not part of them: it names web addresses).
+fn page_assets() -> impl Iterator<Item = (&'static str, &'static str)> {
+    ["/", "/app.js", "/style.css"]
+        .into_iter()
+        .map(|path| (path, text(path)))
+}
+
 #[test]
 fn all_fixed_headers_are_valid() {
     for (name, value) in SECURITY_HEADERS {
@@ -13,7 +32,7 @@ fn all_fixed_headers_are_valid() {
 
 #[test]
 fn assets_load_no_external_sources() {
-    for (path, _, body) in ASSETS {
+    for (path, body) in page_assets() {
         for forbidden in [
             "http://",
             "https://",
@@ -29,7 +48,7 @@ fn assets_load_no_external_sources() {
 #[test]
 fn page_uses_no_inline_script_or_style() {
     // The CSP forbids them; this test catches the mistake earlier.
-    let html = ASSETS[0].2;
+    let html = text("/");
     assert!(!html.contains("style=") && !html.contains(" onclick="));
     assert_eq!(html.matches("<script").count(), 1);
     assert!(html.contains("<script src=\"/app.js\""));
@@ -38,22 +57,22 @@ fn page_uses_no_inline_script_or_style() {
 #[test]
 fn assets_do_not_use_inner_html() {
     // Entry contents (notes, URL, name) are untrusted; only textContent is used.
-    assert!(!ASSETS[1].2.contains("innerHTML"));
+    assert!(!text("/app.js").contains("innerHTML"));
 }
 
 #[test]
 fn secret_fields_in_markup_are_not_type_password() {
     // The browser offers to save a password only from type="password" fields; app.js switches
     // back to type="password" if the browser cannot mask through CSS.
-    let html = ASSETS[0].2;
+    let html = text("/");
     assert!(!html.contains("type=\"password\""));
     assert!(html.matches("class=\"secret\"").count() >= 7);
-    assert!(ASSETS[2].2.contains("-webkit-text-security"));
+    assert!(text("/style.css").contains("-webkit-text-security"));
 }
 
 #[test]
 fn the_page_announces_its_closing_to_the_path_the_server_answers() {
-    let script = ASSETS[1].2;
+    let script = text("/app.js");
     assert!(script.contains(&format!("\"{CLOSED_PATH}\"")));
     // `pagehide` (not a visibility change, which a minimized window also triggers) with a request
     // that is allowed to outlive the page.
@@ -71,4 +90,122 @@ fn the_closing_notice_is_not_use_of_the_vault() {
     let notice = Answer::closing_notice();
     assert!(notice.closing && !notice.active && !notice.quit);
     assert_eq!(notice.status, 200);
+}
+
+#[test]
+fn every_font_the_style_sheet_asks_for_is_embedded() {
+    let css = text("/style.css");
+    let asked: Vec<&str> = css
+        .split("url(")
+        .skip(1)
+        .filter_map(|rest| rest.split(')').next())
+        .collect();
+    assert!(asked.len() >= 11);
+    for path in &asked {
+        assert_eq!(find(path).1, FONT, "{path}");
+        assert!(
+            find(path).2.starts_with(b"wOF2"),
+            "{path} is not a woff2 file"
+        );
+    }
+    // Only the fonts of the style sheet and the licence text live under /fonts/.
+    let fonts = ASSETS
+        .iter()
+        .filter(|(p, _, _)| p.starts_with("/fonts/"))
+        .count();
+    assert_eq!(fonts, asked.len() + 1);
+    assert!(text("/fonts/OFL.txt").contains("SIL OPEN FONT LICENSE"));
+    assert!(SECURITY_HEADERS[0].1.contains("font-src 'self'"));
+}
+
+/// A colour "#rrggbb" as red, green, blue in 0..=255.
+fn rgb(hex: &str) -> [f64; 3] {
+    let value = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap();
+    [16, 8, 0].map(|shift| f64::from((value >> shift) & 0xff))
+}
+
+/// WCAG relative luminance.
+fn luminance(color: [f64; 3]) -> f64 {
+    let [r, g, b] = color.map(|c| {
+        let c = c / 255.0;
+        if c <= 0.03928 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    });
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+fn contrast(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// The light and dark value of a palette token such as `--text: light-dark(#111111, #eeeeee);`.
+fn token(name: &str) -> [[f64; 3]; 2] {
+    let line = text("/style.css")
+        .lines()
+        .find_map(|l| l.trim().strip_prefix(&format!("--{name}: light-dark(")))
+        .unwrap_or_else(|| panic!("no token --{name}"));
+    let colors = line
+        .trim_end_matches(");")
+        .split(", ")
+        .map(rgb)
+        .collect::<Vec<_>>();
+    [colors[0], colors[1]]
+}
+
+#[test]
+fn text_and_controls_have_enough_contrast_in_both_themes() {
+    // (foreground, background, minimum): 4.5 for text, 3 for the outline of a control.
+    let pairs = [
+        ("text", "bg", 4.5),
+        ("text", "surface", 4.5),
+        ("muted", "bg", 4.5),
+        ("muted", "surface", 4.5),
+        ("accent", "bg", 4.5),
+        ("accent", "surface", 4.5),
+        ("on-accent", "accent", 4.5),
+        ("danger", "bg", 4.5),
+        ("danger", "surface", 4.5),
+        ("digit", "surface", 4.5),
+        ("symbol", "surface", 4.5),
+        ("control", "bg", 3.0),
+        ("control", "surface", 3.0),
+    ];
+    for (theme, name) in ["light", "dark"].iter().enumerate() {
+        for (front, back, minimum) in pairs {
+            let ratio = contrast(token(front)[theme], token(back)[theme]);
+            assert!(
+                ratio >= minimum,
+                "{name}: --{front} on --{back} is {ratio:.2}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_hidden_attribute_wins_over_the_display_rules() {
+    // Without this rule `#app-view { display: grid }` would show the vault page on the unlock page.
+    assert!(text("/style.css").contains("[hidden] { display: none !important; }"));
+}
+
+#[test]
+fn colours_are_only_defined_in_the_palette_block() {
+    // Everything else uses var(--token); only the shadow and the dialog backdrop are plain black.
+    let css = text("/style.css");
+    let outside = css.split("--font:").nth(1).unwrap();
+    for part in outside.split('#').skip(1) {
+        let word: String = part
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
+            .collect();
+        let is_colour =
+            word.chars().all(|c| c.is_ascii_hexdigit()) && [3, 4, 6, 8].contains(&word.len());
+        assert!(
+            !is_colour || ["0004", "0008"].contains(&word.as_str()),
+            "#{word}"
+        );
+    }
 }

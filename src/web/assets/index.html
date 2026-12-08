@@ -28,14 +28,28 @@
 </main>
 
 <div id="app-view" hidden>
+  <nav id="sidebar" aria-label="Main">
+    <h1>cm</h1>
+    <button id="nav-entries" class="nav">Entries</button>
+    <button id="btn-gen" class="nav">Generator</button>
+    <button id="btn-passwd" class="nav">Change master password</button>
+    <div class="spacer"></div>
+    <label>Theme
+      <select id="theme">
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
+    <p class="hint">Keys: / search, n add, g generator, c copy password, Esc close</p>
+    <a href="/fonts/OFL.txt" target="_blank" rel="noopener">Font licenses</a>
+    <button id="btn-quit">Lock and quit</button>
+  </nav>
+  <div id="content">
   <header>
     <input id="search" type="search" placeholder="Search name, username, URL, notes" autocomplete="off">
-    <button id="btn-add">Add</button>
-    <button id="btn-gen">Generator</button>
-    <button id="btn-passwd">Change master password</button>
-    <button id="btn-quit">Lock and quit</button>
+    <button id="btn-add" class="primary">Add</button>
   </header>
-  <p id="status" role="status"></p>
   <div class="columns">
     <section>
       <table id="list">
@@ -63,7 +77,7 @@
         <div id="d-big"></div>
         <canvas id="d-qr" hidden></canvas>
         <button id="d-edit">Edit</button>
-        <button id="d-delete">Delete</button>
+        <button id="d-delete" class="danger">Delete</button>
       </div>
 
       <form id="form" class="panel" hidden>
@@ -79,7 +93,7 @@
         </div>
         <label>URL <input id="f-url" autocomplete="off"></label>
         <label>Notes (do not put secrets here) <textarea id="f-notes" rows="3"></textarea></label>
-        <button type="submit">Save</button>
+        <button type="submit" class="primary">Save</button>
         <button type="button" id="f-cancel">Cancel</button>
       </form>
 
@@ -113,7 +127,18 @@
       </form>
     </section>
   </div>
+  </div>
+  <div id="toasts" aria-live="polite"></div>
 </div>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-text"></p>
+  <div class="actions">
+    <button type="button" id="confirm-no">Cancel</button>
+    <button type="button" id="confirm-yes" class="danger"></button>
+  </div>
+</dialog>
 
 </body>
 </html>

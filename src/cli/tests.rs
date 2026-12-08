@@ -121,7 +121,7 @@ fn ui_idle_and_clipboard_limits_have_defaults_and_ranges() {
     else {
         panic!("the ui command could not be parsed");
     };
-    assert_eq!((args.idle_minutes, args.clear_seconds), (2, 20));
+    assert_eq!((args.idle_minutes, args.clear_seconds), (5, 20));
     assert!(parse(&["ui", "--idle-minutes", "0"]).is_err());
     assert!(parse(&["ui", "--idle-minutes", "121"]).is_err());
     assert!(parse(&["ui", "--clear-seconds", "4"]).is_err());

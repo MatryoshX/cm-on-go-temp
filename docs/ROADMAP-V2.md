@@ -151,8 +151,8 @@ Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan r
 | CP7.2 | Selesai (diverifikasi pemilik di Windows 11) | cp7.2 | 2026-12-05 |
 | CP8 | Selesai (diverifikasi pemilik di Windows 11) | cp8 | 2026-12-06 |
 | CP9 | Selesai (diverifikasi pemilik di Windows 11; langkah K6 menemukan masalah heartbeat, diperbaiki di CP9.1) | cp9 | 2026-12-07 |
-| CP9.1 | Paket dikirim (menunggu verifikasi pemilik di Windows 11) | - | - |
-| CP10 | Direncanakan | - | - |
+| CP9.1 | Selesai (diverifikasi pemilik di Windows 11) | cp9.1 | 2026-12-08 |
+| CP10 | Selesai (diverifikasi pemilik di Windows 11) | cp10 | 2026-12-08 |
 | CP11 | Direncanakan | - | - |
 | CP12 | Direncanakan | - | - |
 | CP13 | Direncanakan | - | - |
@@ -329,6 +329,55 @@ lewat internet karena melanggar aturan 4), opsi bahasa Indonesia untuk UI web da
   berhenti sekitar 5 detik, panggilan bertoken dalam tenggang membatalkan, tanpa token tidak,
   `--idle-minutes 1` berhenti sekitar 60 detik). BELUM diuji: perilaku `pagehide` + `keepalive`
   di jendela Edge mode aplikasi dan skrip `.ps1` di Windows; itulah yang diverifikasi pemilik.
+
+- 2026-12-08, verifikasi CP9.1: diverifikasi pemilik di Windows 11; commit 98a7ece, tag `cp9.1`,
+  sudah di-push.
+- 2026-12-08, CP10 (versi 1.3.0; cakupan CP tidak berubah, dua penyesuaian di bawah dicatat sesuai
+  aturan 7): (1) Keputusan pemilik: batas tidak aktif bawaan `cm ui` dinaikkan dari 2 menit
+  (CP9.1) menjadi 5 menit, karena 2 menit terasa pendek saat password dibaca dari layar dan diketik
+  di HP; `--idle-minutes` (1 sampai 120) tetap bisa diubah. `verify-cp9-1.ps1` disesuaikan (bawaan 5).
+  (2) Penyesuaian font: Noto Sans JP yang ter-embed hanya berisi Latin (termasuk Latin-ext), kana,
+  dan tanda baca Jepang (sekitar 195 KB untuk semua berkas font, dengan Noto Sans Mono Latin);
+  kanji TIDAK ter-embed dan dirender oleh font sistem (Yu Gothic UI, Meiryo UI di Windows).
+  Alasannya ukuran: seluruh irisan kanji Noto Sans JP berukuran sekitar 5,4 MB (diukur dari paket
+  `@fontsource-variable/noto-sans-jp` 5.3.2), puluhan kali ukuran semua font lain yang ter-embed. Efek
+  samping: glyph kanji berbeda dari glyph kana di sekitarnya (font berbeda); teks tetap terbaca
+  benar. Bila CP12 (generator kanji) atau pemilik menghendaki tampilan seragam, keputusan ukuran
+  dibuat di sana dengan angka (opsi: hanya kanji jōyō). Enam kana yang jarang (む, ゐ, ヱ, モ, ヵ, ヶ)
+  ada di irisan Google yang berbeda-beda; masing-masing diambil dengan `pyftsubset` menjadi berkas
+  kecil (1 sampai 2 KB). Asal, versi, dan cara membuat ulang: `docs/FONTS.md`; lisensi OFL dilayani
+  di `/fonts/OFL.txt` dan ditautkan di sidebar. Isi CP10: (a) token warna di satu blok CSS
+  memakai `light-dark(terang, gelap)`, jadi tidak ada blok gelap kedua dan tidak ada JavaScript
+  untuk membaca tema sistem; ini membutuhkan browser jendela yang cukup baru (Edge atau Brave
+  terkini; Chromium 123 ke atas). Tema System/Light/Dark diatur lewat `data-theme` pada elemen
+  akar (`color-scheme`). (b) Pilihan tema disimpan di `<vault>.settings` (JSON kecil, bukan
+  rahasia, modul baru `settings`), dilayani lewat `/api/settings` dan `/api/theme` yang tidak
+  membutuhkan vault terbuka; gagal menyimpan (flashdisk hanya-baca) hanya menampilkan pesan.
+  (c) Font ikut di-embed lewat `include_bytes!`; tabel aset kini berisi byte, dan CSP mendapat satu
+  arahan baru `font-src 'self'` (aturan 3). (d) Sidebar (Entries, Generator, Change master password,
+  tema, Lock and quit); `confirm()` diganti dialog `<dialog>`; baris status diganti notifikasi yang
+  hilang sendiri (5 detik, kesalahan 10 detik, klik untuk menutup); pintasan `/`, `n`, `g`, `c`,
+  `Esc` hanya di luar kolom ketik. Nama tombol tidak berubah, jadi langkah manual di skrip lama
+  tetap cocok. (e) Tampilan besar: angka biru bergaris bawah, simbol merah berbingkai (dibedakan
+  juga dari bentuk, bukan hanya warna). (f) Kontras: tes `web::tests` membaca token dari
+  `style.css` dan memastikan teks minimal 4,5:1 dan garis tepi kontrol minimal 3:1 di kedua tema,
+  serta bahwa tidak ada warna di luar blok palet. Tidak ada perubahan dependensi, format vault,
+  atau profil release. Ukuran: sekitar 365 baris efektif di luar tes, dokumen, dan skrip
+  (perkiraan 600), ditambah sekitar 220 baris tes dan font 195 KB; di bawah perkiraan karena CSS
+  ringkas dan palet satu blok. Diuji di sandbox Linux (Rust 1.85): 133 tes unit dan 26 integrasi
+  lulus, `rustfmt` bersih, `clippy -D warnings` bersih kecuali peringatan `format_collect` di
+  `guard.rs` yang sudah ada sebelum CP10 dan tidak diubah, `node --check` untuk `app.js`, dan
+  server sungguhan diuji dari luar (font dilayani dengan `font/woff2`, CSP memuat `font-src`, tema
+  tersimpan di `.settings`, bawaan `--idle-minutes` 5). BELUM diuji: tampilan sebenarnya di
+  Edge/Brave (terang/gelap, font, dialog, notifikasi, pintasan, tata letak sempit) dan
+  `verify-cp10.ps1` di Windows; itulah yang diverifikasi pemilik.
+- 2026-12-08, verifikasi CP10: T1 sampai T10 sesuai; tema System mengikuti Windows; hanya
+  permintaan ke 127.0.0.1; kanji tampil seragam dengan font lain di perangkat pemilik (jadi catatan
+  "kanji boleh terlihat berbeda" di atas tidak terlihat di Windows 11-nya; font sistem Windows
+  cukup mirip). Satu bug ditemukan pemilik dan diperbaiki sebelum commit: halaman vault tampil di
+  bawah form buka vault karena `display: grid` pada `#app-view` menimpa atribut `hidden`; kini ada
+  aturan `[hidden] { display: none !important; }` dan satu tes. Perubahan UI/UX lanjutan
+  dikerjakan setelah CP13 atau CP14.
 
 ## 9. Pertimbangan masa depan: WebView vs native (tidak dijadwalkan)
 

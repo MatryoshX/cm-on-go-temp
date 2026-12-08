@@ -11,8 +11,8 @@
 //      the command prints a notice.
 // CP9: `cm` without arguments (a double-click) starts the application window without a console;
 //      commands that save to the vault take the instance lock (see instance_lock.rs).
-// CP9.1: the window announces its closing instead of sending a heartbeat; the default idle
-//      limit of `cm ui` is 2 minutes.
+// CP9.1: the window announces its closing instead of sending a heartbeat.
+// CP10: the default idle limit of `cm ui` is 5 minutes (it was 2 in CP9.1).
 //
 // Rust concepts that appear here:
 // - `#[derive(...)]` : asks Rust to generate code automatically (here for reading arguments).
@@ -153,7 +153,7 @@ struct UiArgs {
     #[arg(long, conflicts_with = "no_open")]
     clean_profile: bool,
     /// Minutes without activity before the vault is locked and the server stops
-    #[arg(long, value_name = "MINUTES", default_value_t = 2, value_parser = clap::value_parser!(u64).range(1..=120))]
+    #[arg(long, value_name = "MINUTES", default_value_t = 5, value_parser = clap::value_parser!(u64).range(1..=120))]
     idle_minutes: u64,
     /// Seconds before a copied password is cleared from the clipboard
     #[arg(long, value_name = "SECONDS", default_value_t = 20, value_parser = clap::value_parser!(u64).range(5..=300))]

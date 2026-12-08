@@ -17,8 +17,8 @@ aplikasi terbuka (memakai Edge atau Brave bila ada, tanpa tab dan bilah alamat).
   karakter) dan ketik dua kali.
 - Selanjutnya: ketik master password untuk membuka vault.
 - Selesai: klik "Lock and quit". Menutup jendela dengan tombol X juga menghentikan
-  program (sekitar 5 detik kemudian), dan program mengunci sendiri setelah 2 menit
-  tanpa aktivitas. Bila browser dimatikan paksa, berlaku batas 2 menit itu.
+  program (sekitar 5 detik kemudian), dan program mengunci sendiri setelah 5 menit
+  tanpa aktivitas. Bila browser dimatikan paksa, berlaku batas 5 menit itu.
 - Klik dua kali lagi saat aplikasi sudah terbuka tidak membuka yang kedua; sebuah jendela
   hitam muncul sebentar dengan pesan "already open". Satu vault hanya boleh dipakai
   satu program pada satu waktu.

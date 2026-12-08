@@ -19,9 +19,14 @@ dan bilah alamat; bila keduanya tidak ada, halaman terbuka sebagai tab di browse
   dulu untuk menentukan kekuatan Argon2id.
 - Selanjutnya halaman meminta master password untuk membuka vault.
 - Selesai? Klik **Lock and quit**. Menutup jendela dengan tombol X juga menghentikan program
-  sekitar 5 detik kemudian, dan program mengunci sendiri setelah 2 menit tanpa aktivitas
+  sekitar 5 detik kemudian, dan program mengunci sendiri setelah 5 menit tanpa aktivitas
   (membaca entri tanpa mengklik apa pun juga dihitung tidak aktif; atur dengan
   `.\bin\cm.exe ui --idle-minutes N`, 1 sampai 120).
+- Tampilan: menu **Theme** di sidebar memilih System (mengikuti Windows), Light, atau Dark; pilihan
+  disimpan di `vault\vault.cmv.settings` (berkas kecil yang tidak rahasia, boleh ikut disalin).
+  Pintasan keyboard di luar kolom ketik: `/` cari, `n` tambah, `g` generator, `c` salin password
+  entri yang terbuka, `Esc` tutup panel. Notifikasi muncul di pojok kanan bawah dan hilang
+  sendiri (klik untuk menutup).
 - Klik dua kali lagi saat aplikasi sudah terbuka tidak membuka yang kedua: sebuah jendela hitam
   muncul sekitar 3 detik dengan pesan "the vault is already open in another cm window or
   command". Satu vault hanya boleh dipakai satu program pada satu waktu, supaya dua program
@@ -87,7 +92,7 @@ tetap bisa dipakai.
 - **Browser yang dimatikan paksa.** Menutup jendela dengan X memberi tahu program, yang berhenti
   sekitar 5 detik kemudian. Bila browser dimatikan paksa (End task di Task Manager) atau mogok,
   pemberitahuan itu tidak terkirim: vault tetap terbuka di memori sampai batas tidak aktif
-  (2 menit bawaan), lalu program mengunci diri dan berhenti. Jendela yang hanya diminimalkan tidak
+  (5 menit bawaan), lalu program mengunci diri dan berhenti. Jendela yang hanya diminimalkan tidak
   menghentikan program, tetapi tetap terkena batas tidak aktif yang sama bila tidak dipakai.
   Memuat ulang jendela (F5) tidak menghentikan program; halaman kembali ke layar buka vault,
   ketik master password lagi.

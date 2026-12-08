@@ -375,3 +375,38 @@ fn a_new_vault_is_created_from_the_page_and_opened() {
     assert_eq!(vault::open(&path, MASTER).unwrap().data.entries.len(), 1);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_theme_is_kept_next_to_the_vault_and_needs_no_open_vault() {
+    let (mut session, dir) = locked_session("api-theme");
+    let theme =
+        |session: &mut Session| call(session, "/api/settings", json!({})).body["theme"].clone();
+    assert_eq!(theme(&mut session), "system");
+
+    let reply = call(&mut session, "/api/theme", json!({ "theme": "dark" }));
+    assert_eq!((reply.status, &reply.body["theme"]), (200, &json!("dark")));
+    assert_eq!(theme(&mut session), "dark");
+    assert!(dir.join("vault.cmv.settings").exists());
+
+    // An unknown value is a mistake in the request and changes nothing.
+    assert_eq!(
+        call(&mut session, "/api/theme", json!({ "theme": "purple" })).status,
+        400
+    );
+    assert_eq!(theme(&mut session), "dark");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn failing_to_save_the_theme_is_reported_but_does_not_lock_the_vault() {
+    let (mut session, dir) = unlocked_session("api-theme-failure");
+    std::fs::remove_file(dir.join("vault.cmv")).unwrap();
+    std::fs::remove_dir(&dir).unwrap_or_default();
+    let reply = call(&mut session, "/api/theme", json!({ "theme": "light" }));
+    assert_eq!(reply.status, 500);
+    assert!(reply.body["error"]
+        .as_str()
+        .unwrap()
+        .contains("could not save"));
+    std::fs::remove_dir_all(&dir).ok();
+}

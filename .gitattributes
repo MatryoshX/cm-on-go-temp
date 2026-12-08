@@ -4,3 +4,4 @@
 *.md text eol=lf
 *.cmv binary
 *.cmx binary
+*.woff2 binary
