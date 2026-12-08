@@ -4,7 +4,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP9, versi 1.2.0** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal, pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). CP7.1 dan CP7.2 menyeragamkan penamaan dan bahasa kode dan skrip (lihat "Konvensi bahasa" di bawah). CP8 mengganti format vault ke versi 2: data dienkripsi dengan kunci data acak yang dibungkus kunci turunan master password, sehingga menyimpan tidak lagi menunggu Argon2id dan UI tidak menahan master password. Vault versi 1 tetap terbuka dan di-upgrade otomatis pada penyimpanan pertama (salinan aslinya disimpan sebagai `vault.cmv.v1`). CP9 menjadikan `cm.exe` aplikasi biasa: klik dua kali membuka jendela tanpa terminal, vault baru dibuat dari halaman, menutup jendela menghentikan program, dan satu vault hanya dipakai satu program pada satu waktu (file kunci).
+**Status saat ini: CP9.1, versi 1.2.1** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal, pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, export/import terenkripsi, jeda setelah password salah). CP7.1 dan CP7.2 menyeragamkan penamaan dan bahasa kode dan skrip (lihat "Konvensi bahasa" di bawah). CP8 mengganti format vault ke versi 2: data dienkripsi dengan kunci data acak yang dibungkus kunci turunan master password, sehingga menyimpan tidak lagi menunggu Argon2id dan UI tidak menahan master password. Vault versi 1 tetap terbuka dan di-upgrade otomatis pada penyimpanan pertama (salinan aslinya disimpan sebagai `vault.cmv.v1`). CP9 menjadikan `cm.exe` aplikasi biasa: klik dua kali membuka jendela tanpa terminal, vault baru dibuat dari halaman, menutup jendela menghentikan program, dan satu vault hanya dipakai satu program pada satu waktu (file kunci). CP9.1 memperbaiki deteksi jendela yang ditutup: halaman memberi tahu server saat ditutup (bukan lagi sinyal berkala yang mati bila jendela diminimalkan lama), dan batas tidak aktif bawaan menjadi 2 menit.
 
 ## Konvensi bahasa
 
@@ -38,7 +38,8 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `scripts/verify-cp7-1.ps1` | Skrip pengecekan CP7.1 (fmt, clippy, tes, penamaan, teks Inggris di program, vault uji) |
 | `scripts/verify-cp7-2.ps1` | Skrip pengecekan CP7.2 (sintaks, ASCII, bahasa, dan sisa teks lama di semua skrip; menjalankan verify-cp0 dan verify-cp1; tanpa mengetik) |
 | `scripts/verify-cp8.ps1` | Skrip pengecekan CP8 (vault baru versi 2, upgrade fixture versi 1 lewat CLI dan API web, `passwd`, simpan di browser tanpa menunggu Argon2id; vault uji) |
-| `scripts/verify-cp9.ps1` | Skrip pengecekan CP9 (buat vault dari halaman, kunci instans, heartbeat, jendela asli: klik dua kali, tutup, matikan paksa, `--clean-profile`; vault uji) |
+| `scripts/verify-cp9.ps1` | Skrip pengecekan CP9 (buat vault dari halaman, kunci instans, pemberitahuan jendela ditutup, jendela asli: klik dua kali, tutup, matikan paksa, `--clean-profile`; vault uji) |
+| `scripts/verify-cp9-1.ps1` | Skrip pengecekan CP9.1 (server: pemberitahuan tutup, tenggang muat ulang, batas tidak aktif; jendela asli: muat ulang, minimalkan 6 menit, tutup dengan X, browser dimatikan paksa; vault uji) |
 | `docs/PANDUAN-HARIAN.md` | Pemakaian sehari-hari dan batasan keamanan yang harus dipahami |
 | `docs/BACKUP-PEMULIHAN.md` | Cara membuat backup dan memulihkan vault |
 | `docs/FLASHDISK-HILANG.md` | Langkah bila flashdisk hilang |
@@ -138,7 +139,7 @@ cargo run -- show bank --qr --timeout 60         # --timeout DETIK mengubah lama
 cargo run -- export cadangan.cmx                 # salinan terenkripsi dengan password export tersendiri
 cargo run -- import cadangan.cmx                 # gabungkan ke vault (nama bentrok dilewati)
 cargo run -- import cadangan.cmx --replace       # nama bentrok diganti oleh isi file export
-cargo run -- ui --idle-minutes 5 --clear-seconds 20   # auto-lock server dan lama clipboard (bawaan)
+cargo run -- ui --idle-minutes 2 --clear-seconds 20   # auto-lock server dan lama clipboard (bawaan)
 ```
 
 `--copy` menahan jendela terminal sampai clipboard dibersihkan (Ctrl+C membatalkan pembersihan).
@@ -161,8 +162,11 @@ Aplikasi tanpa terminal. Di Windows, klik dua kali `cm.exe` (atau jalankan tanpa
   ada, halaman terbuka sebagai tab di browser bawaan (kecuali `--clean-profile`, yang butuh salah satunya).
 - Bila vault belum ada, halaman menawarkan membuatnya (master password dua kali; komputer diukur dulu
   untuk parameter Argon2id, beberapa detik). `cm ui` tidak lagi menolak vault yang belum ada.
-- Halaman mengirim sinyal "masih terbuka" tiap 5 detik. Bila sinyal berhenti sekitar 15 detik (jendela
-  ditutup), vault dikunci dan program berhenti. Sinyal itu tidak menunda auto-lock karena tidak aktif.
+- Saat jendela ditutup (tombol X), halaman memberi tahu server (`/api/closed`, tidak menunda auto-lock).
+  Server menunggu sekitar 5 detik, lalu mengunci vault dan berhenti; bila halaman memanggil server lagi
+  dalam waktu itu (muat ulang dengan F5), server tetap berjalan. Jendela yang hanya diminimalkan tidak
+  mengirim apa pun, jadi tidak membuat server berhenti. Bila browser dimatikan paksa atau mogok,
+  pemberitahuan tidak terkirim dan berlaku batas tidak aktif (bawaan 2 menit, `--idle-minutes`).
 - Satu vault, satu program: `cm ui` dan perintah yang menyimpan (`add`, `edit`, `delete`, `import`,
   `passwd`) mengambil kunci `vault.cmv.lock`. Di Windows kunci itu dipegang sistem operasi dan lepas
   sendiri bila `cm` mati mendadak. Perintah yang hanya membaca tidak butuh kunci.

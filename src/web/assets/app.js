@@ -6,7 +6,6 @@ const MASK = "********";
 const REVEAL_MS = 15000; // a password stays visible at most this long, then hides itself
 const QR_MS = 30000; // the QR stays visible at most this long
 const QUIET = 4; // QR quiet zone (in modules)
-const PING_MS = 5000; // heartbeat: the server stops when it stays silent for about 15 seconds
 
 // Secret fields are text inputs masked by CSS (-webkit-text-security), not type="password":
 // browsers only offer to save a password from a field of type password. A browser cannot be
@@ -39,7 +38,6 @@ let revealed = false;
 let generated = "";
 let hideTimer = 0;
 let idleTimer = 0;
-let pingTimer = 0;
 let idleMs = 0; // told by the server when the vault is unlocked
 
 async function api(path, body = {}) {
@@ -63,20 +61,21 @@ async function api(path, body = {}) {
   return data;
 }
 
-// Tells the server that this window is still open. It is a plain fetch, not api(): a heartbeat
-// is not use of the vault, so it must not postpone the idle lock (here or on the server).
-function ping() {
-  fetch("/api/ping", {
+// Tells the server that this window is closing, so it can lock and stop within seconds. It is a
+// plain fetch, not api(): this is not use of the vault, so it must not postpone the idle lock.
+// `keepalive` lets the request finish while the page is being unloaded. `pagehide` also fires on
+// a reload; the server then sees the page's next call and keeps running. A minimized window
+// fires nothing. If the browser is killed nothing is sent, and the server's idle limit applies.
+function announceClose() {
+  fetch("/api/closed", {
     method: "POST",
     headers: { "X-CM-Token": token },
     cache: "no-store",
+    keepalive: true,
   }).catch(() => {});
 }
 
-function startHeartbeat() {
-  ping();
-  pingTimer = setInterval(ping, PING_MS);
-}
+window.addEventListener("pagehide", announceClose);
 
 // The page clears itself when there has been no call to the server for a long time; the server
 // counts the same thing and stops by itself, so an abandoned tab does not leave the entry list
@@ -94,7 +93,6 @@ function watchIdle() {
 function endSession(text) {
   clearTimeout(hideTimer);
   clearTimeout(idleTimer);
-  clearInterval(pingTimer);
   sessionStorage.removeItem("cm-token");
   const message = document.createElement("p");
   message.textContent = text;
@@ -413,5 +411,4 @@ $("generator").addEventListener("submit", (ev) => {
 });
 $("g-copy").addEventListener("click", () => guarded(() => copySecret({ text: generated })));
 
-startHeartbeat();
 chooseStartScreen();

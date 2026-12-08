@@ -52,17 +52,23 @@ fn secret_fields_in_markup_are_not_type_password() {
 }
 
 #[test]
-fn the_page_sends_its_heartbeat_to_the_path_the_server_answers() {
+fn the_page_announces_its_closing_to_the_path_the_server_answers() {
     let script = ASSETS[1].2;
-    assert!(script.contains(&format!("\"{PING_PATH}\"")));
-    // The page's interval (5 s) must leave room for missed pings before the server gives up.
-    assert!(script.contains("PING_MS = 5000"));
-    assert!(schedule::HEARTBEAT_TIMEOUT >= Duration::from_secs(10));
+    assert!(script.contains(&format!("\"{CLOSED_PATH}\"")));
+    // `pagehide` (not a visibility change, which a minimized window also triggers) with a request
+    // that is allowed to outlive the page.
+    assert!(script.contains("\"pagehide\""));
+    assert!(script.contains("keepalive: true"));
+    // No timer-based heartbeat: browsers slow down or freeze the timers of hidden windows.
+    assert!(!script.contains("setInterval") && !script.contains("visibilitychange"));
+    // A reload must have time to call the server again before the server gives up.
+    assert!(schedule::CLOSE_GRACE >= Duration::from_secs(3));
+    assert!(schedule::CLOSE_GRACE <= Duration::from_secs(10));
 }
 
 #[test]
-fn the_heartbeat_is_not_use_of_the_vault() {
-    let heartbeat = Answer::heartbeat();
-    assert!(heartbeat.ping && !heartbeat.active && !heartbeat.quit);
-    assert_eq!(heartbeat.status, 200);
+fn the_closing_notice_is_not_use_of_the_vault() {
+    let notice = Answer::closing_notice();
+    assert!(notice.closing && !notice.active && !notice.quit);
+    assert_eq!(notice.status, 200);
 }

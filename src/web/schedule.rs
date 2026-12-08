@@ -2,17 +2,17 @@
 // it never reads the clock), so it can be tested without a server.
 //
 // Two things stop the server:
-// - Idle: no authorized API call for `idle`. Only real use counts; the page's heartbeat does not,
-//   or an abandoned window would never lock.
-// - Window closed: the page sends a heartbeat every few seconds (`/api/ping`). Once one has
-//   arrived, silence for `HEARTBEAT_TIMEOUT` means the window is gone. Before the first heartbeat
-//   (for example with `--no-open`, or while the browser is starting) only the idle limit applies.
+// - Idle: no authorized API call for `idle`. This is also the safety net for a window that
+//   disappeared without saying goodbye (the browser was killed or crashed).
+// - Window closed: the page announces that it is closing. The server waits `CLOSE_GRACE` before
+//   it stops, because a reload (F5) announces the same thing; any authorized API call in that
+//   time (the reloaded page makes one at once) cancels the stop. A minimized window announces
+//   nothing, so it keeps the server alive.
 
 use std::time::{Duration, Instant};
 
-/// Silence after which a window that has been pinging is considered closed. The page pings every
-/// 5 seconds, so two missed pings are tolerated.
-pub const HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(15);
+/// How long the server waits after a "closing" notice before it stops.
+pub const CLOSE_GRACE: Duration = Duration::from_secs(5);
 
 const IDLE_MESSAGE: &str = "No activity: vault locked and server stopped.";
 const CLOSED_MESSAGE: &str = "The window was closed: vault locked and server stopped.";
@@ -20,7 +20,7 @@ const CLOSED_MESSAGE: &str = "The window was closed: vault locked and server sto
 pub struct Schedule {
     idle: Duration,
     last_activity: Instant,
-    last_ping: Option<Instant>,
+    stop_at: Option<Instant>,
 }
 
 impl Schedule {
@@ -28,25 +28,28 @@ impl Schedule {
         Self {
             idle,
             last_activity: now,
-            last_ping: None,
+            stop_at: None,
         }
     }
 
-    /// An authorized API call that is real use of the vault.
+    /// An authorized API call that is real use of the vault. It also cancels a pending stop:
+    /// a window that is calling the server is not closed.
     pub fn note_activity(&mut self, now: Instant) {
         self.last_activity = now;
+        self.stop_at = None;
     }
 
-    /// A heartbeat from the page; it does not postpone the idle limit.
-    pub fn note_ping(&mut self, now: Instant) {
-        self.last_ping = Some(now);
+    /// The page announced that it is closing. It does not postpone the idle limit, and a second
+    /// notice does not postpone the stop.
+    pub fn note_closing(&mut self, now: Instant) {
+        self.stop_at.get_or_insert(now + CLOSE_GRACE);
     }
 
     /// Why the server must stop now (the message for the terminal), or `None` to keep going.
     pub fn stop_reason(&self, now: Instant) -> Option<&'static str> {
         if now >= self.idle_deadline() {
             Some(IDLE_MESSAGE)
-        } else if self.window_deadline().is_some_and(|due| now >= due) {
+        } else if self.stop_at.is_some_and(|due| now >= due) {
             Some(CLOSED_MESSAGE)
         } else {
             None
@@ -55,7 +58,7 @@ impl Schedule {
 
     /// The moment the loop must wake up at the latest, given when the clipboard is due.
     pub fn wake_at(&self, clipboard_due: Option<Instant>) -> Instant {
-        [clipboard_due, self.window_deadline()]
+        [clipboard_due, self.stop_at]
             .into_iter()
             .flatten()
             .fold(self.idle_deadline(), Instant::min)
@@ -63,10 +66,6 @@ impl Schedule {
 
     fn idle_deadline(&self) -> Instant {
         self.last_activity + self.idle
-    }
-
-    fn window_deadline(&self) -> Option<Instant> {
-        self.last_ping.map(|ping| ping + HEARTBEAT_TIMEOUT)
     }
 }
 

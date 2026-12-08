@@ -5,9 +5,10 @@
 // - The page (HTML/CSS/JS) is embedded in cm.exe through `include_str!`; there are no external
 //   sources.
 // - Every API call must pass `Guard` (Host, Origin, token) and is then forwarded to `Session`.
-// - CP9: the window itself is opened by `shell`; the page sends a heartbeat (`/api/ping`) and the
-//   server stops when it stops coming (see `schedule`). Only one server can use a vault at a
-//   time (`InstanceLock`).
+// - CP9: the window itself is opened by `shell`. Only one server can use a vault at a time
+//   (`InstanceLock`).
+// - CP9.1: the page tells the server when its window is closing (`/api/closed`); the server
+//   stops shortly after unless the page calls again, as it does after a reload (see `schedule`).
 //
 // Rust concepts that appear here: `include_str!` (inserts a file's contents at compile time),
 // iterators (`incoming_requests`), `Option`/`let ... else` for early rejection, and `&mut` for
@@ -33,8 +34,9 @@ use zeroize::Zeroizing;
 const MAX_BODY_BYTES: usize = 64 * 1024;
 const JSON: &str = "application/json";
 
-/// The page's heartbeat. It is answered before the session sees it and never counts as activity.
-const PING_PATH: &str = "/api/ping";
+/// The page's notice that its window is closing. It is answered before the session sees it and
+/// never counts as activity.
+const CLOSED_PATH: &str = "/api/closed";
 
 /// Pages served without a token (their content is not secret): address, content type, content.
 const ASSETS: [(&str, &str, &str); 3] = [
@@ -86,8 +88,8 @@ struct Answer {
     quit: bool,
     /// An API request with the right token; only this postpones the idle lock.
     active: bool,
-    /// A heartbeat from the page.
-    ping: bool,
+    /// The page announced that its window is closing.
+    closing: bool,
 }
 
 impl Answer {
@@ -98,18 +100,18 @@ impl Answer {
             body: json!({ "error": message }).to_string(),
             quit: false,
             active: false,
-            ping: false,
+            closing: false,
         }
     }
 
-    fn heartbeat() -> Self {
+    fn closing_notice() -> Self {
         Self {
             status: 200,
             content_type: JSON,
             body: json!({}).to_string(),
             quit: false,
             active: false,
-            ping: true,
+            closing: true,
         }
     }
 }
@@ -151,7 +153,7 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
     println!("Stop it with the \"Lock and quit\" button on the page (or Ctrl+C).");
     println!(
         "Closing the window also stops it (after about {} seconds).",
-        schedule::HEARTBEAT_TIMEOUT.as_secs()
+        schedule::CLOSE_GRACE.as_secs()
     );
     println!(
         "Locks and stops automatically after {} minute(s) without activity.",
@@ -159,7 +161,7 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
     );
 
     // One thread: `recv_timeout` waits for a request at most until the next scheduled event
-    // (the clipboard must be cleared, the idle time runs out, or the heartbeat is missing).
+    // (the clipboard must be cleared, the idle time runs out, or the page's grace period after a closing notice ends).
     let mut schedule = Schedule::new(options.idle, Instant::now());
     loop {
         let now = Instant::now();
@@ -180,8 +182,8 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
             if outcome.active {
                 schedule.note_activity(now);
             }
-            if outcome.ping {
-                schedule.note_ping(now);
+            if outcome.closing {
+                schedule.note_closing(now);
             }
             if outcome.quit {
                 println!("Vault locked and server stopped.");
@@ -197,7 +199,7 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
 struct Outcome {
     quit: bool,
     active: bool,
-    ping: bool,
+    closing: bool,
 }
 
 /// Answers one request.
@@ -222,7 +224,7 @@ fn respond(guard: &Guard, session: &mut Session, mut request: Request) -> Outcom
     Outcome {
         quit: answer.quit,
         active: answer.active,
-        ping: answer.ping,
+        closing: answer.closing,
     }
 }
 
@@ -248,7 +250,7 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
                     body: body.to_string(),
                     quit: false,
                     active: false,
-                    ping: false,
+                    closing: false,
                 },
             );
     }
@@ -259,8 +261,8 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
     if let Err(denied) = guard.check_token(header_value(request, TOKEN_HEADER)) {
         return denied_answer(&denied);
     }
-    if path == PING_PATH {
-        return Answer::heartbeat();
+    if path == CLOSED_PATH {
+        return Answer::closing_notice();
     }
     let Some(body) = read_body(request) else {
         return Answer::error(413, "request too large");
@@ -272,7 +274,7 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
         body: reply.body.to_string(),
         quit: reply.quit,
         active: true,
-        ping: false,
+        closing: false,
     }
 }
 

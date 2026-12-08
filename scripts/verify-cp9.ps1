@@ -1,5 +1,5 @@
 # CP9 - Checks the application without a terminal: fmt, clippy, tests, creating a vault from the
-# page, the instance lock, the heartbeat that stops the server, and a manual check of the real
+# page, the instance lock, the closing notice that stops the server, and a manual check of the real
 # window (double-click, close, forced kill, clean profile).
 #
 # Run from the project folder, in PowerShell:
@@ -11,7 +11,7 @@
 # The release build makes the script take a few minutes.
 #
 # Part 1: automated checks without typing (fmt, clippy, tests, version, release build).
-# Part 2: server checks without typing (create vault, lock, heartbeat).
+# Part 2: server checks without typing (create vault, lock, closing notice).
 # Part 3: the real window, on a copy of dist\USB in TEMP (double-click, typing on the page).
 
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -126,19 +126,19 @@ try {
         $run = Capture $debugExe @('--vault', $apiVault, 'add', 'x', '--generate')
         Report (($run.Code -ne 0) -and ($run.Text -match 'already open')) 'cm add ditolak selama server berjalan (sebelum prompt)'
 
-        # Heartbeat: only a ping with the right token counts.
-        $reply = Send-Request $port 'POST' '/api/ping' @("Host: 127.0.0.1:$port", 'X-CM-Token: wrong') ''
-        Report ($reply.Status -eq 401) 'ping tanpa token yang benar ditolak (401)'
-        $reply = Send-Request $port 'POST' '/api/ping' $headers ''
-        Report ($reply.Status -eq 200) 'ping dengan token yang benar dijawab (200)'
+        # Closing notice (CP9.1): only a notice with the right token counts.
+        $reply = Send-Request $port 'POST' '/api/closed' @("Host: 127.0.0.1:$port", 'X-CM-Token: wrong') ''
+        Report ($reply.Status -eq 401) 'pemberitahuan tutup tanpa token yang benar ditolak (401)'
+        $reply = Send-Request $port 'POST' '/api/closed' $headers ''
+        Report ($reply.Status -eq 200) 'pemberitahuan tutup dengan token yang benar dijawab (200)'
 
-        Write-Host '   Menunggu server berhenti sendiri karena tidak ada ping lagi (paling lama 40 detik)...'
+        Write-Host '   Menunggu server berhenti sendiri setelah pemberitahuan tutup (paling lama 20 detik)...'
         $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
-        $stopped = $server.Process.WaitForExit(40000)
+        $stopped = $server.Process.WaitForExit(20000)
         $seconds = $stopwatch.Elapsed.TotalSeconds
-        Report $stopped 'server berhenti sendiri setelah ping terakhir'
+        Report $stopped 'server berhenti sendiri setelah pemberitahuan tutup'
         if ($stopped) {
-            Report (($seconds -ge 10) -and ($seconds -le 25)) ('berhenti setelah {0:N0} detik (diharapkan sekitar 15)' -f $seconds)
+            Report (($seconds -ge 3) -and ($seconds -le 12)) ('berhenti setelah {0:N0} detik (diharapkan sekitar 5)' -f $seconds)
             Report ($server.Process.ExitCode -eq 0) 'kode keluar 0'
             $serverText = Get-Content $server.OutFile -Raw -ErrorAction SilentlyContinue
             Report ($serverText -match 'window was closed') 'server mencetak alasan berhenti ("The window was closed")'
@@ -197,7 +197,7 @@ Write-Host '     supaya kunci otomatis 5 menit tidak ikut berperan. Di jendela: 
 Write-Host '     lalu MINIMALKAN jendela selama 6 menit atau lebih, pulihkan, dan klik entri itu lagi.'
 Write-Host '     - Jendela masih bekerja dan terminal ini TIDAK menampilkan "The window was closed": OK.'
 Write-Host '     - Terminal ini menampilkan "The window was closed" sebelum kamu menutup jendela, atau muncul'
-Write-Host '       "Cannot reach the server": pembatasan timer browser mematikan heartbeat (dicatat sebagai CP9.1).'
+Write-Host '       "Cannot reach the server": laporkan. CP9.1 sudah menghapus heartbeat; langkah ini diulang di verify-cp9-1.'
 Write-Host '     Setelah selesai, tutup jendela dengan tombol X.'
 Read-Host 'Tekan Enter untuk memulai K6' | Out-Null
 & $stickExe --vault $stickVault ui --idle-minutes 15

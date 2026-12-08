@@ -19,7 +19,9 @@ dan bilah alamat; bila keduanya tidak ada, halaman terbuka sebagai tab di browse
   dulu untuk menentukan kekuatan Argon2id.
 - Selanjutnya halaman meminta master password untuk membuka vault.
 - Selesai? Klik **Lock and quit**. Menutup jendela dengan tombol X juga menghentikan program
-  sekitar 15 detik kemudian, dan program mengunci sendiri setelah 5 menit tanpa aktivitas.
+  sekitar 5 detik kemudian, dan program mengunci sendiri setelah 2 menit tanpa aktivitas
+  (membaca entri tanpa mengklik apa pun juga dihitung tidak aktif; atur dengan
+  `.\bin\cm.exe ui --idle-minutes N`, 1 sampai 120).
 - Klik dua kali lagi saat aplikasi sudah terbuka tidak membuka yang kedua: sebuah jendela hitam
   muncul sekitar 3 detik dengan pesan "the vault is already open in another cm window or
   command". Satu vault hanya boleh dipakai satu program pada satu waktu, supaya dua program
@@ -82,9 +84,13 @@ tetap bisa dipakai.
   memakai profil browsermu. Untuk jendela tanpa ekstensi, jalankan `.\bin\cm.exe ui --clean-profile`
   (profil sementara yang kosong, dihapus setelah selesai; butuh Edge atau Brave). Folder
   `cm-profile-*` di `%TEMP%` yang tertinggal aman dihapus.
-- **Jendela yang diminimalkan lama.** Browser memperlambat timer jendela yang tersembunyi; bila
-  itu membuat sinyal "jendela masih terbuka" terlambat lebih dari sekitar 15 detik, program
-  berhenti dan mengunci vault. Tidak ada data yang hilang; buka lagi dengan klik dua kali.
+- **Browser yang dimatikan paksa.** Menutup jendela dengan X memberi tahu program, yang berhenti
+  sekitar 5 detik kemudian. Bila browser dimatikan paksa (End task di Task Manager) atau mogok,
+  pemberitahuan itu tidak terkirim: vault tetap terbuka di memori sampai batas tidak aktif
+  (2 menit bawaan), lalu program mengunci diri dan berhenti. Jendela yang hanya diminimalkan tidak
+  menghentikan program, tetapi tetap terkena batas tidak aktif yang sama bila tidak dipakai.
+  Memuat ulang jendela (F5) tidak menghentikan program; halaman kembali ke layar buka vault,
+  ketik master password lagi.
 - **Jeda setelah password salah** (2 sampai 60 detik mulai kesalahan ketiga) hanya mencegah salah
   ketik berulang di program ini. Ia tidak menghalangi penyalinan file vault, dan catatannya
   (`vault.cmv.fail`) bisa dihapus siapa pun yang bisa menulis di flashdisk.

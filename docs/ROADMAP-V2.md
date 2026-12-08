@@ -119,6 +119,7 @@ Ukuran adalah perkiraan baris efektif di luar tes dan dokumen; diukur ulang di a
 | CP7.2 | 1.0.2 | Penyeragaman bahasa pada skrip `.ps1`: nama dan komentar Inggris, pesan Indonesia tetap, pencocokan teks keluaran program disesuaikan, nomor versi dan nama berkas diselaraskan | semua skrip `verify-cp*.ps1` dan `build.ps1` lulus sintaks dan berjalan di Windows pemilik | sekitar 1.700 baris berubah (mekanis) |
 | CP8 | 1.1.0 | Format v2 (DEK/KEK) dan migrasi dari v1; `Session` tidak menahan master password; `forbid(unsafe_code)`; fixture v1 | fixture vault v1 (vault uji) terbuka dan bermigrasi, menyimpan di UI tidak menunggu Argon2id, `passwd` dan `.bak` benar, semua tes lulus | sekitar 400 |
 | CP9 | 1.2.0 | Aplikasi tanpa terminal: `cm.exe` tanpa argumen membuka jendela, modul `shell`, buat vault dari UI, heartbeat (server berhenti sekitar 15 detik setelah jendela ditutup), file kunci agar tidak ada dua penulis, opsi `--profil-bersih` | klik dua kali membuka aplikasi tanpa terminal, menutup jendela menghentikan proses, klik kedua kali tidak menjalankan dua server | sekitar 450 |
+| CP9.1 | 1.2.1 | Perbaikan CP9: halaman memberi tahu server saat jendela ditutup (`/api/closed`, tenggang 5 detik, dibatalkan oleh panggilan baru), heartbeat dihapus, batas tidak aktif bawaan `cm ui` menjadi 2 menit | jendela yang diminimalkan 6 menit tetap bekerja, menutup dengan X menghentikan server dalam sekitar 5 detik, F5 tidak menghentikan server, browser dimatikan paksa berakhir lewat batas tidak aktif | sekitar 120 |
 | CP10 | 1.3.0 | Polish: token teal, terang/gelap/sistem, font Noto ter-embed, sidebar navigasi, dialog dan notifikasi, pintasan keyboard, warna angka/simbol | tampilan konsisten di terang dan gelap, kontras teks minimal 4,5:1 (diuji), teks Jepang tampil benar | sekitar 600 |
 | CP11 | 1.4.0 | Layanan dan ikon: field `service`, pengelompokan per layanan, ikon ter-embed, avatar huruf, `add --service` dan `list --service` | entri terkelompok per layanan, ikon muncul tanpa jaringan, vault lama tetap terbuka | sekitar 400 |
 | CP12 | 1.5.0 | Generator hiragana, katakana, kanji jōyō (opt-in), di CLI dan UI; daftar kanji sebagai berkas data ter-embed | jumlah kanji 2136 (diuji), entropi benar, tampil benar di UI | sekitar 250 + data |
@@ -149,7 +150,8 @@ Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan r
 | CP7.1 | Selesai (diverifikasi pemilik di Windows 11) | cp7.1 | 2026-12-04 |
 | CP7.2 | Selesai (diverifikasi pemilik di Windows 11) | cp7.2 | 2026-12-05 |
 | CP8 | Selesai (diverifikasi pemilik di Windows 11) | cp8 | 2026-12-06 |
-| CP9 | Paket dikirim (menunggu verifikasi pemilik di Windows 11) | - | - |
+| CP9 | Selesai (diverifikasi pemilik di Windows 11; langkah K6 menemukan masalah heartbeat, diperbaiki di CP9.1) | cp9 | 2026-12-07 |
+| CP9.1 | Paket dikirim (menunggu verifikasi pemilik di Windows 11) | - | - |
 | CP10 | Direncanakan | - | - |
 | CP11 | Direncanakan | - | - |
 | CP12 | Direncanakan | - | - |
@@ -302,6 +304,31 @@ lewat internet karena melanggar aturan 4), opsi bahasa Indonesia untuk UI web da
   ulang (batas tidak aktif 15 menit, karena bawaan 5 menit lebih pendek dari waktu minimalkan), dan
   `--clean-profile` menambahkan `--disable-sync` dan `--disable-extensions` setelah Edge menawarkan
   masuk otomatis dengan akun Windows di profil sementara (efeknya diuji ulang di K7).
+- 2026-12-07, verifikasi CP9: diverifikasi pemilik di Windows 11; commit d496d7d, tag `cp9`, sudah
+  di-push. Temuan K6 (jendela yang diminimalkan lama membuat heartbeat berhenti sehingga server
+  berhenti sebelum 6 menit) diperbaiki di CP9.1.
+- 2026-12-07, CP9.1 (versi 1.2.1, koreksi CP9 sesuai aturan 7; cakupan CP lain tidak berubah):
+  (1) Heartbeat `/api/ping` dihapus. Browser memperlambat atau membekukan timer jendela yang
+  tersembunyi, jadi batas sependek 15 detik tidak bisa diandalkan. (2) Pengganti: saat halaman
+  akan dibongkar (`pagehide`), ia mengirim `POST /api/closed` lewat `fetch` dengan `keepalive` dan
+  token yang sama seperti panggilan API lain. `pagehide`, bukan perubahan visibilitas, karena
+  jendela yang diminimalkan tidak memicunya. Server menjawab sebelum sesi (tidak dihitung sebagai
+  aktivitas, tidak menunda auto-lock) dan baru berhenti setelah tenggang 5 detik; panggilan API
+  bertoken apa pun dalam tenggang itu membatalkannya (muat ulang dengan F5 memanggil
+  `/api/status` seketika), sedangkan permintaan tanpa token tidak. Pemberitahuan kedua tidak
+  memperpanjang tenggang. (3) Keputusan pemilik: batas tidak aktif bawaan `cm ui` menjadi 2 menit
+  (dari 5) sebagai satu-satunya pengaman bila pemberitahuan tidak terkirim (browser dimatikan paksa
+  lewat Task Manager atau mogok); sebelumnya 15 detik, sekarang paling lama 2 menit. Konsekuensinya
+  juga berlaku bagi pemakaian biasa: membaca entri tanpa mengklik lebih dari 2 menit mengunci
+  vault; `--idle-minutes` (1 sampai 120) tetap bisa diubah. (4) Skrip lama: `verify-cp9.ps1`
+  diperbarui (pemeriksaan ping diganti pemeriksaan `/api/closed`); skrip CP5 sampai CP8 yang
+  memakai `cm ui` tanpa `--idle-minutes` dan langkah manualnya lebih dari 2 menit bisa terkunci
+  otomatis di tengah langkah; tambahkan `--idle-minutes 10` bila itu terjadi. Skrip baru
+  `scripts/verify-cp9-1.ps1`. Tidak ada perubahan dependensi, format vault, atau profil release.
+  Tes: 124 unit dan 26 integrasi lulus di sandbox Linux; server sungguhan diuji dari luar (tutup
+  berhenti sekitar 5 detik, panggilan bertoken dalam tenggang membatalkan, tanpa token tidak,
+  `--idle-minutes 1` berhenti sekitar 60 detik). BELUM diuji: perilaku `pagehide` + `keepalive`
+  di jendela Edge mode aplikasi dan skrip `.ps1` di Windows; itulah yang diverifikasi pemilik.
 
 ## 9. Pertimbangan masa depan: WebView vs native (tidak dijadwalkan)
 
