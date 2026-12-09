@@ -119,6 +119,15 @@ struct GenArgs {
     /// Avoid characters that are easy to mix up (0 O 1 l I)
     #[arg(long)]
     no_ambiguous: bool,
+    /// Also use hiragana (71 characters)
+    #[arg(long)]
+    hiragana: bool,
+    /// Also use katakana (71 characters)
+    #[arg(long)]
+    katakana: bool,
+    /// Also use the 2136 jōyō kanji
+    #[arg(long)]
+    kanji: bool,
     /// Display in groups of N characters separated by spaces, to be easy to type (spaces are not part of the password)
     #[arg(long, value_name = "N")]
     group: Option<usize>,
@@ -351,6 +360,9 @@ fn run_gen(args: &GenArgs) -> Result<(), String> {
         digits: !args.no_digits,
         symbols: !args.no_symbols,
         no_ambiguous: args.no_ambiguous,
+        hiragana: args.hiragana,
+        katakana: args.katakana,
+        kanji: args.kanji,
     };
 
     for _ in 0..args.count {
@@ -527,11 +539,7 @@ fn choose_password(args: &GenerateArgs) -> Result<Zeroizing<String>, String> {
     if args.generate {
         generator::generate(&Config {
             length: args.length,
-            lower: true,
-            upper: true,
-            digits: true,
-            symbols: true,
-            no_ambiguous: false,
+            ..Config::default()
         })
     } else {
         read_new_password("Entry password", 1)

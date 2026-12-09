@@ -162,6 +162,12 @@ struct GenerateRequest {
     symbols: bool,
     no_ambiguous: bool,
     #[serde(default)]
+    hiragana: bool,
+    #[serde(default)]
+    katakana: bool,
+    #[serde(default)]
+    kanji: bool,
+    #[serde(default)]
     group: usize,
 }
 
@@ -465,6 +471,9 @@ fn generate(request: &GenerateRequest) -> Result<Value, ApiError> {
             digits: request.digits,
             symbols: request.symbols,
             no_ambiguous: request.no_ambiguous,
+            hiragana: request.hiragana,
+            katakana: request.katakana,
+            kanji: request.kanji,
         };
         let bits = generator::entropy_bits(generator::pool_size(&config)?, request.length);
         (generator::generate(&config)?, bits)

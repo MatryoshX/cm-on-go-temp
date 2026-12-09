@@ -524,6 +524,9 @@ $("generator").addEventListener("submit", (ev) => {
       upper: $("g-upper").checked,
       digits: $("g-digits").checked,
       symbols: $("g-symbols").checked,
+      hiragana: $("g-hiragana").checked,
+      katakana: $("g-katakana").checked,
+      kanji: $("g-kanji").checked,
       no_ambiguous: typing,
       group: typing ? 4 : 0,
     });

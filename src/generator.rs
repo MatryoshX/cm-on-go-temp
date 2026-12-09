@@ -1,5 +1,7 @@
 // The generator module: creates random passwords and PINs.
 //
+// Besides Latin characters, a password can use hiragana, katakana, and the jōyō kanji (CP12).
+//
 // Rust concepts that appear here:
 // - `struct` : groups several values into one (Config).
 // - `Result<T, String>` : an outcome that can succeed (Ok) or fail (Err with a message).
@@ -22,6 +24,15 @@ const DIGITS: &str = "0123456789";
 const SYMBOLS: &str = "!@#$%&*-_=+?.:;,";
 // Characters that are easy to mix up when reading: zero/O and one/l/I.
 const AMBIGUOUS: &str = "0O1lI";
+// The 46 basic kana plus the 25 with dakuten or handakuten (no small kana, no rare ones).
+const HIRAGANA: &str =
+    "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん\
+がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ";
+const KATAKANA: &str =
+    "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン\
+ガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポ";
+// The 2136 jōyō kanji (the official list of 2010), all in the embedded font.
+const KANJI: &str = include_str!("generator/joyo_kanji.txt");
 
 const MAX_LENGTH: usize = 256;
 
@@ -33,6 +44,26 @@ pub struct Config {
     pub digits: bool,
     pub symbols: bool,
     pub no_ambiguous: bool,
+    pub hiragana: bool,
+    pub katakana: bool,
+    pub kanji: bool,
+}
+
+impl Default for Config {
+    /// Twenty characters of letters, digits and symbols; Japanese characters are opt-in.
+    fn default() -> Self {
+        Self {
+            length: 20,
+            lower: true,
+            upper: true,
+            digits: true,
+            symbols: true,
+            no_ambiguous: false,
+            hiragana: false,
+            katakana: false,
+            kanji: false,
+        }
+    }
 }
 
 /// The enabled character classes, with look-alike characters removed when requested.
@@ -43,6 +74,9 @@ fn active_classes(cfg: &Config) -> Result<Vec<Vec<char>>, String> {
         (cfg.upper, UPPER),
         (cfg.digits, DIGITS),
         (cfg.symbols, SYMBOLS),
+        (cfg.hiragana, HIRAGANA),
+        (cfg.katakana, KATAKANA),
+        (cfg.kanji, KANJI),
     ] {
         if !enabled {
             continue;

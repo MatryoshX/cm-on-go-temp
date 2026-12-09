@@ -176,6 +176,16 @@ fn password_and_pin_generator() {
     let pin = pin.body["password"].as_str().unwrap();
     assert!(pin.len() == 6 && pin.chars().all(|c| c.is_ascii_digit()));
 
+    // The Japanese options are optional in the request: kanji alone gives only kanji.
+    let kanji = json!({ "length": 12, "lower": false, "upper": false, "digits": false, "symbols": false, "no_ambiguous": false, "kanji": true });
+    let reply = call(&mut session, "/api/generate", kanji);
+    let password = reply.body["password"].as_str().unwrap();
+    assert_eq!(password.chars().count(), 12);
+    assert!(password
+        .chars()
+        .all(|c| ('\u{4E00}'..='\u{9FFF}').contains(&c)));
+    assert_eq!(reply.body["bits"], 133.0);
+
     let no_types = json!({ "length": 16, "lower": false, "upper": false, "digits": false, "symbols": false, "no_ambiguous": false });
     assert_eq!(call(&mut session, "/api/generate", no_types).status, 400);
 }

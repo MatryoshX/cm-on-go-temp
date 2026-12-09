@@ -6,13 +6,16 @@ koneksi keluar). Lisensi keduanya SIL Open Font License 1.1; teks lisensi ikut d
 
 | Font | Dipakai untuk | Isi yang ter-embed |
 |---|---|---|
-| Noto Sans JP | teks halaman | Latin, Latin-ext, kana, tanda baca Jepang |
+| Noto Sans JP | teks halaman | Latin, Latin-ext, kana, tanda baca Jepang, dan 2136 kanji jōyō (CP12) |
 | Noto Sans Mono | password dan hasil generator | Latin |
 
-Kanji tidak ter-embed: huruf kanji ditampilkan oleh font sistem (Yu Gothic UI atau Meiryo UI di
-Windows), jadi tampil benar tetapi bentuk hurufnya berbeda dari kana di sekitarnya. Seluruh irisan
-kanji Noto Sans JP berukuran sekitar 5,4 MB; keputusan untuk memasukkan sebagian (misalnya kanji
-jōyō, CP12) dibuat dengan angka ukuran di CP itu.
+Sejak CP12 kanji jōyō (2136 huruf, daftar resmi 2010) ikut ter-embed sebagai satu berkas font
+variabel (bobot 100 sampai 900) berukuran 561 KB, supaya kanji tampil seragam dengan kana di sekitarnya
+dan password kanji dari generator terbaca jelas. Kanji di luar daftar itu tetap ditampilkan oleh font
+sistem (Yu Gothic UI atau Meiryo UI di Windows). Seluruh irisan kanji Noto Sans JP berukuran sekitar
+5,4 MB, jadi hanya jōyō yang diambil. Pengukuran di awal CP12: irisan Fontsource yang sudah dipotong
+per rentang Unicode memberi 810 KB untuk bobot penuh; memotong langsung dari berkas variabel utuh
+memberi 561 KB dalam satu berkas, sehingga itu yang dipakai.
 
 ## Asal berkas
 
@@ -27,6 +30,7 @@ irisan woff2 yang sudah dipotong per rentang Unicode:
 | `jp-punctuation.woff2` | irisan 117 (hanya rentang tanda baca yang dipakai CSS) |
 | `jp-kana-mu`, `-wi`, `-mo`, `-ka`, `-ke` | kana yang jarang (む, ゐ ヱ, モ, ヵ, ヶ) yang terletak di irisan 115, 61, 116, 79, 106; masing-masing dipotong dengan `pyftsubset --unicodes=... --layout-features=` |
 | `mono-latin.woff2` | Noto Sans Mono, irisan `latin` |
+| `jp-kanji.woff2` | 2136 kanji jōyō, dipotong dari berkas font variabel utuh Noto Sans JP versi 2.004 (`ofl/notosansjp/NotoSansJP[wght].ttf` di repositori `google/fonts`, SHA-256 diawali `c2f3b4d463500a2d`), bukan dari irisan Fontsource |
 
 `unicode-range` di `style.css` menentukan berkas mana yang dimuat browser untuk tiap karakter.
 
@@ -38,6 +42,20 @@ pip install fonttools brotli
 pyftsubset noto-sans-jp-115-wght-normal.woff2 --unicodes=U+3080 --flavor=woff2 \
   --layout-features= --output-file=jp-kana-mu.woff2     # contoh; irisan lain serupa
 ```
+
+Font kanji (CP12). `joyo-unicodes.txt` berisi 2136 titik kode `U+XXXX` dipisah koma, diturunkan dari
+`src/generator/joyo_kanji.txt` (satu karakter per titik kode):
+
+```bash
+python3 -c "print(','.join('U+%04X' % ord(c) for c in open('src/generator/joyo_kanji.txt', encoding='utf-8').read()))" > joyo-unicodes.txt
+curl -LO 'https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf'
+pyftsubset 'NotoSansJP[wght].ttf' --unicodes-file=joyo-unicodes.txt --flavor=woff2 \
+  --layout-features= --no-hinting --desubroutinize --output-file=jp-kanji.woff2
+```
+
+Daftar jōyō berasal dari KANJIDIC2 (paket PyPI `jamdict-data` 1.5; kelas 1 sampai 6 dan 8 =
+1026 + 1110 = 2136 kanji). Ia diperiksa tes `kanji_list_is_the_2136_distinct_joyo_kanji`
+(jumlah, tanpa duplikat, rentang U+4E00 sampai U+9FFF, 熊 鬱 亜 ada, 匁 tidak).
 
 Rentang di `unicode-range` mengikuti `wght.css` dari paket yang sama. Tes `web::tests` memastikan
 setiap berkas yang diminta CSS ada di dalam program dan berformat woff2.

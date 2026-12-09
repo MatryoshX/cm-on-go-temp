@@ -3,11 +3,7 @@ use super::*;
 fn config(length: usize) -> Config {
     Config {
         length,
-        lower: true,
-        upper: true,
-        digits: true,
-        symbols: true,
-        no_ambiguous: false,
+        ..Config::default()
     }
 }
 
@@ -116,4 +112,99 @@ fn character_pool_size() {
     cfg.no_ambiguous = true;
     // Minus 0, O, 1, l, I.
     assert_eq!(pool_size(&cfg).unwrap(), 26 + 26 + 10 + SYMBOLS.len() - 5);
+}
+
+fn japanese(length: usize) -> Config {
+    Config {
+        length,
+        lower: false,
+        upper: false,
+        digits: false,
+        symbols: false,
+        hiragana: true,
+        katakana: true,
+        kanji: true,
+        ..Config::default()
+    }
+}
+
+#[test]
+fn kanji_list_is_the_2136_distinct_joyo_kanji() {
+    let kanji: Vec<char> = KANJI.chars().collect();
+    assert_eq!(kanji.len(), 2136);
+    let distinct: std::collections::HashSet<_> = kanji.iter().collect();
+    assert_eq!(distinct.len(), 2136);
+    // Every one is a unified ideograph from the basic block, which the embedded font covers.
+    assert!(kanji.iter().all(|c| ('\u{4E00}'..='\u{9FFF}').contains(c)));
+    // Spot checks: added in 2010 (熊 鬱), present since 1981 (亜), dropped in 2010 (匁).
+    assert!(KANJI.contains(['熊', '鬱', '亜']));
+    assert!(!KANJI.contains('匁'));
+}
+
+#[test]
+fn kana_sets_hold_71_distinct_characters_each() {
+    for (set, first, last) in [(HIRAGANA, 'あ', 'ん'), (KATAKANA, 'ア', 'ン')] {
+        let distinct: std::collections::HashSet<_> = set.chars().collect();
+        assert_eq!(set.chars().count(), 71);
+        assert_eq!(distinct.len(), 71);
+        assert!(set.starts_with(first) && set.contains(last));
+    }
+}
+
+#[test]
+fn japanese_classes_are_opt_in() {
+    for _ in 0..200 {
+        let pw = generate(&config(64)).unwrap();
+        assert!(pw.is_ascii());
+    }
+}
+
+#[test]
+fn japanese_password_contains_every_enabled_class() {
+    // Length 3 = number of classes, the tightest case.
+    for _ in 0..500 {
+        let pw = generate(&japanese(3)).unwrap();
+        assert!(pw.chars().any(|c| HIRAGANA.contains(c)));
+        assert!(pw.chars().any(|c| KATAKANA.contains(c)));
+        assert!(pw.chars().any(|c| KANJI.contains(c)));
+    }
+}
+
+#[test]
+fn japanese_only_password_has_the_requested_length() {
+    let pw = generate(&japanese(40)).unwrap();
+    assert_eq!(pw.chars().count(), 40);
+    assert!(pw
+        .chars()
+        .all(|c| HIRAGANA.contains(c) || KATAKANA.contains(c) || KANJI.contains(c)));
+}
+
+#[test]
+fn pool_size_counts_the_japanese_characters() {
+    assert_eq!(pool_size(&japanese(20)).unwrap(), 71 + 71 + 2136);
+    let mut mixed = config(20);
+    mixed.kanji = true;
+    assert_eq!(
+        pool_size(&mixed).unwrap(),
+        26 + 26 + 10 + SYMBOLS.len() + 2136
+    );
+    // A kanji alone adds about 11 bits, a lowercase letter about 4.7.
+    let kanji_only = Config {
+        length: 10,
+        lower: false,
+        upper: false,
+        digits: false,
+        symbols: false,
+        kanji: true,
+        ..Config::default()
+    };
+    let bits = entropy_bits(pool_size(&kanji_only).unwrap(), 10);
+    assert!((110.0..111.0).contains(&bits), "{bits}");
+}
+
+#[test]
+fn ambiguity_filter_leaves_japanese_characters_alone() {
+    let mut cfg = japanese(8);
+    cfg.no_ambiguous = true;
+    assert_eq!(pool_size(&cfg).unwrap(), 71 + 71 + 2136);
 }

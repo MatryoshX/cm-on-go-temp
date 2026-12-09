@@ -153,8 +153,8 @@ Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan r
 | CP9 | Selesai (diverifikasi pemilik di Windows 11; langkah K6 menemukan masalah heartbeat, diperbaiki di CP9.1) | cp9 | 2026-12-07 |
 | CP9.1 | Selesai (diverifikasi pemilik di Windows 11) | cp9.1 | 2026-12-08 |
 | CP10 | Selesai (diverifikasi pemilik di Windows 11) | cp10 | 2026-12-08 |
-| CP11 | Dikerjakan (menunggu verifikasi pemilik di Windows 11) | cp11 | - |
-| CP12 | Direncanakan | - | - |
+| CP11 | Selesai (diverifikasi pemilik di Windows 11) | cp11 | 2026-12-09 |
+| CP12 | Dikerjakan (menunggu verifikasi pemilik di Windows 11) | cp12 | - |
 | CP13 | Direncanakan | - | - |
 | CP14 | Opsional (menunggu keputusan setelah CP13) | - | - |
 
@@ -414,6 +414,49 @@ lewat internet karena melanggar aturan 4), opsi bahasa Indonesia untuk UI web da
   `--service=` (lihat butir 4); (b) ikon diunduh paralel dengan daftar entri dan daftar tidak digambar
   ulang bila ikon tiba belakangan, sehingga ikon bisa tampil sebagai huruf; `loadIcons` kini
   menggambar ulang daftar setelah ikon tiba (diuji di jsdom dengan ikon yang sengaja ditunda).
+- 2026-12-09, CP12 (versi 1.5.0; cakupan CP tidak berubah, dua keputusan pemilik dan satu
+  penyesuaian di bawah dicatat sesuai aturan 7): (1) Keputusan pemilik: tiga kotak terpisah di
+  generator (hiragana, katakana, kanji), semuanya mati secara bawaan; di terminal `gen --hiragana`,
+  `--katakana`, `--kanji`. Opsi itu MENAMBAH ke jenis yang sudah aktif (bukan mode tersendiri), jadi
+  password hanya-Jepang dibuat dengan mematikan jenis Latin; `Config` mendapat tiga field baru dan
+  `impl Default` (20 karakter Latin), yang juga merapikan `choose_password`. Aturan "minimal satu
+  karakter dari tiap jenis aktif" dan penghitungan entropi tidak berubah: kolam = jumlah isi jenis
+  aktif (hiragana 71, katakana 71, kanji 2136; satu kanji sekitar 11,06 bit). Filter `--no-ambiguous`
+  hanya berlaku untuk 0 O 1 l I dan tidak menyentuh karakter Jepang (pasangan mirip seperti ソ/ン
+  atau シ/ツ sengaja tidak disaring). Kana dibatasi ke 46 dasar ditambah 25 bertanda dakuten atau
+  handakuten, tanpa kana kecil, ゐ, ゑ, ヴ. Tidak ada normalisasi teks: karakter bertanda dakuten
+  memakai satu titik kode (misalnya が = U+304C), dan password tersimpan apa adanya di vault. Panjang
+  dihitung dalam karakter (bukan byte), batas 256 tetap. (2) Keputusan pemilik: font kanji ikut
+  ter-embed dengan semua bobot, menggantikan catatan CP10 bahwa kanji dirender font sistem. Angka
+  yang diukur di awal CP: irisan Fontsource yang dipotong ke 2136 kanji berjumlah 810 KB (94 berkas);
+  memotong langsung dari berkas variabel utuh (`NotoSansJP[wght].ttf` versi 2.004, repositori
+  `google/fonts`) memberi satu berkas `jp-kanji.woff2` 561 KB dengan bobot 100 sampai 900 utuh dan
+  semua 2136 kanji tercakup, sehingga itu yang dipakai (lebih kecil dan satu berkas, bukan 94). Satu
+  `@font-face` baru (`unicode-range: U+4E00-9FFF`), tabel aset 16 menjadi 17, tanpa perubahan CSP.
+  Tumpukan `--mono` mendapat "Noto Sans JP" di belakang Noto Sans Mono agar kana dan kanji di
+  hasil generator dan di password entri memakai font ter-embed, bukan font sistem. Asal dan cara
+  membuat ulang ada di `docs/FONTS.md`. (3) Daftar kanji: `src/generator/joyo_kanji.txt`
+  (2136 karakter, 6408 byte, di-embed lewat `include_str!`), diturunkan dari KANJIDIC2 (kelas 1-6
+  dan 8 = 1026 + 1110); tes memeriksa jumlah 2136, tanpa duplikat, semua dalam U+4E00-U+9FFF,
+  熊 鬱 亜 ada dan 匁 (dihapus 2010) tidak ada. Tidak ada perubahan dependensi, format vault, CSP
+  (di luar font-src yang sudah ada), atau profil release. Ukuran: sekitar 70 baris berubah di luar
+  tes, dokumen, skrip, dan data (perkiraan 250); lebih kecil karena tidak ada modul, format, atau
+  dependensi baru, dan jumlah itu diumumkan di akhir CP, bukan ditambah-tambah agar mencapai
+  perkiraan. Ditambah sekitar 130 baris tes, 150 baris skrip, 6 KB data, dan 561 KB font. Diuji di
+  sandbox Linux (Rust 1.85): 152 tes unit dan 27 integrasi lulus (CP11: 145 dan 26), `cargo fmt
+  --check` bersih, `clippy -D warnings` bersih kecuali peringatan `format_collect` di `guard.rs`
+  yang sudah ada sebelum CP10, `node --check app.js`. BELUM diuji: tampilan sebenarnya kanji di
+  Edge/Brave (terang/gelap), simpan-dan-baca-ulang password kanji lewat jendela, dan
+  `verify-cp12.ps1` di Windows (termasuk pembacaan keluaran UTF-8 dari `cm gen` di PowerShell 5.1);
+  itulah yang diverifikasi pemilik.
+  Temuan verifikasi (sebelum commit): (a) pemeriksaan skrip atas `Content-Length` font kanji gagal
+  karena server (tiny-http) mengirim berkas sebesar 561 KB dengan `Transfer-Encoding: chunked`
+  tanpa `Content-Length`; servernya benar (200, `font/woff2`, 560924 byte lewat curl), pemeriksaan
+  diganti dengan penanda `wOF2`. (b) Pemilik tidak melihat permintaan `/fonts/jp-kanji.woff2` di
+  tab Network pada G7 walau G3 sampai G6 dan G8 sesuai. Di Chromium sandbox (Playwright, vault
+  uji) permintaan itu muncul tepat setelah kanji pertama dibuat dan `document.fonts` memuat
+  `U+4E00-9FFF`; langkah G7 diperjelas (hapus daftar, muat ulang, buka vault, buat kanji) dan
+  diberi cara cadangan lewat Console. Hasil di Windows pemilik menunggu laporan.
 
 ## 9. Pertimbangan masa depan: WebView vs native (tidak dijadwalkan)
 

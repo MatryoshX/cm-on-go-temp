@@ -59,6 +59,28 @@ fn gen_prints_the_password_on_stdout_and_notes_on_stderr() {
 }
 
 #[test]
+fn gen_can_use_japanese_characters() {
+    let out = cm(&[
+        "gen",
+        "--length",
+        "30",
+        "--no-lower",
+        "--no-upper",
+        "--no-digits",
+        "--no-symbols",
+        "--hiragana",
+        "--katakana",
+        "--kanji",
+    ]);
+    assert!(out.status.success());
+    let stdout = text(&out.stdout);
+    let password = stdout.trim_end();
+    assert_eq!(password.chars().count(), 30);
+    assert!(password.chars().all(|c| !c.is_ascii()));
+    assert!(text(&out.stderr).contains("from 2278 possibilities"));
+}
+
+#[test]
 fn nonsensical_settings_are_rejected_with_a_non_zero_exit_code() {
     assert_rejected(&["gen", "--length", "3"], "Error:");
     assert_rejected(&["gen", "--count", "0"], "--count");

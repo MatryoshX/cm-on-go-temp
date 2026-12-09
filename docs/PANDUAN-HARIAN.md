@@ -58,6 +58,7 @@ Vault juga bisa dibuat dari terminal dengan `cm.exe` yang ada di flashdisk (buka
 | Pindah ke HP lewat kamera | `.\bin\cm.exe show bank --qr` |
 | Ketik manual di HP | `.\bin\cm.exe show bank --reveal --group 4` |
 | Password baru yang mudah diketik | `.\bin\cm.exe gen --length 16 --group 4 --no-ambiguous` |
+| Password dengan kanji dan kana | `.\bin\cm.exe gen --length 12 --no-lower --no-upper --no-digits --no-symbols --kanji` |
 | Aplikasi dari terminal | `.\bin\cm.exe ui` |
 | Aplikasi dengan profil browser kosong | `.\bin\cm.exe ui --clean-profile` |
 | Ganti master password | `.\bin\cm.exe passwd` |
@@ -67,6 +68,23 @@ dalam satu baris grup di aplikasi, yang bisa dibuka dan ditutup dengan satu klik
 kembali dengan sendirinya saat kamu mencari. Ikon layanan ikut dengan program (tanpa unduhan);
 layanan yang tidak punya ikon memakai kotak berisi huruf pertamanya. Penutupan grup tidak diingat
 setelah halaman dimuat ulang.
+
+**Karakter Jepang di generator.** Halaman Generator punya tiga kotak pilihan, kosong secara bawaan:
+hiragana (71 karakter), katakana (71), dan kanji jōyō (2136). Di terminal opsinya `--hiragana`,
+`--katakana`, `--kanji`; opsi itu menambah karakter ke yang sudah dipilih, jadi untuk password
+yang hanya berisi karakter Jepang matikan jenis lain (`--no-lower --no-upper --no-digits
+--no-symbols`). Satu kanji bernilai sekitar 11 bit, jauh lebih besar daripada satu huruf (sekitar
+4,7 bit), sehingga 10 kanji setara sekitar 23 huruf kecil. Pertimbangkan sebelum memakainya:
+
+- Password ini sulit diketik tangan. Pindahkan lewat **Copy** atau QR (`show --qr`), bukan
+  diketik; di HP kamu butuh papan ketik Jepang untuk mengetiknya manual.
+- Sebagian situs menolak karakter non-ASCII atau menghitung panjangnya dengan cara lain. Untuk
+  situs semacam itu pakai password biasa.
+- Bila password sebuah layanan pernah dimasukkan lewat papan ketik atau sistem yang menormalkan
+  teks (misalnya menggabungkan karakter), hasilnya bisa berbeda dari yang tersimpan. Setelah
+  membuat password kanji, coba masuk sekali sebelum menutup halaman pendaftarannya.
+- Terminal Windows klasik bisa menampilkan kotak kosong untuk kanji karena fontnya; Windows
+  Terminal dan jendela aplikasi `cm` menampilkannya dengan benar.
 
 Perintah yang mengubah vault (`add`, `edit`, `delete`, `import`, `passwd`) ditolak selama aplikasi
 terbuka; tutup aplikasinya dulu. Perintah yang hanya membaca (`list`, `show`, `search`, `check`)

@@ -47,7 +47,7 @@ type Asset = (&'static str, &'static str, &'static [u8]);
 const HTML: &str = "text/html; charset=utf-8";
 const FONT: &str = "font/woff2";
 
-const ASSETS: [Asset; 16] = [
+const ASSETS: [Asset; 17] = [
     ("/", HTML, include_bytes!("assets/index.html")),
     (
         "/app.js",
@@ -114,6 +114,11 @@ const ASSETS: [Asset; 16] = [
         "/fonts/jp-punctuation.woff2",
         FONT,
         include_bytes!("assets/fonts/jp-punctuation.woff2"),
+    ),
+    (
+        "/fonts/jp-kanji.woff2",
+        FONT,
+        include_bytes!("assets/fonts/jp-kanji.woff2"),
     ),
     (
         "/fonts/mono-latin.woff2",
