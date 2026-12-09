@@ -153,7 +153,7 @@ Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan r
 | CP9 | Selesai (diverifikasi pemilik di Windows 11; langkah K6 menemukan masalah heartbeat, diperbaiki di CP9.1) | cp9 | 2026-12-07 |
 | CP9.1 | Selesai (diverifikasi pemilik di Windows 11) | cp9.1 | 2026-12-08 |
 | CP10 | Selesai (diverifikasi pemilik di Windows 11) | cp10 | 2026-12-08 |
-| CP11 | Direncanakan | - | - |
+| CP11 | Dikerjakan (menunggu verifikasi pemilik di Windows 11) | cp11 | - |
 | CP12 | Direncanakan | - | - |
 | CP13 | Direncanakan | - | - |
 | CP14 | Opsional (menunggu keputusan setelah CP13) | - | - |
@@ -378,6 +378,42 @@ lewat internet karena melanggar aturan 4), opsi bahasa Indonesia untuk UI web da
   bawah form buka vault karena `display: grid` pada `#app-view` menimpa atribut `hidden`; kini ada
   aturan `[hidden] { display: none !important; }` dan satu tes. Perubahan UI/UX lanjutan
   dikerjakan setelah CP13 atau CP14.
+- 2026-12-09, CP11 (versi 1.4.0; cakupan CP tidak berubah): (1) Field `service` (teks, opsional,
+  paling banyak 100 karakter, dipangkas spasinya) ditambahkan ke `Entry` dengan `#[serde(default)]`,
+  seperti penambahan `entries` di CP3: **versi format vault TIDAK dinaikkan** dan tidak ada migrasi,
+  karena vault dan export lama terbaca apa adanya (tes: entri JSON tanpa field, serta fixture
+  `v1-vault.cmv` yang tetap lulus). Konsekuensinya diketahui: `cm` versi lama yang membuka vault
+  berisi layanan tidak menampilkannya dan menghapusnya saat menyimpan; tidak ada program lama yang
+  dipakai (aturan 11), jadi risikonya diterima; bila ingin menolak vault baru di program lama,
+  kenaikan versi format dikerjakan sebagai CP tambahan. (2) Urutan daftar: entri satu layanan
+  berdampingan; kunci urut = nama layanan (atau nama entri bila tanpa layanan), lalu nama entri
+  (huruf besar/kecil diabaikan). Ini juga mengubah urutan `list` dan `search` di terminal, hanya
+  untuk entri berlayanan. Pencarian kini mencakup layanan. (3) UI: satu baris grup yang bisa
+  dibuka-tutup per layanan (hitungan anggota, panah dari CSS, `aria-expanded`); layanan dikenali tanpa
+  memperhatikan huruf besar/kecil dan nama grup ditulis seperti entri pertamanya; status tutup tidak
+  disimpan dan diabaikan saat mencari. Ikon ter-embed 90 buah dari Simple Icons 16.38.1 (CC0, hanya
+  data path, satu warna aksen mengikuti tema), asal dan cara membuat ulang di `docs/ICONS.md`;
+  tanpa kecocokan atau tanpa layanan: kotak huruf (dari nama entri bila tanpa layanan). Pencarian
+  ikon memakai `Object.hasOwn` (agar nama seperti `constructor` tidak cocok dengan prototipe). (4)
+  Terminal: `add --service`, `edit --service` (`--service=` menghapus; PowerShell 5.1 membuang argumen kosong `""`, ditemukan saat verifikasi), `list --service`, baris
+  `Service` di `show`; kolom SERVICE di `list` dan `search` hanya muncul bila ada entri berlayanan,
+  jadi keluaran vault lama tidak berubah. (5) Satu tes lama dilonggarkan dengan alasan tertulis:
+  `assets_load_no_external_sources` mengabaikan nama ruang XML SVG (`http://www.w3.org/2000/svg`),
+  yang dibutuhkan `createElementNS` dan bukan alamat yang dimuat browser; CSP tidak berubah. Tidak
+  ada perubahan dependensi, format vault, CSP, atau profil release. Ukuran: sekitar 270 baris
+  berubah di luar tes, dokumen, skrip, dan data (perkiraan 400), ditambah sekitar 190 baris tes,
+  168 baris skrip, dan 75 KB data ikon. Diuji di sandbox Linux (Rust 1.85): 145 tes unit dan 26
+  integrasi lulus, `rustfmt` bersih, `clippy -D warnings` bersih kecuali peringatan `format_collect`
+  di `guard.rs` yang sudah ada sebelum CP10, `node --check app.js`, server sungguhan lewat API
+  (ikon dilayani sebagai JSON, entri berlayanan tersimpan dan terurut), dan tampilan daftar di jsdom
+  (grup, ikon SVG, kotak huruf, lipat/buka, nama berbahaya `constructor`). BELUM diuji: tampilan
+  sebenarnya di Edge/Brave (terang/gelap), perintah terminal yang meminta password, dan
+  `verify-cp11.ps1` di Windows; itulah yang diverifikasi pemilik. Layar buka vault yang harus tampil
+  sendirian (perbaikan CP10) menjadi langkah S1 skrip.
+  Temuan setelah verifikasi: (a) PowerShell 5.1 membuang argumen kosong, jadi layanan dihapus dengan
+  `--service=` (lihat butir 4); (b) ikon diunduh paralel dengan daftar entri dan daftar tidak digambar
+  ulang bila ikon tiba belakangan, sehingga ikon bisa tampil sebagai huruf; `loadIcons` kini
+  menggambar ulang daftar setelah ikon tiba (diuji di jsdom dengan ikon yang sengaja ditunda).
 
 ## 9. Pertimbangan masa depan: WebView vs native (tidak dijadwalkan)
 

@@ -102,7 +102,7 @@ cargo run -- --version
 Hasil yang benar (build pertama butuh beberapa detik; nomor versi mengikuti `Cargo.toml`):
 
 ```
-cm 1.3.0
+cm 1.4.0
 ```
 
 Tanda `--` memisahkan opsi `cargo` dari opsi program `cm`. `cargo run` tanpa tambahan apa pun

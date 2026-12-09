@@ -118,6 +118,8 @@ struct CopyRequest {
 struct AddRequest {
     name: String,
     #[serde(default)]
+    service: String,
+    #[serde(default)]
     username: String,
     #[serde(default)]
     url: String,
@@ -131,6 +133,7 @@ struct AddRequest {
 struct EditRequest {
     name: String,
     rename: Option<String>,
+    service: Option<String>,
     username: Option<String>,
     url: Option<String>,
     notes: Option<String>,
@@ -399,7 +402,7 @@ fn list_entries(data: &VaultData, query: &str) -> Value {
     let entries: Vec<Value> = data
         .search(query)
         .into_iter()
-        .map(|e| json!({ "name": e.name, "username": e.username, "url": e.url }))
+        .map(|e| json!({ "name": e.name, "service": e.service, "username": e.username, "url": e.url }))
         .collect();
     json!({ "entries": entries })
 }
@@ -408,6 +411,7 @@ fn entry_details(data: &VaultData, name: &str) -> Result<Value, VaultError> {
     let e = &data.entries[data.position(name)?];
     Ok(json!({
         "name": e.name,
+        "service": e.service,
         "username": e.username,
         "url": e.url,
         "notes": e.notes,
@@ -423,6 +427,7 @@ fn add_entry(data: &mut VaultData, request: AddRequest) -> Result<Value, VaultEr
     let name = request.name.trim().to_string();
     data.add(Entry::new(
         name.clone(),
+        &request.service,
         request.username,
         Zeroizing::new(request.password),
         request.url,
@@ -435,6 +440,7 @@ fn add_entry(data: &mut VaultData, request: AddRequest) -> Result<Value, VaultEr
 fn edit_entry(data: &mut VaultData, request: EditRequest) -> Result<Value, VaultError> {
     let changes = Changes {
         rename: request.rename,
+        service: request.service,
         username: request.username,
         url: request.url,
         notes: request.notes,

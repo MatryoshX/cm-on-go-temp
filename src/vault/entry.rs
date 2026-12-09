@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use zeroize::{Zeroize, Zeroizing};
 
 const MAX_NAME_CHARS: usize = 100;
+const MAX_SERVICE_CHARS: usize = 100;
 
 /// One credential. Times are seconds since 1970 (UTC), see the `clock` module.
 /// Only the password is overwritten with zeros when an entry is dropped; the other fields are
@@ -12,6 +13,10 @@ const MAX_NAME_CHARS: usize = 100;
 #[derive(Serialize, Deserialize)]
 pub struct Entry {
     pub name: String,
+    /// The service this entry belongs to (for example "GitHub"); empty when not set. Entries
+    /// of one service are listed together. Vaults saved before CP11 have no such field.
+    #[serde(default)]
+    pub service: String,
     pub username: String,
     pub password: String,
     pub url: String,
@@ -23,6 +28,7 @@ pub struct Entry {
 impl Entry {
     pub fn new(
         name: String,
+        service: &str,
         username: String,
         password: Zeroizing<String>,
         url: String,
@@ -31,6 +37,7 @@ impl Entry {
     ) -> Self {
         Self {
             name,
+            service: service.trim().to_string(),
             username,
             password: take_secret(password),
             url,
@@ -44,6 +51,17 @@ impl Entry {
     pub fn set_password(&mut self, password: Zeroizing<String>) {
         self.password.zeroize();
         self.password = take_secret(password);
+    }
+
+    /// Entries of one service sort together, under the service's name; an entry without a
+    /// service sorts under its own name. Within a service, entries sort by name.
+    fn sort_key(&self) -> (String, String) {
+        let group = if self.service.is_empty() {
+            &self.name
+        } else {
+            &self.service
+        };
+        (group.to_lowercase(), self.name.to_lowercase())
     }
 }
 
@@ -70,6 +88,7 @@ pub struct MergeReport {
 #[derive(Default)]
 pub struct Changes {
     pub rename: Option<String>,
+    pub service: Option<String>,
     pub username: Option<String>,
     pub url: Option<String>,
     pub notes: Option<String>,
@@ -107,26 +126,49 @@ impl VaultData {
         Ok(())
     }
 
-    /// Entries whose name, username, URL, or notes contain `query` (passwords are not searched),
-    /// sorted by name. An empty `query` means all entries.
+    /// Checks a service name: not too long (an empty one means "no service").
+    pub fn check_service(service: &str) -> Result<(), VaultError> {
+        if service.trim().chars().count() > MAX_SERVICE_CHARS {
+            return Err(VaultError::InvalidEntry(
+                "service is too long (at most 100 characters)",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Entries whose name, service, username, URL, or notes contain `query` (passwords are not
+    /// searched), with the entries of one service together (see `Entry::sort_key`). An empty
+    /// `query` means all entries.
     pub fn search(&self, query: &str) -> Vec<&Entry> {
         let query = query.to_lowercase();
         let mut found: Vec<&Entry> = self
             .entries
             .iter()
             .filter(|e| {
-                [&e.name, &e.username, &e.url, &e.notes]
+                [&e.name, &e.service, &e.username, &e.url, &e.notes]
                     .into_iter()
                     .any(|field| field.to_lowercase().contains(&query))
             })
             .collect();
-        found.sort_by_key(|e| e.name.to_lowercase());
+        found.sort_by_key(|e| e.sort_key());
         found
     }
 
-    /// Adds a new entry; its name is checked like `check_name`.
+    /// The entries of one service (letter case is ignored), in list order.
+    pub fn in_service(&self, service: &str) -> Vec<&Entry> {
+        let mut found: Vec<&Entry> = self
+            .entries
+            .iter()
+            .filter(|e| same_name(&e.service, service))
+            .collect();
+        found.sort_by_key(|e| e.sort_key());
+        found
+    }
+
+    /// Adds a new entry; its name and service are checked like `check_name` and `check_service`.
     pub fn add(&mut self, entry: Entry) -> Result<(), VaultError> {
         self.check_name(&entry.name, None)?;
+        Self::check_service(&entry.service)?;
         self.entries.push(entry);
         Ok(())
     }
@@ -138,9 +180,15 @@ impl VaultData {
         if let Some(new_name) = &changes.rename {
             self.check_name(new_name.trim(), Some(index))?;
         }
+        if let Some(service) = &changes.service {
+            Self::check_service(service)?;
+        }
         let entry = &mut self.entries[index];
         if let Some(new_name) = changes.rename {
             entry.name = new_name.trim().to_string();
+        }
+        if let Some(service) = changes.service {
+            entry.service = service.trim().to_string();
         }
         if let Some(username) = changes.username {
             entry.username = username;

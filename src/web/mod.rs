@@ -11,6 +11,7 @@
 //   stops shortly after unless the page calls again, as it does after a reload (see `schedule`).
 // - CP10: the page's fonts are embedded as well (`/fonts/...`), so it still loads nothing from
 //   outside.
+// - CP11: so are the service icons (`/icons.json`).
 //
 // Rust concepts that appear here: `include_str!` (inserts a file's contents at compile time),
 // iterators (`incoming_requests`), `Option`/`let ... else` for early rejection, and `&mut` for
@@ -46,7 +47,7 @@ type Asset = (&'static str, &'static str, &'static [u8]);
 const HTML: &str = "text/html; charset=utf-8";
 const FONT: &str = "font/woff2";
 
-const ASSETS: [Asset; 15] = [
+const ASSETS: [Asset; 16] = [
     ("/", HTML, include_bytes!("assets/index.html")),
     (
         "/app.js",
@@ -58,6 +59,7 @@ const ASSETS: [Asset; 15] = [
         "text/css; charset=utf-8",
         include_bytes!("assets/style.css"),
     ),
+    ("/icons.json", JSON, include_bytes!("assets/icons.json")),
     (
         "/fonts/OFL.txt",
         "text/plain; charset=utf-8",

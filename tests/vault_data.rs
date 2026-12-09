@@ -66,6 +66,7 @@ fn thousand_entries() -> Vec<Entry> {
         .map(|i| {
             Entry::new(
                 format!("entry-{i:04}"),
+                "",
                 format!("user{i}"),
                 Zeroizing::new(format!("secret-{i}")),
                 format!("https://site{i}.example.test"),

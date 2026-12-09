@@ -96,6 +96,7 @@ fn create_then_open_from_file() {
 fn sample_entry() -> Entry {
     Entry::new(
         "bank".to_string(),
+        "",
         "budi".to_string(),
         Zeroizing::new("test-secret".to_string()),
         String::new(),

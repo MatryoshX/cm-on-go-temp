@@ -13,6 +13,7 @@
 //      commands that save to the vault take the instance lock (see instance_lock.rs).
 // CP9.1: the window announces its closing instead of sending a heartbeat.
 // CP10: the default idle limit of `cm ui` is 5 minutes (it was 2 in CP9.1).
+// CP11: entries have an optional service (`add --service`, `edit --service`, `list --service`).
 //
 // Rust concepts that appear here:
 // - `#[derive(...)]` : asks Rust to generate code automatically (here for reading arguments).
@@ -78,8 +79,8 @@ enum Command {
     Check,
     /// Add a new credential entry
     Add(AddArgs),
-    /// List all entries (without passwords)
-    List,
+    /// List all entries (without passwords), or only those of one service
+    List(ListArgs),
     /// Show one entry; the password stays hidden unless --reveal, --copy, or --qr is used
     Show(ShowArgs),
     /// Search entries by name, username, URL, or notes
@@ -190,9 +191,19 @@ struct GenerateArgs {
 }
 
 #[derive(Args)]
+struct ListArgs {
+    /// Show only the entries of this service (letter case is ignored)
+    #[arg(long)]
+    service: Option<String>,
+}
+
+#[derive(Args)]
 struct AddArgs {
     /// Entry name (unique; letter case is ignored)
     name: String,
+    /// Service the entry belongs to (for example GitHub); entries of one service are listed together
+    #[arg(long, default_value = "")]
+    service: String,
     /// Username or email
     #[arg(short, long, default_value = "")]
     username: String,
@@ -240,6 +251,9 @@ struct EditArgs {
     /// Rename the entry
     #[arg(long, value_name = "NEW_NAME")]
     rename: Option<String>,
+    /// Change the service (write --service= to remove it)
+    #[arg(long)]
+    service: Option<String>,
     /// Change the username (an empty value removes it)
     #[arg(short, long)]
     username: Option<String>,
@@ -295,7 +309,7 @@ fn run_command(cli: Cli) -> Result<(), String> {
         Command::Init(args) => vault.and_then(|path| run_init(&path, &args)),
         Command::Check => vault.and_then(|path| run_check(&path)),
         Command::Add(args) => vault.and_then(|path| run_add(&path, args)),
-        Command::List => vault.and_then(|path| run_list(&path)),
+        Command::List(args) => vault.and_then(|path| run_list(&path, &args)),
         Command::Show(args) => vault.and_then(|path| run_show(&path, &args)),
         Command::Search(args) => vault.and_then(|path| run_search(&path, &args)),
         Command::Edit(args) => vault.and_then(|path| run_edit(&path, args)),
@@ -533,6 +547,7 @@ fn run_add(vault_path: &Path, args: AddArgs) -> Result<(), String> {
         let password = choose_password(&args.generate)?;
         let entry = Entry::new(
             name.clone(),
+            &args.service,
             args.username,
             password,
             args.url,
@@ -555,12 +570,13 @@ fn run_edit(vault_path: &Path, args: EditArgs) -> Result<(), String> {
     let changes_password = args.password || args.generate.generate;
     let changes_requested = changes_password
         || args.rename.is_some()
+        || args.service.is_some()
         || args.username.is_some()
         || args.url.is_some()
         || args.notes.is_some();
     if !changes_requested {
         return Err(
-            "nothing to change; use --rename, --username, --url, --notes, --password, or --generate"
+            "nothing to change; use --rename, --service, --username, --url, --notes, --password, or --generate"
                 .to_string(),
         );
     }
@@ -577,6 +593,7 @@ fn run_edit(vault_path: &Path, args: EditArgs) -> Result<(), String> {
         };
         let changes = Changes {
             rename: args.rename,
+            service: args.service,
             username: args.username,
             url: args.url,
             notes: args.notes,
@@ -628,6 +645,7 @@ fn run_show(vault_path: &Path, args: &ShowArgs) -> Result<(), String> {
         "******** (show with --reveal, --copy, or --qr)".to_string()
     });
     print_field("Name", &entry.name);
+    print_field("Service", &entry.service);
     print_field("Username", &entry.username);
     print_field("Password", &password_line);
     print_field("URL", &entry.url);
@@ -694,42 +712,52 @@ fn copy_for_a_while(password: &str, seconds: u64) -> Result<(), String> {
     Ok(())
 }
 
-/// A compact table (without passwords); order follows `VaultData::search`.
+/// The display width of the widest value of a column, at least `min` (the header's width).
+fn column_width(entries: &[&Entry], value: fn(&Entry) -> &str, min: usize) -> usize {
+    let widest = entries.iter().map(|e| value(e).chars().count()).max();
+    widest.unwrap_or(0).max(min)
+}
+
+/// A compact table (without passwords); order follows `VaultData::search`. The SERVICE column
+/// only appears when at least one of the entries has a service.
 fn print_entries(entries: Vec<&Entry>, none_message: &str) {
     if entries.is_empty() {
         println!("{none_message}");
         return;
     }
-    let name_w = entries
-        .iter()
-        .map(|e| e.name.chars().count())
-        .max()
-        .unwrap_or(0)
-        .max(4);
-    let user_w = entries
-        .iter()
-        .map(|e| e.username.chars().count())
-        .max()
-        .unwrap_or(0)
-        .max(8);
+    let name_w = column_width(&entries, |e| &e.name, 4);
+    let user_w = column_width(&entries, |e| &e.username, 8);
+    let service_w = column_width(&entries, |e| &e.service, 7);
+    let show_service = entries.iter().any(|e| !e.service.is_empty());
     // A row without a URL does not need trailing spaces.
-    let print_row = |name: &str, username: &str, url: &str| {
-        let row = format!("{name:<name_w$}  {username:<user_w$}  {url}");
+    let print_row = |name: &str, service: &str, username: &str, url: &str| {
+        let service_cell = if show_service {
+            format!("{service:<service_w$}  ")
+        } else {
+            String::new()
+        };
+        let row = format!("{name:<name_w$}  {service_cell}{username:<user_w$}  {url}");
         println!("{}", row.trim_end());
     };
-    print_row("NAME", "USERNAME", "URL");
+    print_row("NAME", "SERVICE", "USERNAME", "URL");
     for e in &entries {
-        print_row(&e.name, &e.username, &e.url);
+        print_row(&e.name, &e.service, &e.username, &e.url);
     }
     println!("{}", count_label(entries.len()));
 }
 
-fn run_list(vault_path: &Path) -> Result<(), String> {
+fn run_list(vault_path: &Path, args: &ListArgs) -> Result<(), String> {
     let (vault, _) = open_vault(vault_path, MASTER_PROMPT)?;
-    print_entries(
-        vault.data.search(""),
-        "The vault is empty. Add an entry with: cm add NAME",
-    );
+    match &args.service {
+        Some(service) => print_entries(
+            vault.data.in_service(service),
+            "No entries for this service.",
+        ),
+        None => print_entries(
+            vault.data.search(""),
+            "The vault is empty. Add an entry with: cm add NAME",
+        ),
+    }
     Ok(())
 }
 

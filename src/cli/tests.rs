@@ -151,3 +151,16 @@ fn entry_count_label() {
     assert_eq!(count_label(1), "1 entry");
     assert_eq!(count_label(2), "2 entries");
 }
+
+#[test]
+fn service_options_are_accepted() {
+    assert!(parse(&["add", "work", "--service", "GitHub", "--generate"]).is_ok());
+    assert!(parse(&["edit", "work", "--service", ""]).is_ok());
+    // PowerShell 5.1 drops an empty argument, so the documented way to remove a service is `--service=`.
+    let Command::Edit(args) = parse(&["edit", "work", "--service="]).unwrap().command else {
+        panic!("not an edit command");
+    };
+    assert_eq!(args.service.as_deref(), Some(""));
+    assert!(parse(&["list", "--service", "GitHub"]).is_ok());
+    assert!(parse(&["list"]).is_ok());
+}

@@ -48,7 +48,10 @@ Vault juga bisa dibuat dari terminal dengan `cm.exe` yang ada di flashdisk (buka
 |---|---|
 | Tambah entri dengan password acak | `.\bin\cm.exe add bank --username budi --url https://bank.contoh --generate` |
 | Tambah entri dengan password yang kamu ketik | `.\bin\cm.exe add email --username budi@contoh.com` |
+| Tambah entri untuk sebuah layanan | `.\bin\cm.exe add kerja --service GitHub --generate` |
 | Lihat daftar (tanpa password) | `.\bin\cm.exe list` |
+| Lihat entri satu layanan | `.\bin\cm.exe list --service GitHub` |
+| Ubah atau hapus layanan sebuah entri | `.\bin\cm.exe edit kerja --service Gmail` (`--service=` tanpa nilai menghapusnya; jangan tulis `--service ""`, PowerShell membuang argumen kosong) |
 | Cari | `.\bin\cm.exe search bank` |
 | Salin password ke clipboard (dibersihkan 20 detik) | `.\bin\cm.exe show bank --copy` |
 | Lihat password 15 detik | `.\bin\cm.exe show bank --reveal` |
@@ -58,6 +61,12 @@ Vault juga bisa dibuat dari terminal dengan `cm.exe` yang ada di flashdisk (buka
 | Aplikasi dari terminal | `.\bin\cm.exe ui` |
 | Aplikasi dengan profil browser kosong | `.\bin\cm.exe ui --clean-profile` |
 | Ganti master password | `.\bin\cm.exe passwd` |
+
+Isian **layanan** bersifat opsional. Entri yang layanannya sama (huruf besar/kecil diabaikan) muncul
+dalam satu baris grup di aplikasi, yang bisa dibuka dan ditutup dengan satu klik; grup terbuka
+kembali dengan sendirinya saat kamu mencari. Ikon layanan ikut dengan program (tanpa unduhan);
+layanan yang tidak punya ikon memakai kotak berisi huruf pertamanya. Penutupan grup tidak diingat
+setelah halaman dimuat ulang.
 
 Perintah yang mengubah vault (`add`, `edit`, `delete`, `import`, `passwd`) ditolak selama aplikasi
 terbuka; tutup aplikasinya dulu. Perintah yang hanya membaca (`list`, `show`, `search`, `check`)

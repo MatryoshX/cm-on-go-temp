@@ -42,6 +42,7 @@ impl Drop for Scratch {
 pub fn entry(name: &str, password: &str) -> Entry {
     Entry::new(
         name.to_string(),
+        "",
         "budi".to_string(),
         Zeroizing::new(password.to_string()),
         String::new(),

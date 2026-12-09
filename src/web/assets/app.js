@@ -8,6 +8,7 @@ const QR_MS = 30000; // the QR stays visible at most this long
 const QUIET = 4; // QR quiet zone (in modules)
 const TOAST_MS = 5000; // a notice stays this long; an error stays twice as long
 const MAX_TOASTS = 3;
+const SVG_NS = "http://www.w3.org/2000/svg";
 const NAV = { generator: "btn-gen", passwd: "btn-passwd" }; // the other panels belong to "Entries"
 
 // Secret fields are text inputs masked by CSS (-webkit-text-security), not type="password":
@@ -35,6 +36,9 @@ if (location.hash.length > 1) {
 }
 history.replaceState(null, "", location.pathname);
 
+let icons = {}; // service icons: slug -> SVG path data (embedded in cm.exe, see docs/ICONS.md)
+let listed = []; // the entries of the last search, in the order the server sent them
+const folded = new Set(); // services (lower case) whose group is closed; forgotten on reload
 let entry = null; // the entry being viewed (without its password)
 let mode = "add"; // "add" or "edit"
 let revealed = false;
@@ -218,27 +222,104 @@ function showPanel(id) {
   }
 }
 
-async function loadList() {
-  const { entries } = await api("/api/entries", { query: $("search").value });
+// The icons are not secret and are served by cm itself. Without them every entry simply gets
+// a letter instead. The list may already be drawn when they arrive (for example after a reload
+// with the vault still open), so it is drawn again.
+async function loadIcons() {
+  try {
+    icons = await (await fetch("/icons.json")).json();
+  } catch {
+    icons = {};
+    return;
+  }
+  if (listed.length > 0) renderList();
+}
+
+// The icon of a service (matched on its name, ignoring case, spaces, and punctuation), or the
+// first letter of the service (of the entry name when there is no service) when there is none.
+function badge(service, name) {
+  const span = document.createElement("span");
+  span.className = "badge";
+  span.setAttribute("aria-hidden", "true");
+  const slug = service.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (Object.hasOwn(icons, slug)) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", icons[slug]);
+    svg.append(path);
+    span.append(svg);
+  } else {
+    span.textContent = [...(service || name)][0].toUpperCase();
+  }
+  return span;
+}
+
+// The server sorts the entries of one service next to each other; an entry without a service
+// is a group of its own.
+function groupEntries(entries) {
+  const groups = [];
+  for (const e of entries) {
+    const last = groups[groups.length - 1];
+    if (e.service && last && last.service.toLowerCase() === e.service.toLowerCase()) last.entries.push(e);
+    else groups.push({ service: e.service, entries: [e] });
+  }
+  return groups;
+}
+
+function addEntryRow(body, e, grouped) {
+  const row = body.insertRow();
+  if (grouped) row.className = "member";
+  const open = document.createElement("button");
+  open.textContent = e.name;
+  open.addEventListener("click", () => guarded(() => openDetail(e.name)));
+  row.insertCell().append(...(grouped ? [] : [badge("", e.name)]), open);
+  row.insertCell().textContent = e.username;
+  row.insertCell().textContent = e.url;
+}
+
+function addGroupRow(body, group, open) {
+  const cell = body.insertRow().insertCell();
+  cell.colSpan = 3;
+  cell.className = "group";
+  const toggle = document.createElement("button");
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.append(badge(group.service, ""), group.service + " (" + group.entries.length + ")");
+  toggle.addEventListener("click", () => {
+    const key = group.service.toLowerCase();
+    if (!folded.delete(key)) folded.add(key);
+    renderList();
+  });
+  cell.append(toggle);
+}
+
+// Groups stay open while searching, so a match is never hidden inside a closed group.
+function renderList() {
   const body = $("list").tBodies[0];
   body.replaceChildren();
-  for (const e of entries) {
-    const row = body.insertRow();
-    const open = document.createElement("button");
-    open.textContent = e.name;
-    open.addEventListener("click", () => guarded(() => openDetail(e.name)));
-    row.insertCell().append(open);
-    row.insertCell().textContent = e.username;
-    row.insertCell().textContent = e.url;
+  const searching = $("search").value !== "";
+  for (const group of groupEntries(listed)) {
+    if (!group.service) {
+      addEntryRow(body, group.entries[0], false);
+      continue;
+    }
+    const open = searching || !folded.has(group.service.toLowerCase());
+    addGroupRow(body, group, open);
+    if (open) for (const e of group.entries) addEntryRow(body, e, true);
   }
-  $("count").textContent = entries.length + (entries.length === 1 ? " entry" : " entries");
+  $("count").textContent = listed.length + (listed.length === 1 ? " entry" : " entries");
+}
+
+async function loadList() {
+  ({ entries: listed } = await api("/api/entries", { query: $("search").value }));
+  renderList();
 }
 
 async function openDetail(name) {
   entry = await api("/api/entry", { name });
   showPanel("detail");
-  $("d-name").textContent = entry.name;
-  for (const field of ["username", "url", "notes", "created", "updated"]) {
+  $("d-name").replaceChildren(badge(entry.service, entry.name), entry.name);
+  for (const field of ["service", "username", "url", "notes", "created", "updated"]) {
     $("d-" + field).textContent = entry[field] || "-";
   }
 }
@@ -255,6 +336,7 @@ function openForm(editing) {
   showPanel("form");
   $("f-title").textContent = editing ? "Edit entry" : "Add entry";
   $("f-name").value = editing ? entry.name : "";
+  $("f-service").value = editing ? entry.service : "";
   $("f-username").value = editing ? entry.username : "";
   $("f-url").value = editing ? entry.url : "";
   $("f-notes").value = editing ? entry.notes : "";
@@ -399,6 +481,7 @@ $("form").addEventListener("submit", (ev) => {
   ev.preventDefault();
   guarded(async () => {
     const fields = {
+      service: $("f-service").value,
       username: $("f-username").value,
       url: $("f-url").value,
       notes: $("f-notes").value,
@@ -495,3 +578,4 @@ document.addEventListener("keydown", (ev) => {
 
 chooseStartScreen();
 loadTheme();
+loadIcons();

@@ -1,5 +1,7 @@
 use super::*;
 
+const SVG_NAMESPACE: &str = "http://www.w3.org/2000/svg";
+
 fn find(path: &str) -> &'static Asset {
     ASSETS
         .iter()
@@ -33,6 +35,8 @@ fn all_fixed_headers_are_valid() {
 #[test]
 fn assets_load_no_external_sources() {
     for (path, body) in page_assets() {
+        // The namespace of SVG elements is a name, not an address the browser loads.
+        let body = body.replace(SVG_NAMESPACE, "");
         for forbidden in [
             "http://",
             "https://",
@@ -208,4 +212,34 @@ fn colours_are_only_defined_in_the_palette_block() {
             "#{word}"
         );
     }
+}
+
+#[test]
+fn service_icons_are_embedded_and_well_formed() {
+    let (_, content_type, body) = find("/icons.json");
+    assert_eq!(*content_type, JSON);
+    assert!(body.len() < 120 * 1024, "{} bytes", body.len());
+    let icons: std::collections::BTreeMap<String, String> = serde_json::from_slice(body).unwrap();
+    assert!(icons.len() >= 80 && icons.contains_key("github"));
+    for (slug, path) in &icons {
+        // The page looks a service up by its name without spaces and punctuation, in lower case.
+        assert!(
+            slug.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()),
+            "{slug}"
+        );
+        // Only SVG path data: the page hands it to the `d` attribute and nothing else.
+        assert!(path.starts_with(['M', 'm']), "{slug}");
+        assert!(
+            path.chars()
+                .all(|c| c.is_ascii_alphanumeric() || " ,.-".contains(c)),
+            "{slug}"
+        );
+    }
+}
+
+#[test]
+fn the_page_draws_icons_through_the_dom_and_never_by_prototype_lookup() {
+    // `icons["constructor"]` would find a function; only the icons' own names may match.
+    assert!(text("/app.js").contains("Object.hasOwn(icons"));
 }

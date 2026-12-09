@@ -410,3 +410,51 @@ fn failing_to_save_the_theme_is_reported_but_does_not_lock_the_vault() {
         .contains("could not save"));
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn service_is_saved_listed_edited_and_cleared() {
+    let (mut session, dir) = unlocked_session("api-service");
+    let added = call(
+        &mut session,
+        "/api/add",
+        json!({ "name": "work", "service": " GitHub ", "password": "pw-1" }),
+    );
+    assert_eq!(added.status, 200);
+    assert_eq!(add(&mut session, "bank", "pw-2").status, 200);
+
+    let list = call(&mut session, "/api/entries", json!({}));
+    let services: Vec<&str> = list.body["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["service"].as_str().unwrap())
+        .collect();
+    assert_eq!(services, ["", "GitHub"]);
+    let found = call(&mut session, "/api/entries", json!({ "query": "github" }));
+    assert_eq!(found.body["entries"].as_array().unwrap().len(), 1);
+
+    let edit = |session: &mut Session, service: &str| {
+        let body = json!({ "name": "work", "service": service });
+        assert_eq!(call(session, "/api/edit", body).status, 200);
+        call(session, "/api/entry", json!({ "name": "work" })).body["service"].clone()
+    };
+    assert_eq!(edit(&mut session, "Gmail"), "Gmail");
+    assert_eq!(edit(&mut session, ""), "");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_too_long_service_is_rejected() {
+    let (mut session, dir) = unlocked_session("api-service-long");
+    let reply = call(
+        &mut session,
+        "/api/add",
+        json!({ "name": "work", "service": "x".repeat(101), "password": "pw" }),
+    );
+    assert_eq!(reply.status, 400);
+    assert_eq!(
+        call(&mut session, "/api/entries", json!({})).body["entries"],
+        json!([])
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

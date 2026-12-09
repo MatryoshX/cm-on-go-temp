@@ -3,6 +3,7 @@ use super::*;
 fn entry(name: &str, username: &str) -> Entry {
     Entry::new(
         name.to_string(),
+        "",
         username.to_string(),
         Zeroizing::new("test-secret".to_string()),
         "https://example.test".to_string(),
@@ -174,4 +175,100 @@ fn merge_with_replace_overwrites_conflicting_entries() {
     );
     assert_eq!(d.entries.len(), 1);
     assert_eq!(d.entries[0].username, "incoming");
+}
+
+fn in_service(name: &str, service: &str) -> Entry {
+    let mut e = entry(name, "budi");
+    e.service = service.to_string();
+    e
+}
+
+#[test]
+fn service_is_trimmed_and_limited() {
+    let e = Entry::new(
+        "bank".to_string(),
+        "  GitHub ",
+        String::new(),
+        Zeroizing::new("test-secret".to_string()),
+        String::new(),
+        String::new(),
+        1,
+    );
+    assert_eq!(e.service, "GitHub");
+    assert!(VaultData::check_service(&"x".repeat(MAX_SERVICE_CHARS)).is_ok());
+    assert!(matches!(
+        VaultData::check_service(&"x".repeat(MAX_SERVICE_CHARS + 1)),
+        Err(VaultError::InvalidEntry(_))
+    ));
+    let mut d = data(vec![]);
+    let too_long = in_service("bank", &"x".repeat(MAX_SERVICE_CHARS + 1));
+    assert!(d.add(too_long).is_err() && d.entries.is_empty());
+}
+
+#[test]
+fn entries_of_one_service_are_listed_together() {
+    let d = data(vec![
+        in_service("work", "GitHub"),
+        entry("Bank", "a"),
+        in_service("personal", "github"),
+        entry("Zeta", "b"),
+        in_service("mail", "Gmail"),
+    ]);
+    let names: Vec<&str> = d.search("").iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["Bank", "personal", "work", "mail", "Zeta"]);
+}
+
+#[test]
+fn search_matches_the_service_too() {
+    let d = data(vec![in_service("work", "GitHub"), entry("Bank", "a")]);
+    let found = d.search("hub");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].name, "work");
+}
+
+#[test]
+fn in_service_ignores_letter_case() {
+    let d = data(vec![
+        in_service("b", "GitHub"),
+        in_service("a", "github"),
+        in_service("c", "Gmail"),
+        entry("d", "x"),
+    ]);
+    let names: Vec<&str> = d
+        .in_service("GITHUB")
+        .iter()
+        .map(|e| e.name.as_str())
+        .collect();
+    assert_eq!(names, ["a", "b"]);
+    assert!(d.in_service("none").is_empty());
+}
+
+#[test]
+fn update_changes_and_clears_the_service() {
+    let mut d = data(vec![entry("Bank", "a")]);
+    let set = Changes {
+        service: Some(" Gmail ".to_string()),
+        ..Changes::default()
+    };
+    assert_eq!(d.update("bank", set, 500).unwrap().service, "Gmail");
+    let unchanged = Changes::default();
+    assert_eq!(d.update("bank", unchanged, 501).unwrap().service, "Gmail");
+    let clear = Changes {
+        service: Some(String::new()),
+        ..Changes::default()
+    };
+    assert_eq!(d.update("bank", clear, 502).unwrap().service, "");
+    let too_long = Changes {
+        service: Some("x".repeat(MAX_SERVICE_CHARS + 1)),
+        ..Changes::default()
+    };
+    assert!(d.update("bank", too_long, 503).is_err());
+}
+
+#[test]
+fn an_entry_saved_before_services_existed_still_loads() {
+    let old = r#"{"name":"bank","username":"u","password":"p","url":"","notes":"","created_at":1,"updated_at":2}"#;
+    let e: Entry = serde_json::from_str(old).unwrap();
+    assert_eq!(e.service, "");
+    assert_eq!(e.password, "p");
 }
