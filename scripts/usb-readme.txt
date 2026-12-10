@@ -38,11 +38,11 @@ lalu Enter. Setelah itu:
   .\bin\cm.exe gen --length 16 --group 4   password mudah diketik di HP
   .\bin\cm.exe ui                   aplikasi dari terminal (sama seperti klik dua kali)
   .\bin\cm.exe ui --clean-profile   jendela dengan profil browser kosong (tanpa ekstensimu)
-  .\bin\cm.exe export cadangan.cmx  salinan terenkripsi (dengan password export tersendiri)
-  .\bin\cm.exe import cadangan.cmx  gabungkan entri dari file export
+  .\bin\cm.exe backup cadangan.cmb  cadangan terenkripsi (master password saat dibuat)
+  .\bin\cm.exe restore cadangan.cmb  ganti seluruh vault dengan cadangan (yang lama disimpan)
   .\bin\cm.exe --help               semua perintah
 
-Perintah yang mengubah vault (add, edit, delete, import, passwd) ditolak selama jendela
+Perintah yang mengubah vault (add, edit, delete, restore, passwd) ditolak selama jendela
 aplikasi terbuka; tutup aplikasinya dulu.
 
 Vault selalu dicari di folder "vault" di sebelah folder "bin", di drive mana pun
@@ -62,7 +62,7 @@ PENTING
   setelah waktunya habis. Program lain yang sudah membaca clipboard tetap menyimpan salinannya.
 - Setelah beberapa kali salah memasukkan master password ada jeda beberapa detik. Itu hanya
   mencegah salah ketik berulang; ia tidak melindungi dari orang yang menyalin file vault.
-- File export (*.cmx) memuat SEMUA password. Simpan terpisah dari vault dan jangan dibagikan.
+- File cadangan (*.cmb) memuat SEMUA password. Simpan terpisah dari vault dan jangan dibagikan.
 - Panduan lengkap ada di folder docs\ proyek (bukan di flashdisk): PANDUAN-HARIAN.md,
   BACKUP-PEMULIHAN.md, dan FLASHDISK-HILANG.md. Baca sebelum flashdisk ini berisi data penting.
 

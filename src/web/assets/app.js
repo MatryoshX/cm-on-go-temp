@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const PANELS = ["detail", "form", "generator", "passwd"];
+const PANELS = ["detail", "form", "generator", "passwd", "backup"];
 const MASK = "********";
 const REVEAL_MS = 15000; // a password stays visible at most this long, then hides itself
 const QR_MS = 30000; // the QR stays visible at most this long
@@ -9,7 +9,7 @@ const QUIET = 4; // QR quiet zone (in modules)
 const TOAST_MS = 5000; // a notice stays this long; an error stays twice as long
 const MAX_TOASTS = 3;
 const SVG_NS = "http://www.w3.org/2000/svg";
-const NAV = { generator: "btn-gen", passwd: "btn-passwd" }; // the other panels belong to "Entries"
+const NAV = { generator: "btn-gen", passwd: "btn-passwd", backup: "btn-backup" }; // the other panels belong to "Entries"
 
 // Secret fields are text inputs masked by CSS (-webkit-text-security), not type="password":
 // browsers only offer to save a password from a field of type password. A browser cannot be
@@ -214,7 +214,7 @@ function showPanel(id) {
   $("g-result").textContent = "";
   $("g-info").textContent = "";
   $("g-copy").hidden = true;
-  for (const field of ["p-current", "p-new", "p-repeat"]) $(field).value = "";
+  for (const field of ["p-current", "p-new", "p-repeat", "b-password", "b-file"]) $(field).value = "";
   const current = NAV[id] || "nav-entries";
   for (const button of document.querySelectorAll("#sidebar .nav")) {
     if (button.id === current) button.setAttribute("aria-current", "page");
@@ -307,7 +307,7 @@ function renderList() {
     addGroupRow(body, group, open);
     if (open) for (const e of group.entries) addEntryRow(body, e, true);
   }
-  $("count").textContent = listed.length + (listed.length === 1 ? " entry" : " entries");
+  $("count").textContent = countLabel(listed.length);
 }
 
 async function loadList() {
@@ -413,6 +413,7 @@ $("search").addEventListener("input", () => guarded(loadList));
 $("btn-add").addEventListener("click", () => openForm(false));
 $("btn-gen").addEventListener("click", () => showPanel("generator"));
 $("btn-passwd").addEventListener("click", () => showPanel("passwd"));
+$("btn-backup").addEventListener("click", () => showPanel("backup"));
 $("p-cancel").addEventListener("click", () => showPanel(null));
 
 $("passwd").addEventListener("submit", (ev) => {
@@ -423,6 +424,110 @@ $("passwd").addEventListener("submit", (ev) => {
     showPanel(null);
     say("Master password changed; the .bak backup file was updated too.");
   });
+});
+
+// A backup file travels as base64 text inside JSON.
+function toBase64(bytes) {
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+}
+
+function fromBase64(text) {
+  return Uint8Array.from(atob(text), (ch) => ch.charCodeAt(0));
+}
+
+function download(name, bytes) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([bytes]));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+// The Save dialog (where the browser has one) opens first, because it needs the click; the
+// backup is only requested once a place has been chosen. Without the dialog the browser
+// downloads the file to its usual folder.
+$("b-create").addEventListener("click", () =>
+  guarded(async () => {
+    const name = "cm-backup-" + new Date().toLocaleDateString("sv") + ".cmb";
+    let handle = null;
+    if (window.showSaveFilePicker) {
+      try {
+        handle = await window.showSaveFilePicker({
+          suggestedName: name,
+          types: [{ description: "cm backup", accept: { "application/octet-stream": [".cmb"] } }],
+        });
+      } catch (e) {
+        if (e.name === "AbortError") return;
+        throw e;
+      }
+    }
+    const { file, entries } = await api("/api/backup");
+    const bytes = fromBase64(file);
+    if (handle) {
+      const out = await handle.createWritable();
+      await out.write(bytes);
+      await out.close();
+    } else {
+      download(name, bytes);
+    }
+    say("Backup saved (" + countLabel(entries) + "). To check it, try Restore on a copy of the vault.");
+  }),
+);
+
+function countLabel(count) {
+  return count === 1 ? "1 entry" : count + " entries";
+}
+
+// Sends the chosen backup file and its password; on success the restored vault is open.
+async function restoreFrom(fileField, passwordField) {
+  const chosen = $(fileField).files[0];
+  if (!chosen) throw new Error("Choose a backup file first.");
+  const file = toBase64(new Uint8Array(await chosen.arrayBuffer()));
+  const result = await api("/api/restore", { file, password: $(passwordField).value });
+  $(fileField).value = "";
+  $(passwordField).value = "";
+  await enterApp(result.idle_seconds);
+  say(
+    "Vault restored (" + countLabel(result.count) + ")." +
+      (result.kept ? " The vault it replaced is kept as " + result.kept + "." : ""),
+  );
+}
+
+$("b-restore-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  guarded(async () => {
+    const sure = await ask(
+      "Replace the whole vault?",
+      "The vault is replaced by the backup, and its master password becomes the backup's. The vault it replaces is kept next to it.",
+      "Replace vault",
+    );
+    if (sure) await restoreFrom("b-file", "b-password");
+  });
+});
+
+$("show-restore").addEventListener("click", () => {
+  $("create-form").hidden = true;
+  $("restore-form").hidden = false;
+  $("unlock-error").textContent = "";
+});
+$("restore-back").addEventListener("click", () => {
+  $("restore-form").hidden = true;
+  $("create-form").hidden = false;
+  $("unlock-error").textContent = "";
+});
+$("restore-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("unlock-error").textContent = "";
+  $("restore-button").disabled = true;
+  try {
+    await restoreFrom("r-file", "r-password");
+  } catch (e) {
+    $("unlock-error").textContent = e.message;
+  } finally {
+    $("restore-button").disabled = false;
+  }
 });
 
 $("btn-quit").addEventListener("click", () =>

@@ -156,17 +156,19 @@ fn changing_the_password_of_a_version_1_vault_upgrades_it_and_leaves_the_old_pas
 }
 
 #[test]
-fn an_export_of_a_version_1_vault_is_a_version_2_file() {
-    let scratch = Scratch::new("mig-export");
+fn a_backup_of_a_version_1_vault_is_a_version_2_file() {
+    let scratch = Scratch::new("mig-backup");
     let path = fixture_copy(&scratch);
     let opened = vault::open(&path, MASTER).unwrap();
-    let export_file = scratch.path("backup.cmx");
 
-    vault::export(&export_file, "export-test-98765", &opened).unwrap();
+    let bytes = vault::backup(&opened).unwrap();
 
-    assert_eq!(version_of(&fs::read(&export_file).unwrap()), FORMAT_VERSION);
-    let copy = vault::open(&export_file, "export-test-98765").unwrap();
+    assert_eq!(
+        version_of(&bytes[vault::BACKUP_MAGIC.len()..]),
+        FORMAT_VERSION
+    );
+    let copy = vault::open_backup(&bytes, MASTER).unwrap();
     assert_eq!(copy.data.entries.len(), 3);
-    // Exporting never replaces the vault file itself.
+    // Making a backup never replaces the vault file itself.
     assert_eq!(fs::read(&path).unwrap(), FIXTURE);
 }

@@ -40,8 +40,8 @@ dan simpan di vault yang sudah dipulihkan.
   pernah kamu pakai sebelumnya. Salinan di flashdisk yang hilang tetap memakai password lama,
   tetapi isinya sudah tidak berguna.
 - Buat ulang backup dan catat checksum `cm.exe` yang baru (`README.txt`).
-- Hapus file export (`.cmx`) lama yang ada di flashdisk atau tempat lain; ia memuat semua password
-  lama dan sekarang tidak lagi dibutuhkan.
+- Hapus file cadangan (`.cmb`) dan salinan `vault.cmv.before-restore-...` lama yang ada di flashdisk
+  atau tempat lain; ia memuat semua password lama dan sekarang tidak lagi dibutuhkan.
 
 ## Bila flashdisk ditemukan kembali
 

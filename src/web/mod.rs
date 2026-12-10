@@ -12,6 +12,8 @@
 // - CP10: the page's fonts are embedded as well (`/fonts/...`), so it still loads nothing from
 //   outside.
 // - CP11: so are the service icons (`/icons.json`).
+// - CP13.1: `/api/backup` and `/api/restore` carry a backup file as base64 inside JSON; the page
+//   saves and opens the file with the browser's own file dialogs.
 //
 // Rust concepts that appear here: `include_str!` (inserts a file's contents at compile time),
 // iterators (`incoming_requests`), `Option`/`let ... else` for early rejection, and `&mut` for
@@ -35,6 +37,8 @@ use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 use zeroize::Zeroizing;
 
 const MAX_BODY_BYTES: usize = 64 * 1024;
+/// A restore carries a whole backup file, so it is allowed to be larger.
+const MAX_RESTORE_BODY_BYTES: usize = 8 * 1024 * 1024;
 const JSON: &str = "application/json";
 
 /// The page's notice that its window is closing. It is answered before the session sees it and
@@ -334,7 +338,7 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
     if path == CLOSED_PATH {
         return Answer::closing_notice();
     }
-    let Some(body) = read_body(request) else {
+    let Some(body) = read_body(request, body_limit(&path)) else {
         return Answer::error(413, "request too large");
     };
     let reply = session.handle(&path, &body);
@@ -356,16 +360,24 @@ fn denied_answer(denied: &Denied) -> Answer {
     }
 }
 
+fn body_limit(path: &str) -> usize {
+    if path == "/api/restore" {
+        MAX_RESTORE_BODY_BYTES
+    } else {
+        MAX_BODY_BYTES
+    }
+}
+
 /// Reads the request body with a size limit. The buffer is allocated once so it never moves in
 /// memory, then overwritten with zeros when dropped (the body can contain a password).
-fn read_body(request: &mut Request) -> Option<Zeroizing<Vec<u8>>> {
-    let mut body = Zeroizing::new(Vec::with_capacity(MAX_BODY_BYTES + 1));
+fn read_body(request: &mut Request, limit: usize) -> Option<Zeroizing<Vec<u8>>> {
+    let mut body = Zeroizing::new(Vec::with_capacity(limit + 1));
     request
         .as_reader()
-        .take(MAX_BODY_BYTES as u64 + 1)
+        .take(limit as u64 + 1)
         .read_to_end(&mut body)
         .ok()?;
-    (body.len() <= MAX_BODY_BYTES).then_some(body)
+    (body.len() <= limit).then_some(body)
 }
 
 fn header_value<'a>(request: &'a Request, name: &'static str) -> Option<&'a str> {

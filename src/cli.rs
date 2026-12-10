@@ -6,7 +6,7 @@
 //      overrides it.
 // CP5: `ui` runs the local web UI (see web/mod.rs).
 // CP6: `show` can copy to the clipboard (--copy), show a QR (--qr), and clear the screen
-//      automatically; `export` and `import` for encrypted copies; a delay after wrong passwords.
+//      automatically; a delay after wrong passwords.
 // CP8: a version 1 vault is upgraded to format version 2 by the first command that saves it;
 //      the command prints a notice.
 // CP9: `cm` without arguments (a double-click) starts the application window without a console;
@@ -14,6 +14,7 @@
 // CP9.1: the window announces its closing instead of sending a heartbeat.
 // CP10: the default idle limit of `cm ui` is 5 minutes (it was 2 in CP9.1).
 // CP11: entries have an optional service (`add --service`, `edit --service`, `list --service`).
+// CP13.1: `backup` and `restore` replace `export` and `import` (see vault/backup.rs).
 //
 // Rust concepts that appear here:
 // - `#[derive(...)]` : asks Rust to generate code automatically (here for reading arguments).
@@ -93,10 +94,10 @@ enum Command {
     Passwd,
     /// Run the local web UI on 127.0.0.1 and open it in a window (also creates a missing vault)
     Ui(UiArgs),
-    /// Save an encrypted copy of the vault to another file (with its own export password)
-    Export(ExportArgs),
-    /// Merge entries from an export file into the vault
-    Import(ImportArgs),
+    /// Save an encrypted backup of the vault to a file
+    Backup(BackupArgs),
+    /// Replace the whole vault with a backup (the vault it replaces is kept)
+    Restore(RestoreArgs),
 }
 
 #[derive(Args)]
@@ -171,18 +172,15 @@ struct UiArgs {
 }
 
 #[derive(Args)]
-struct ExportArgs {
-    /// Destination file, for example backup.cmx (an existing file is not overwritten)
+struct BackupArgs {
+    /// Destination file, for example backup.cmb (an existing file is not overwritten)
     file: PathBuf,
 }
 
 #[derive(Args)]
-struct ImportArgs {
-    /// The export file to read
+struct RestoreArgs {
+    /// The backup file made by `cm backup` or the Backup page
     file: PathBuf,
-    /// Replace entries whose name already exists (default: skipped)
-    #[arg(long)]
-    replace: bool,
     /// Skip the confirmation question
     #[arg(short, long)]
     yes: bool,
@@ -325,8 +323,8 @@ fn run_command(cli: Cli) -> Result<(), String> {
         Command::Delete(args) => vault.and_then(|path| run_delete(&path, &args)),
         Command::Passwd => vault.and_then(|path| run_passwd(&path)),
         Command::Ui(args) => vault.and_then(|path| run_ui(path, &args)),
-        Command::Export(args) => vault.and_then(|path| run_export(&path, &args)),
-        Command::Import(args) => vault.and_then(|path| run_import(&path, &args)),
+        Command::Backup(args) => vault.and_then(|path| run_backup(&path, &args)),
+        Command::Restore(args) => vault.and_then(|path| run_restore(&path, &args)),
     }
 }
 
@@ -805,71 +803,60 @@ fn run_ui(vault_path: PathBuf, args: &UiArgs) -> Result<(), String> {
     web::serve(vault_path, &options)
 }
 
-fn run_export(vault_path: &Path, args: &ExportArgs) -> Result<(), String> {
+fn run_backup(vault_path: &Path, args: &BackupArgs) -> Result<(), String> {
     ensure_vault_exists(vault_path)?;
-    // Checked before the prompt; `vault::export` checks again as the last safeguard.
+    // Checked before the prompt; `vault::backup_to_file` checks again as the last safeguard.
     if args.file.exists() {
         return Err(vault::VaultError::AlreadyExists(args.file.clone()).into());
     }
-    let (vault, master) = open_vault(vault_path, MASTER_PROMPT)?;
-    let export_password = read_new_password("Export password", MIN_MASTER_PASSWORD_CHARS)?;
-    if *export_password == *master {
-        return Err("the export password must differ from the master password".to_string());
-    }
-    vault::export(&args.file, &export_password, &vault)?;
+    let (vault, _) = open_vault(vault_path, MASTER_PROMPT)?;
+    vault::backup_to_file(&args.file, &vault)?;
 
-    // Verification: the file just written must open again with the export password and hold the
-    // same number of entries.
-    let copy = vault::open(&args.file, &export_password)?;
-    let count = vault.data.entries.len();
-    if copy.data.entries.len() != count {
-        return Err(
-            "export verification failed: the entry count differs; do not use it".to_string(),
-        );
-    }
     println!(
-        "Export created and verified: {} ({})",
+        "Backup created and checked: {} ({})",
         args.file.display(),
-        count_label(count)
+        count_label(vault.data.entries.len())
     );
-    println!("  {}", describe_params(&copy.params));
+    println!(
+        "It can only be opened with the master password you just typed (even after `cm passwd`)."
+    );
     println!("This file contains ALL passwords. Keep it apart from the vault.");
-    println!("If the export password is forgotten, this file cannot be opened.");
     Ok(())
 }
 
-fn run_import(vault_path: &Path, args: &ImportArgs) -> Result<(), String> {
-    if !args.file.exists() {
-        return Err(format!("export file not found: {}", args.file.display()));
+fn run_restore(vault_path: &Path, args: &RestoreArgs) -> Result<(), String> {
+    let bytes = std::fs::read(&args.file)
+        .map_err(|e| format!("backup file {} cannot be read: {e}", args.file.display()))?;
+    // Checked before the prompt, so no password is asked for a file that cannot be a backup.
+    if !bytes.starts_with(vault::BACKUP_MAGIC) {
+        return Err(vault::VaultError::NotABackup.into());
     }
-    modify_vault(vault_path, |data| {
-        let export_password = read_password("Export password: ")?;
-        let mut imported = vault::open(&args.file, &export_password).map_err(|e| match e {
-            vault::VaultError::WrongPasswordOrCorrupt => {
-                "wrong export password, or the export file is corrupt/modified".to_string()
-            }
-            other => other.to_string(),
-        })?;
-        let incoming = std::mem::take(&mut imported.data.entries);
-        let conflicts = incoming
-            .iter()
-            .filter(|e| data.position(&e.name).is_ok())
-            .count();
-        let fate = if args.replace { "replaced" } else { "skipped" };
-        eprintln!(
-            "Export file valid: {} ({} new, {conflicts} name conflicts will be {fate}).",
-            count_label(incoming.len()),
-            incoming.len() - conflicts
-        );
-        if !args.yes && !confirm("Merge into the vault?")? {
-            return Err("cancelled; the vault was not changed".to_string());
+    let _lock = InstanceLock::acquire(vault_path)?;
+    let password = read_password("Master password of the backup: ")?;
+    let backup = vault::open_backup(&bytes, &password).map_err(|e| match e {
+        vault::VaultError::WrongPasswordOrCorrupt => {
+            "wrong password for this backup, or the backup file is corrupt/modified".to_string()
         }
-        let report = data.merge(incoming, args.replace);
-        Ok(format!(
-            "Import finished: {} added, {} replaced, {} skipped.",
-            report.added, report.replaced, report.skipped
-        ))
-    })
+        other => other.to_string(),
+    })?;
+    let entries = count_label(backup.data.entries.len());
+    eprintln!("Backup valid: {entries}.");
+    if vault_path.exists() {
+        eprintln!(
+            "This replaces the whole vault at {}. The master password becomes the backup's.",
+            vault_path.display()
+        );
+    }
+    if !args.yes && !confirm("Restore this backup?")? {
+        return Err("cancelled; the vault was not changed".to_string());
+    }
+    let kept = vault::restore(vault_path, &backup)?;
+
+    println!("Vault restored from the backup: {entries}.");
+    if let Some(kept) = kept {
+        println!("The vault it replaced is kept as {}.", kept.display());
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -86,7 +86,7 @@ yang hanya berisi karakter Jepang matikan jenis lain (`--no-lower --no-upper --n
 - Terminal Windows klasik bisa menampilkan kotak kosong untuk kanji karena fontnya; Windows
   Terminal dan jendela aplikasi `cm` menampilkannya dengan benar.
 
-Perintah yang mengubah vault (`add`, `edit`, `delete`, `import`, `passwd`) ditolak selama aplikasi
+Perintah yang mengubah vault (`add`, `edit`, `delete`, `restore`, `passwd`) ditolak selama aplikasi
 terbuka; tutup aplikasinya dulu. Perintah yang hanya membaca (`list`, `show`, `search`, `check`)
 tetap bisa dipakai.
 
@@ -135,8 +135,9 @@ tetap bisa dipakai.
   ditutup paksa atau komputer mati.
 - **Clipboard** dikecualikan dari riwayat Windows (Win+V) dan clipboard cloud sebagai permintaan
   kepada Windows, bukan jaminan. Program lain yang sudah membaca clipboard tetap memegang salinannya.
-- **File export (`.cmx`) memuat SEMUA password**, hanya dilindungi password export. Simpan terpisah
-  dari vault, dan hapus bila tidak lagi dibutuhkan.
+- **File cadangan (`.cmb`) memuat SEMUA password**, dilindungi master password saat cadangan dibuat.
+  Simpan terpisah dari vault, dan hapus bila tidak lagi dibutuhkan. Cara membuat dan memulihkannya
+  ada di `BACKUP-PEMULIHAN.md`.
 - **Master password yang terlupa berarti data hilang.** Tidak ada pemulihan, tidak ada pintu
   belakang.
 - **Salinan lama tetap memakai password lamanya.** Setelah `cm passwd`, hanya `vault.cmv` dan

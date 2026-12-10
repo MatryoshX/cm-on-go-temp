@@ -101,28 +101,26 @@ fn a_thousand_entries_are_saved_searched_edited_and_deleted() {
 }
 
 #[test]
-fn export_of_a_thousand_entries_is_merged_into_another_vault() {
-    let scratch = Scratch::new("thousand-export");
+fn backup_of_a_thousand_entries_is_restored_as_another_vault() {
+    let scratch = Scratch::new("thousand-backup");
     let source = scratch.path("source.cmv");
     let target = scratch.path("target.cmv");
-    let export_file = scratch.path("backup.cmx");
     vault::create(&source, MASTER, FAST).unwrap();
     let mut opened = vault::open(&source, MASTER).unwrap();
     for e in thousand_entries() {
         opened.data.add(e).unwrap();
     }
-    vault::export(&export_file, "export-test-98765", &opened).unwrap();
+    let bytes = vault::backup(&opened).unwrap();
 
-    vault::create(&target, MASTER, FAST).unwrap();
-    let mut destination = vault::open(&target, MASTER).unwrap();
-    let mut imported = vault::open(&export_file, "export-test-98765").unwrap();
-    let report = destination
-        .data
-        .merge(std::mem::take(&mut imported.data.entries), false);
-    assert_eq!((report.added, report.skipped), (1000, 0));
+    // With no vault at the target, restoring creates it.
+    let backup = vault::open_backup(&bytes, MASTER).unwrap();
+    assert_eq!(vault::restore(&target, &backup).unwrap(), None);
+    let restored = vault::open(&target, MASTER).unwrap();
+    assert_eq!(restored.data.entries.len(), 1000);
+    let found = restored.data.position("ENTRY-0500").unwrap();
+    assert_eq!(restored.data.entries[found].password, "secret-500");
 
-    let again = std::mem::take(&mut opened.data.entries);
-    let report = destination.data.merge(again, false);
-    assert_eq!((report.added, report.skipped), (0, 1000));
-    assert_eq!(destination.data.entries.len(), 1000);
+    // Restoring over an existing vault keeps what it replaces.
+    let kept = vault::restore(&target, &backup).unwrap().unwrap();
+    assert_eq!(vault::open(&kept, MASTER).unwrap().data.entries.len(), 1000);
 }

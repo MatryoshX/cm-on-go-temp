@@ -76,14 +76,6 @@ fn take_secret(mut secret: Zeroizing<String>) -> String {
     std::mem::take(&mut *secret)
 }
 
-/// Result of `VaultData::merge`: how many entries were added, replaced, and skipped.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct MergeReport {
-    pub added: usize,
-    pub replaced: usize,
-    pub skipped: usize,
-}
-
 /// Changes to one entry; `None` fields are left as they were.
 #[derive(Default)]
 pub struct Changes {
@@ -204,27 +196,6 @@ impl VaultData {
         }
         entry.updated_at = now;
         Ok(entry)
-    }
-
-    /// Merges `incoming` into this vault. Names that already exist are skipped, or replaced by
-    /// the incoming entry when `replace` is set. Entries that are not taken are overwritten with
-    /// zeros when dropped.
-    pub fn merge(&mut self, incoming: Vec<Entry>, replace: bool) -> MergeReport {
-        let mut report = MergeReport::default();
-        for entry in incoming {
-            match self.position(&entry.name) {
-                Err(_) => {
-                    self.entries.push(entry);
-                    report.added += 1;
-                }
-                Ok(index) if replace => {
-                    self.entries[index] = entry;
-                    report.replaced += 1;
-                }
-                Ok(_) => report.skipped += 1,
-            }
-        }
-        report
     }
 
     /// Removes the entry called `name`; its password is overwritten with zeros when dropped.

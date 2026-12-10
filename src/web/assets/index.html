@@ -23,6 +23,14 @@
     <label>Master password <input id="c-master" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
     <label>Repeat the master password <input id="c-repeat" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
     <button id="create-button">Create vault</button>
+    <button type="button" id="show-restore">Restore from a backup instead</button>
+  </form>
+  <form id="restore-form" hidden>
+    <p>Choose a backup file made by cm (.cmb) and type the master password the vault had when the backup was made. That password becomes the master password of the restored vault.</p>
+    <label>Backup file <input id="r-file" type="file" accept=".cmb" required></label>
+    <label>Master password of the backup <input id="r-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+    <button id="restore-button">Restore vault</button>
+    <button type="button" id="restore-back">Back</button>
   </form>
   <p id="unlock-error" class="error" role="alert"></p>
 </main>
@@ -33,6 +41,7 @@
     <button id="nav-entries" class="nav">Entries</button>
     <button id="btn-gen" class="nav">Generator</button>
     <button id="btn-passwd" class="nav">Change master password</button>
+    <button id="btn-backup" class="nav">Backup and restore</button>
     <div class="spacer"></div>
     <label>Theme
       <select id="theme">
@@ -107,6 +116,19 @@
         <button type="submit">Change</button>
         <button type="button" id="p-cancel">Cancel</button>
       </form>
+
+      <div id="backup" class="panel" hidden>
+        <h2>Backup and restore</h2>
+        <p>A backup is an encrypted copy of the vault that you save wherever you choose, for example on another drive. It opens only with the master password the vault has now, even if you change that password later. It contains all your passwords, so keep it apart from the vault.</p>
+        <button type="button" id="b-create">Save backup...</button>
+        <form id="b-restore-form">
+          <h3>Restore a backup</h3>
+          <p>This replaces the whole vault with the backup. The vault it replaces is kept next to it, in a file whose name contains "before-restore".</p>
+          <label>Backup file <input id="b-file" type="file" accept=".cmb" required></label>
+          <label>Master password of the backup <input id="b-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+          <button type="submit" class="danger">Restore...</button>
+        </form>
+      </div>
 
       <form id="generator" class="panel" hidden>
         <h2>Generator</h2>

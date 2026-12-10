@@ -13,6 +13,7 @@
 //   `/api/password`, on explicit request.
 // - Error messages never contain the request content (serde messages can include the value).
 
+use crate::base64;
 use crate::clipboard::Clipboard;
 use crate::clock;
 use crate::generator::{self, Config};
@@ -60,7 +61,7 @@ impl From<VaultError> for ApiError {
             VaultError::WrongPasswordOrCorrupt => 401,
             VaultError::EntryNotFound(_) => 404,
             VaultError::EntryExists(_) | VaultError::AlreadyExists(_) => 409,
-            VaultError::InvalidEntry(_) => 400,
+            VaultError::InvalidEntry(_) | VaultError::NotABackup => 400,
             VaultError::TooManyAttempts(_) => 429,
             _ => 500,
         };
@@ -149,6 +150,13 @@ struct ThemeRequest {
 struct PasswdRequest {
     current: String,
     new: String,
+}
+
+/// A backup file (base64) and the master password it was made with.
+#[derive(Deserialize)]
+struct RestoreRequest {
+    file: String,
+    password: String,
 }
 
 #[derive(Deserialize)]
@@ -259,6 +267,8 @@ impl Session {
                 Ok(json!({ "password": data.entries[data.position(&request.name)?].password }))
             }
             "/api/passwd" => self.change_password(parse(body)?),
+            "/api/backup" => self.backup(),
+            "/api/restore" => self.restore(parse(body)?),
             "/api/add" => {
                 let request: AddRequest = parse(body)?;
                 self.modify(|data| add_entry(data, request))
@@ -365,6 +375,43 @@ impl Session {
             }
         }
         Ok(json!({}))
+    }
+
+    /// The backup file for the open vault, as base64 for the page to save through the browser.
+    fn backup(&self) -> Result<Value, ApiError> {
+        let vault = self.open()?;
+        Ok(json!({
+            "file": base64::encode(&vault::backup(vault)?),
+            "entries": vault.data.entries.len(),
+        }))
+    }
+
+    /// Replaces the vault with a backup and keeps it open. An existing vault can only be
+    /// replaced from an unlocked session; without a vault (a new flash drive) the page offers
+    /// this on the start screen. The backup's own master password is asked for, and becomes the
+    /// vault's. Nothing is changed unless the backup opens.
+    fn restore(&mut self, request: RestoreRequest) -> Result<Value, ApiError> {
+        if self.unlocked.is_none() && self.path.exists() {
+            return Err(ApiError::locked());
+        }
+        let password = Zeroizing::new(request.password);
+        let bytes =
+            base64::decode(&request.file).ok_or_else(|| ApiError::new(400, "invalid request"))?;
+        let backup = vault::open_backup(&bytes, &password).map_err(|e| match e {
+            VaultError::WrongPasswordOrCorrupt => ApiError::new(
+                400,
+                "wrong password for this backup, or the backup file is corrupt/modified",
+            ),
+            other => other.into(),
+        })?;
+        let kept = vault::restore(&self.path, &backup)?;
+        let count = backup.data.entries.len();
+        self.unlocked = Some(backup);
+        Ok(json!({
+            "count": count,
+            "idle_seconds": self.idle.as_secs(),
+            "kept": kept.map(|path| path.display().to_string()),
+        }))
     }
 
     /// Applies `change` to the open vault and then saves it to disk. If saving fails, the

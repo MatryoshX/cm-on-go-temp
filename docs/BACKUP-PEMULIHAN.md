@@ -23,15 +23,19 @@ dengan catatanmu.
 komputer di rumah dan satu penyimpanan lain), dan beri tanggal pada nama foldernya. File ini
 terenkripsi dengan master password yang berlaku **saat salinan dibuat**.
 
-**B. Export terenkripsi** (`.cmx`), dengan password export tersendiri:
+**B. Cadangan dari aplikasi** (`.cmb`). Di aplikasi: klik **Backup and restore** di sidebar, lalu
+**Save backup...** dan pilih sendiri tempat menyimpannya (misalnya drive lain). Dari terminal:
 
 ```powershell
-.\bin\cm.exe export D:\cadangan\2026-12-01.cmx
+.\bin\cm.exe backup D:\cadangan\2026-12-01.cmb
 ```
 
-`cm` membaca ulang file hasilnya untuk memastikan jumlah entrinya sama. File export memuat
-semua password dan dibuka dengan password export, bukan master password; simpan keduanya
-terpisah dari flashdisk.
+Cadangan dibuka dengan master password yang berlaku **saat cadangan dibuat**; mengganti
+password sesudahnya (`cm passwd`) tidak mengubah cadangan yang sudah ada. Terminal membaca
+ulang file hasilnya untuk memastikan isinya benar; di aplikasi, buktikan dengan latihan
+pemulihan di bawah. Cadangan memuat semua password, jadi simpan terpisah dari flashdisk.
+Pemulihan hanya menerima cadangan buatan `cm` (berkas `.cmb`), bukan salinan biasa `vault.cmv`;
+salinan biasa dipulihkan dengan langkah 1 atau 3.
 
 Rutinitas yang disarankan: salinan A setiap selesai mengubah entri penting, dan setiap bulan
 periksa bahwa salinanmu masih bisa dibuka:
@@ -81,17 +85,23 @@ Sisa `vault.cmv.tmp` boleh diabaikan atau dihapus; penyimpanan berikutnya menimp
 
 Untuk flashdisk yang **hilang** (bukan sekadar rusak), baca juga `FLASHDISK-HILANG.md`.
 
-### 4. Dari file export (`.cmx`)
+### 4. Dari cadangan (`.cmb`)
 
-File export bisa dibuka seperti vault dengan `--vault`, atau digabungkan ke vault baru:
+Pemulihan **mengganti seluruh vault** dengan isi cadangan, dan master password vault menjadi
+master password yang berlaku saat cadangan dibuat (itu yang diminta aplikasi).
 
-```powershell
-.\bin\cm.exe init
-.\bin\cm.exe import D:\cadangan\2026-12-01.cmx
-```
+- **Flashdisk baru, belum ada vault:** buka `cm.exe`, di layar awal klik **Restore from a backup
+  instead**, pilih berkas `.cmb`, isi master password cadangan, klik **Restore vault**.
+- **Vault yang sudah ada:** buka vault, klik **Backup and restore**, pilih berkas `.cmb` dan isi
+  passwordnya, klik **Restore...** lalu **Replace vault**.
+- **Dari terminal:** `.\bin\cm.exe restore D:\cadangan\2026-12-01.cmb` (menanyakan password
+  cadangan dan konfirmasi `yes`).
 
-Masukkan master password vault baru, lalu password export. Entri dengan nama yang sudah ada
-dilewati (atau diganti dengan `--replace`).
+Vault yang digantikan tidak dibuang: ia disimpan di sebelahnya sebagai
+`vault.cmv.before-restore-ANGKA` (ANGKA = waktu pembuatan salinan itu, dalam detik sejak 1970;
+semakin besar semakin baru) dan tetap memakai password lamanya. Salinan ini tidak ditimpa dan
+tidak dihapus otomatis; hapus sendiri bila sudah yakin tidak membutuhkannya, karena ia memuat
+semua password lama.
 
 ### 5. Master password terlupa
 

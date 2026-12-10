@@ -468,3 +468,92 @@ fn a_too_long_service_is_rejected() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The backup the session makes for its open vault, as bytes' base64 text.
+fn backup_file(session: &mut Session) -> String {
+    let reply = call(session, "/api/backup", json!({}));
+    assert_eq!(reply.status, 200);
+    reply.body["file"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn backup_needs_an_open_vault() {
+    let (mut session, dir) = locked_session("api-backup-locked");
+    assert_eq!(call(&mut session, "/api/backup", json!({})).status, 401);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn restore_brings_back_deleted_entries_and_keeps_the_replaced_vault() {
+    let (mut session, dir) = unlocked_session("api-restore");
+    add(&mut session, "bank", "secret-1");
+    let file = backup_file(&mut session);
+    call(&mut session, "/api/delete", json!({ "name": "bank" }));
+    add(&mut session, "email", "secret-2");
+
+    let reply = call(
+        &mut session,
+        "/api/restore",
+        json!({ "file": file, "password": MASTER }),
+    );
+    assert_eq!((reply.status, reply.body["count"].as_u64()), (200, Some(1)));
+    let kept = std::path::PathBuf::from(reply.body["kept"].as_str().unwrap());
+    assert!(kept.exists());
+
+    // The session shows the restored contents and keeps working.
+    let reply = call(&mut session, "/api/entries", json!({}));
+    assert_eq!(reply.body["entries"][0]["name"], "bank");
+    assert_eq!(reply.body["entries"].as_array().unwrap().len(), 1);
+    assert_eq!(add(&mut session, "again", "secret-3").status, 200);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn restore_with_the_wrong_password_or_a_bad_file_changes_nothing() {
+    let (mut session, dir) = unlocked_session("api-restore-bad");
+    add(&mut session, "bank", "secret-1");
+    let file = backup_file(&mut session);
+    let vault_path = dir.join("vault.cmv");
+    let before = std::fs::read(&vault_path).unwrap();
+
+    let reply = call(
+        &mut session,
+        "/api/restore",
+        json!({ "file": file, "password": "wrong-on-purpose-123" }),
+    );
+    assert_eq!(reply.status, 400);
+    assert!(!reply.body.to_string().contains("wrong-on-purpose-123"));
+
+    for bad in ["not base64!", "Zm9vYmFy"] {
+        let reply = call(
+            &mut session,
+            "/api/restore",
+            json!({ "file": bad, "password": MASTER }),
+        );
+        assert_eq!(reply.status, 400, "{bad}");
+    }
+    assert_eq!(std::fs::read(&vault_path).unwrap(), before);
+    assert_eq!(call(&mut session, "/api/entries", json!({})).status, 200);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn restore_replaces_a_locked_vault_only_when_there_is_none() {
+    let (mut session, dir) = unlocked_session("api-restore-locked");
+    let file = backup_file(&mut session);
+    session.lock();
+
+    // A vault exists and is locked: it cannot be replaced without unlocking it first.
+    let request = json!({ "file": file, "password": MASTER });
+    assert_eq!(
+        call(&mut session, "/api/restore", request.clone()).status,
+        401
+    );
+
+    // A new flash drive has no vault: the backup creates it and opens it.
+    std::fs::remove_file(dir.join("vault.cmv")).unwrap();
+    let reply = call(&mut session, "/api/restore", request);
+    assert_eq!((reply.status, reply.body["kept"].is_null()), (200, true));
+    assert_eq!(call(&mut session, "/api/entries", json!({})).status, 200);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

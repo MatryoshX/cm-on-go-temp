@@ -37,7 +37,7 @@ tersendiri setelah v2.0.
 | Ikon | Ikon layanan ter-embed (Simple Icons, CC0; merek dagang tetap milik pemiliknya), diturunkan dari `service`. Tanpa kecocokan: avatar huruf. Tidak pernah mengambil ikon dari internet. Digambar lewat DOM, tanpa `innerHTML` |
 | Format vault | Versi 2 dengan kunci data acak (DEK) yang dibungkus kunci turunan master password (KEK, Argon2id), seperti pola password manager umum. Menyimpan tidak lagi menjalankan Argon2id, master password tidak ditahan di memori selama sesi. Tata letak header v2 diputuskan di CP8 |
 | Migrasi | Skema standar, lihat bagian 5 |
-| Cadangan | Memakai master password saat cadangan dibuat. Dibuat dan dipulihkan dari aplikasi (CP13), menggantikan `export`/`import`. Cadangan lama tetap memakai password lama setelah `passwd`, dan ini dijelaskan di panduan |
+| Cadangan | Memakai master password saat cadangan dibuat. Dibuat dan dipulihkan dari aplikasi (CP13.1), menggantikan `export`/`import`. Cadangan lama tetap memakai password lama setelah `passwd`, dan ini dijelaskan di panduan |
 | `unsafe` dan `async` | `async` tidak dipakai. `unsafe` tidak dipakai secara bawaan: kode kita memakai `#![forbid(unsafe_code)]` (compiler menolak `unsafe`); pengecualian hanya lewat aturan tambahan 1 di bagian 4. Dependensi baru butuh alasan tertulis dan persetujuan pemilik |
 | Dependensi | Tidak ada crate baru yang direncanakan di CP8-CP13. Aset font dan ikon ter-embed lewat `include_bytes!`/`include_str!` |
 | Bahasa | Penamaan dan komentar kode berbahasa Inggris; teks yang tampil dari program (CLI dan UI web) berbahasa Inggris dengan opsi bahasa Indonesia dipertimbangkan kelak; dokumen `.md`/`.txt` dan pesan skrip `.ps1` berbahasa Indonesia. Rincian di aturan tambahan 10 |
@@ -50,7 +50,7 @@ Dicatat sesuai ROADMAP.md bagian 9 butir 2 (CP tambahan, bukan penyisipan):
 - Bagian 3, Antarmuka: dari "CLI lalu UI web lokal" menjadi aplikasi berjendela (UI web lokal dalam jendela mode aplikasi) plus CLI.
 - Bagian 3, Format vault: versi 2 (DEK/KEK) dengan migrasi dari versi 1.
 - Bagian 3 dan 6, Lokasi data dan isi USB: satu `cm.exe` di akar drive dengan folder `vault\` di sebelahnya (sudah didukung `location.rs`); `bin\` tidak lagi wajib.
-- Bagian 7 (CP6 dan CP7): `export`/`import` diganti `backup`/`restore` di CP13.
+- Bagian 7 (CP6 dan CP7): `export`/`import` diganti `backup`/`restore` di CP13.1.
 - Bagian 8: TOTP, impor CSV, dan lainnya tetap di luar cakupan sampai disetujui (lihat bagian 6 di sini).
 - Bagian 11, aturan "komentar berbahasa Indonesia": diganti oleh aturan tambahan 10 di sini (komentar kode berbahasa Inggris).
 
@@ -123,7 +123,8 @@ Ukuran adalah perkiraan baris efektif di luar tes dan dokumen; diukur ulang di a
 | CP10 | 1.3.0 | Polish: token teal, terang/gelap/sistem, font Noto ter-embed, sidebar navigasi, dialog dan notifikasi, pintasan keyboard, warna angka/simbol | tampilan konsisten di terang dan gelap, kontras teks minimal 4,5:1 (diuji), teks Jepang tampil benar | sekitar 600 |
 | CP11 | 1.4.0 | Layanan dan ikon: field `service`, pengelompokan per layanan, ikon ter-embed, avatar huruf, `add --service` dan `list --service` | entri terkelompok per layanan, ikon muncul tanpa jaringan, vault lama tetap terbuka | sekitar 400 |
 | CP12 | 1.5.0 | Generator hiragana, katakana, kanji jōyō (opt-in), di CLI dan UI; daftar kanji sebagai berkas data ter-embed | jumlah kanji 2136 (diuji), entropi benar, tampil benar di UI | sekitar 250 + data |
-| CP13 | 2.0.0 | `backup` dan `restore` dari aplikasi dan CLI (menggantikan `export`/`import`), pasang ke flashdisk dari aplikasi, dokumen diperbarui | cadangan terverifikasi dapat dipulihkan, pemasangan ke drive lain berjalan dan terverifikasi | sekitar 500 |
+| CP13.1 | 1.6.0 | `backup` dan `restore` dari aplikasi dan CLI (menggantikan `export`/`import`) | cadangan dari aplikasi dapat dipulihkan (vault yang ada dan drive baru), vault yang digantikan tersimpan | sekitar 350 |
+| CP13.2 | 2.0.0 | Pasang ke flashdisk dari aplikasi, dokumen akhir batch | pemasangan ke drive lain berjalan dan terverifikasi | sekitar 300 |
 
 ### CP14 (opsional, versi 2.1.0 bila dikerjakan) - jendela WebView
 
@@ -154,8 +155,9 @@ Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan r
 | CP9.1 | Selesai (diverifikasi pemilik di Windows 11) | cp9.1 | 2026-12-08 |
 | CP10 | Selesai (diverifikasi pemilik di Windows 11) | cp10 | 2026-12-08 |
 | CP11 | Selesai (diverifikasi pemilik di Windows 11) | cp11 | 2026-12-09 |
-| CP12 | Dikerjakan (menunggu verifikasi pemilik di Windows 11) | cp12 | - |
-| CP13 | Direncanakan | - | - |
+| CP12 | Selesai (diverifikasi pemilik di Windows 11) | cp12 | 2026-12-09 |
+| CP13.1 | Dikerjakan (menunggu verifikasi pemilik di Windows 11) | cp13.1 | - |
+| CP13.2 | Direncanakan | - | - |
 | CP14 | Opsional (menunggu keputusan setelah CP13) | - | - |
 
 Backlog setelah v2.0 (usulan, belum disetujui): riwayat password per entri, tempat sampah
@@ -457,6 +459,48 @@ lewat internet karena melanggar aturan 4), opsi bahasa Indonesia untuk UI web da
   uji) permintaan itu muncul tepat setelah kanji pertama dibuat dan `document.fonts` memuat
   `U+4E00-9FFF`; langkah G7 diperjelas (hapus daftar, muat ulang, buka vault, buat kanji) dan
   diberi cara cadangan lewat Console. Hasil di Windows pemilik menunggu laporan.
+- 2026-12-09, verifikasi CP12: `verify-cp12.ps1` semua `[OK]` dua kali dan G1 sampai G9 serta C1
+  sampai C3 sesuai di Windows 11 pemilik; commit 23cdca1, tag `cp12`, sudah di-push. Pada G7
+  permintaan `/fonts/jp-kanji.woff2` tidak tampil di tab Network, tetapi `document.fonts` di
+  Console memuat `Noto Sans JP U+4E00-9FFF` berstatus `loaded` dan tidak ada permintaan ke domain
+  lain; font kanji dilayani dari `cm.exe`, jadi G7 diterima (permintaan tidak tampil kemungkinan
+  karena font sudah ada di cache jendela).
+- 2026-12-10, CP13 dipecah atas keputusan pemilik (aturan 7 dan 8): pengukuran di awal chat
+  memberi sekitar 650 baris efektif (cadangan dan pemulihan sekitar 350, pemasangan ke flashdisk
+  sekitar 300, sebagian besar kode Windows yang tidak bisa diuji di sandbox), di atas batas 600.
+  CP13.1 (1.6.0) mengerjakan `backup` dan `restore`; CP13.2 (2.0.0) mengerjakan pasang ke flashdisk
+  dan dokumen akhir. CP14 (opsional) tidak berubah. Keputusan pemilik untuk CP13.1: file cadangan
+  dipilih lewat jendela Save/Open bawaan browser, dan pemulihan mengganti seluruh vault dengan
+  vault lama disimpan dulu.
+- 2026-12-10, CP13.1 (versi 1.6.0): (1) `export`/`import` dan `VaultData::merge` dihapus;
+  `backup` dan `restore` menggantikannya di terminal, dan halaman mendapat "Backup and restore"
+  di sidebar. Cadangan (`.cmb`) adalah file vault versi 2 yang di-seal dari memori (kunci data dan
+  pembungkus kunci yang sama dengan vault yang terbuka, nonce data baru) di belakang penanda
+  `CMBACKUP`; jadi tanpa kriptografi atau format baru, tanpa Argon2id saat membuat, dan dibuka
+  dengan master password yang berlaku saat dibuat (`passwd` sesudahnya tidak mengubah cadangan
+  lama, dan karena `passwd` membuat kunci data baru, cadangan lama tidak berbagi kunci dengan
+  vault baru). Penanda itu yang membedakan cadangan buatan `cm` dari salinan biasa `vault.cmv`;
+  `restore` menolak file tanpa penanda sebelum meminta password. Keputusan di luar pilihan
+  pemilik: (a) pemulihan di aplikasi hanya untuk sesi yang terbuka, atau bila vault belum ada
+  (drive baru; layar awal menawarkannya), supaya halaman yang kebetulan terbuka dan terkunci tidak
+  bisa menimpa vault; (b) master password vault menjadi milik cadangan, dan ini dijelaskan di
+  dialog dan panduan; (c) vault yang digantikan disimpan sebagai
+  `vault.cmv.before-restore-<detik sejak 1970>` (tidak pernah ditimpa; angka dipilih karena jam
+  di `clock` hanya berhasil sampai menit, dan dua pemulihan dalam satu menit tidak boleh
+  bertabrakan); (d) file lewat JSON sebagai base64 (modul `base64` kecil dengan tes, tanpa
+  dependensi baru), dan batas badan permintaan hanya untuk `/api/restore` dinaikkan dari 64 KiB
+  menjadi 8 MiB; (e) di terminal, `backup` membaca ulang file yang ditulis; di aplikasi, file
+  disimpan oleh browser dan tidak bisa dibaca ulang server, jadi pembuktiannya adalah latihan
+  pemulihan. Skrip lama: langkah export/import di `verify-cp6.ps1` dihapus (digantikan
+  `verify-cp13-1.ps1`). Tidak ada perubahan dependensi, format vault, CSP, atau profil release.
+  Ukuran: sekitar 300 baris efektif di luar tes, dokumen, dan skrip (perkiraan 350). Diuji di
+  sandbox Linux (Rust 1.85): 162 tes unit dan 28 integrasi lulus, `cargo fmt --check` bersih,
+  `clippy -D warnings` bersih kecuali peringatan `format_collect` di `guard.rs` yang sudah ada
+  sebelum CP10, `node --check app.js`, dan Chromium sungguhan (Playwright) terhadap `cm ui`:
+  buat vault, cadangan lewat jalur unduhan dan lewat jendela Save palsu, password salah, file
+  bukan cadangan, pemulihan di dalam aplikasi, dan pemulihan di layar awal tanpa vault. BELUM
+  diuji: jendela Save/Open asli di Edge/Brave Windows, jalur Windows lain, dan `verify-cp13-1.ps1`
+  di Windows; itulah yang diverifikasi pemilik.
 
 ## 9. Pertimbangan masa depan: WebView vs native (tidak dijadwalkan)
 

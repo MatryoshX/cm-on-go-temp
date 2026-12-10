@@ -14,6 +14,7 @@
 // `Zeroizing<...>` for overwriting secrets with zeros when the variable is dropped,
 // and serde (`Serialize`/`Deserialize`) for converting structs from/to JSON.
 
+mod backup;
 mod crypto;
 mod entry;
 mod format;
@@ -22,6 +23,7 @@ mod storage;
 pub(crate) mod test_support;
 mod throttle;
 
+pub use backup::{backup, backup_to_file, open_backup, restore, BACKUP_MAGIC};
 pub use crypto::calibrate;
 pub use entry::{Changes, Entry};
 pub use format::{KdfParams, VERSION as FORMAT_VERSION};
@@ -53,6 +55,8 @@ pub enum VaultError {
     Crypto(String),
     EntryNotFound(String),
     EntryExists(String),
+    /// The file given to `restore` does not start with the backup marker.
+    NotABackup,
     InvalidEntry(&'static str),
     /// Too many consecutive wrong master passwords; the value is the remaining delay in seconds.
     TooManyAttempts(u64),
@@ -74,6 +78,10 @@ impl fmt::Display for VaultError {
             Self::UnsupportedVersion(v) => write!(
                 f,
                 "vault format version {v} is not supported (this program understands versions 1 and {FORMAT_VERSION})"
+            ),
+            Self::NotABackup => write!(
+                f,
+                "this file is not a backup made by cm (make one with `cm backup` or the Backup page)"
             ),
             Self::WrongPasswordOrCorrupt => {
                 write!(f, "wrong master password, or the vault file is corrupt/modified")
@@ -228,13 +236,6 @@ pub fn upgrade_notice(legacy_copy: &Path) -> String {
         "Vault upgraded to format version {FORMAT_VERSION}; the previous version is kept as {} (it still uses the old master password).",
         legacy_copy.display()
     )
-}
-
-/// Writes an encrypted copy of the vault to `path` with its own export password. The format is
-/// the same as a vault file (version 2, its own data key), so it can be opened with `open` and
-/// there is no new cryptography or format. Never overwrites an existing file.
-pub fn export(path: &Path, export_password: &str, vault: &Vault) -> Result<(), VaultError> {
-    write_new(path, &vault.data, export_password, &vault.params)
 }
 
 /// Writes a vault file that does not exist yet, protected by `password`.

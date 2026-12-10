@@ -144,39 +144,6 @@ fn remove_entry() {
     assert!(d.remove("bank").is_err());
 }
 
-#[test]
-fn merge_adds_new_entries_and_skips_conflicts() {
-    let mut d = data(vec![entry("Bank", "old")]);
-    let incoming = vec![entry("bank", "incoming"), entry("Email", "b")];
-    let report = d.merge(incoming, false);
-    assert_eq!(
-        report,
-        MergeReport {
-            added: 1,
-            replaced: 0,
-            skipped: 1
-        }
-    );
-    assert_eq!(d.entries.len(), 2);
-    assert_eq!(d.entries[0].username, "old");
-}
-
-#[test]
-fn merge_with_replace_overwrites_conflicting_entries() {
-    let mut d = data(vec![entry("Bank", "old")]);
-    let report = d.merge(vec![entry("bank", "incoming")], true);
-    assert_eq!(
-        report,
-        MergeReport {
-            added: 0,
-            replaced: 1,
-            skipped: 0
-        }
-    );
-    assert_eq!(d.entries.len(), 1);
-    assert_eq!(d.entries[0].username, "incoming");
-}
-
 fn in_service(name: &str, service: &str) -> Entry {
     let mut e = entry(name, "budi");
     e.service = service.to_string();

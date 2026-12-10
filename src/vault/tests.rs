@@ -212,36 +212,6 @@ fn changing_the_password_makes_a_new_data_key() {
 }
 
 #[test]
-fn export_opens_with_the_export_password_and_does_not_overwrite() {
-    const EXPORT: &str = "export-password-4321";
-    let dir = scratch_dir("vault-export");
-    let path = dir.join("vault.cmv");
-    let file = dir.join("copy.cmx");
-
-    create(&path, PASSWORD, FAST).unwrap();
-    let mut vault = open(&path, PASSWORD).unwrap();
-    vault.data.entries.push(sample_entry());
-    export(&file, EXPORT, &vault).unwrap();
-
-    // The export password differs from the master; the master password does not open the export.
-    assert!(open(&file, PASSWORD).is_err());
-    let copy = open(&file, EXPORT).unwrap();
-    assert_eq!(copy.data.entries.len(), 1);
-    assert_eq!(copy.data.entries[0].password, "test-secret");
-    assert_eq!(copy.params.iterations, vault.params.iterations);
-    // The export has its own data key, so it shares nothing with the vault's keys.
-    assert_ne!(*copy.protection.dek, *vault.protection.dek);
-
-    // It does not overwrite, and leaves no temporary file or .bak behind.
-    assert!(matches!(
-        export(&file, EXPORT, &vault),
-        Err(VaultError::AlreadyExists(_))
-    ));
-    assert!(!dir.join("copy.cmx.tmp").exists() && !dir.join("copy.cmx.bak").exists());
-    std::fs::remove_dir_all(&dir).unwrap();
-}
-
-#[test]
 fn repeated_wrong_passwords_trigger_a_delay_and_success_resets_it() {
     let dir = scratch_dir("vault-throttle");
     let path = dir.join("vault.cmv");

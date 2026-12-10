@@ -1,4 +1,4 @@
-# CP6 - Checks the hardening features: automated tests, clipboard, export/import, the delay after
+# CP6 - Checks the hardening features: automated tests, clipboard, the delay after
 # wrong passwords, the web server's auto-lock, then manual checks (QR with a phone camera,
 # browser, clipboard).
 #
@@ -13,7 +13,7 @@
 # piped in by the script. cm clears the screen in step 4 on purpose; every result is printed
 # again in the summary at the end.
 #
-# Part 1: automated tests, test vault, clipboard, export/import, delay after wrong passwords.
+# Part 1: automated tests, test vault, clipboard, delay after wrong passwords.
 # Part 2: web server auto-lock without typing any password (about 1 minute).
 # Part 3: manual checks (QR + phone camera, browser, clipboard); the owner reports the results.
 
@@ -24,10 +24,8 @@ Set-Location (Join-Path $PSScriptRoot '..')
 
 Write-Host 'CP6 - pemeriksaan hardening'
 Write-Host '---------------------------'
-Write-Host 'Karang SEKARANG lima password uji, lalu pakai terus (JANGAN pakai password aslimu):'
+Write-Host 'Karang SEKARANG tiga password uji, lalu pakai terus (JANGAN pakai password aslimu):'
 Write-Host '  MASTER UJI     : misalnya "uji-coba-12345"   (minimal 12 karakter)'
-Write-Host '  EXPORT UJI     : misalnya "export-uji-98765" (minimal 12 karakter, BEDA dari MASTER UJI)'
-Write-Host '  MASTER DUA     : misalnya "master-dua-43210" (minimal 12 karakter; untuk vault uji kedua)'
 Write-Host '  PASSWORD ENTRI : misalnya "entri-uji-1"      (bebas)'
 Write-Host '  SALAH          : misalnya "salah-sengaja-1"  (sengaja salah)'
 
@@ -45,8 +43,6 @@ $dir = Join-Path $env:TEMP 'cm-verify-cp6'
 if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
 New-Item -ItemType Directory -Force $dir | Out-Null
 $vault = Join-Path $dir 'vault.cmv'
-$vaultTwo = Join-Path $dir 'vault-two.cmv'
-$exportFile = Join-Path $dir 'backup.cmx'
 
 Write-Host ''
 Write-Host '===== BAGIAN 1 - CLI =====' -ForegroundColor Cyan
@@ -106,48 +102,7 @@ Report ($LASTEXITCODE -eq 0) 'show --copy (dengan clipboard diganti di tengah ja
 $clip = Get-Clipboard -Raw
 Report (($null -ne $clip) -and ($clip.Trim() -eq 'test-sentinel')) 'isi clipboard yang sudah diganti pengguna tidak disentuh'
 
-Step 'LANGKAH 8: export. Ketik MASTER UJI, lalu EXPORT UJI dua kali.'
-& $exe --vault $vault export $exportFile
-Report (($LASTEXITCODE -eq 0) -and (Test-Path $exportFile)) 'export membuat file dan lolos verifikasi bawaan'
-
-Step 'LANGKAH 9: export ke file yang sudah ada harus ditolak (tanpa prompt).'
-& $exe --vault $vault export $exportFile
-Report ($LASTEXITCODE -ne 0) 'export tidak menimpa file yang sudah ada'
-
-Step 'LANGKAH 10: password export SAMA dengan master harus ditolak. Ketik MASTER UJI, lalu MASTER UJI dua kali.'
-$rejectedExport = Join-Path $dir 'not-created.cmx'
-& $exe --vault $vault export $rejectedExport
-Report (($LASTEXITCODE -ne 0) -and (-not (Test-Path $rejectedExport))) 'password export yang sama dengan master ditolak, file tidak dibuat'
-
-Step 'LANGKAH 11: file export dibuka dengan MASTER UJI; harus ditolak.'
-& $exe --vault $exportFile check
-Report ($LASTEXITCODE -ne 0) 'file export tidak bisa dibuka dengan master password'
-
-Step 'LANGKAH 12: file export dibuka dengan EXPORT UJI; harus berhasil (formatnya sama dengan vault).'
-& $exe --vault $exportFile check
-Report ($LASTEXITCODE -eq 0) 'file export bisa dibuka dengan password export'
-
-Step 'LANGKAH 13: buat vault uji KEDUA. Ketik MASTER DUA, lalu ketik lagi yang sama.'
-& $exe --vault $vaultTwo init --target-ms 300
-Report (($LASTEXITCODE -eq 0) -and (Test-Path $vaultTwo)) 'init vault kedua berhasil'
-
-Step 'LANGKAH 14: import. Ketik MASTER DUA, lalu EXPORT UJI. Jawaban "yes" dikirim skrip.'
-Write-Host '   (Amati: "Export file valid: 2 entries (2 new, 0 name conflicts will be skipped)." lalu "Import finished: 2 added, 0 replaced, 0 skipped.")'
-'yes' | & $exe --vault $vaultTwo import $exportFile
-Report ($LASTEXITCODE -eq 0) 'import berhasil'
-
-Step 'LANGKAH 15: import yang sama lagi. Ketik MASTER DUA, lalu EXPORT UJI. Jawaban "yes" dikirim skrip.'
-Write-Host '   (Amati: "2 name conflicts will be skipped" lalu "Import finished: 0 added, 0 replaced, 2 skipped.")'
-'yes' | & $exe --vault $vaultTwo import $exportFile
-Report ($LASTEXITCODE -eq 0) 'import ulang selesai (entri bentrok dilewati, tidak ada duplikat)'
-
-Step 'LANGKAH 16: daftar vault kedua. Ketik MASTER DUA. Harus ada tepat sample-one dan sample-two ("2 entries").'
-& $exe --vault $vaultTwo list
-Report ($LASTEXITCODE -eq 0) 'list vault kedua berhasil (periksa sendiri: 2 entries)'
-
-Step 'LANGKAH 17: import dengan password export SALAH. Ketik MASTER DUA, lalu SALAH.'
-& $exe --vault $vaultTwo import $exportFile --yes
-Report ($LASTEXITCODE -ne 0) 'import dengan password export salah ditolak'
+# Steps 8 to 17 (export and import) were replaced by backup and restore in CP13.1; see verify-cp13-1.ps1.
 
 Step 'LANGKAH 18: jeda password salah. Ketik SALAH tiga kali (tiga perintah berturut-turut).'
 for ($i = 1; $i -le 3; $i++) {

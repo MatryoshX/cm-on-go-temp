@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+mod base64;
 mod cli;
 mod clipboard;
 mod clock;

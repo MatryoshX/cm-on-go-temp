@@ -101,20 +101,20 @@ fn vault_commands_without_a_vault_are_rejected_before_the_prompt() {
         &["edit", "x", "--generate"],
         &["delete", "x", "--yes"],
         &["passwd"],
-        &["export", "copy.cmx"],
+        &["backup", "copy.cmb"],
     ] {
         let mut args = vec!["--vault", missing];
         args.extend_from_slice(command);
         assert_rejected(&args, "vault not found");
     }
     assert_rejected(
-        &["--vault", missing, "import", "missing.cmx"],
-        "export file not found",
+        &["--vault", missing, "restore", "missing.cmb"],
+        "backup file missing.cmb cannot be read",
     );
 }
 
 #[test]
-fn init_and_export_do_not_overwrite_existing_files() {
+fn init_and_backup_do_not_overwrite_existing_files() {
     let scratch = Scratch::new("no-overwrite");
     let path = scratch.path("vault.cmv");
     vault::create(&path, MASTER, FAST).unwrap();
@@ -124,14 +124,32 @@ fn init_and_export_do_not_overwrite_existing_files() {
     assert_rejected(&["--vault", vault_arg, "init"], "file already exists");
     assert_eq!(fs::read(&path).unwrap(), before);
 
-    let existing = scratch.path("backup.cmx");
+    let existing = scratch.path("backup.cmb");
     fs::write(&existing, b"user's own").unwrap();
     let existing_arg = existing.to_str().unwrap();
     assert_rejected(
-        &["--vault", vault_arg, "export", existing_arg],
+        &["--vault", vault_arg, "backup", existing_arg],
         "file already exists",
     );
     assert_eq!(fs::read(&existing).unwrap(), b"user's own");
+}
+
+#[test]
+fn restore_rejects_a_file_that_is_not_a_backup_before_the_prompt() {
+    let scratch = Scratch::new("restore-plain");
+    let path = scratch.path("vault.cmv");
+    vault::create(&path, MASTER, FAST).unwrap();
+    let before = fs::read(&path).unwrap();
+    let vault_arg = path.to_str().unwrap();
+
+    // A plain copy of the vault is a valid vault file, but not a backup made by cm.
+    let plain = scratch.path("plain.cmb");
+    fs::write(&plain, &before).unwrap();
+    assert_rejected(
+        &["--vault", vault_arg, "restore", plain.to_str().unwrap()],
+        "not a backup made by cm",
+    );
+    assert_eq!(fs::read(&path).unwrap(), before);
 }
 
 // Where a leftover lock file counts as "held" (not Windows, see instance_lock.rs), a command
@@ -143,6 +161,8 @@ fn commands_that_save_are_refused_while_the_vault_is_locked() {
     let scratch = Scratch::new("locked");
     let path = scratch.path("vault.cmv");
     vault::create(&path, MASTER, FAST).unwrap();
+    let backup = scratch.path("copy.cmb");
+    vault::backup_to_file(&backup, &vault::open(&path, MASTER).unwrap()).unwrap();
     fs::write(scratch.path("vault.cmv.lock"), b"").unwrap();
     let vault_arg = path.to_str().unwrap();
 
@@ -151,7 +171,7 @@ fn commands_that_save_are_refused_while_the_vault_is_locked() {
         &["edit", "x", "--generate"],
         &["delete", "x", "--yes"],
         &["passwd"],
-        &["import", vault_arg],
+        &["restore", backup.to_str().unwrap()],
     ] {
         let mut args = vec!["--vault", vault_arg];
         args.extend_from_slice(command);

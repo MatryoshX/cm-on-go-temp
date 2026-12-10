@@ -129,20 +129,21 @@ fn ui_idle_and_clipboard_limits_have_defaults_and_ranges() {
 }
 
 #[test]
-fn export_and_import_parse_and_reject_a_missing_file_before_prompting() {
-    assert!(parse(&["export", "backup.cmx"]).is_ok());
-    assert!(parse(&["export"]).is_err());
-    assert!(parse(&["import", "backup.cmx", "--replace", "--yes"]).is_ok());
+fn backup_and_restore_parse_and_reject_a_missing_file_before_prompting() {
+    assert!(parse(&["backup", "backup.cmb"]).is_ok());
+    assert!(parse(&["backup"]).is_err());
+    assert!(parse(&["restore", "backup.cmb", "--yes"]).is_ok());
+    assert!(parse(&["export", "backup.cmx"]).is_err());
 
     let Ok(Cli {
-        command: Command::Import(args),
+        command: Command::Restore(args),
         ..
-    }) = parse(&["import", "missing.cmx"])
+    }) = parse(&["restore", "missing.cmb"])
     else {
-        panic!("the import command could not be parsed");
+        panic!("the restore command could not be parsed");
     };
-    let message = run_import(Path::new("missing.cmv"), &args).unwrap_err();
-    assert!(message.contains("export file not found"));
+    let message = run_restore(Path::new("missing.cmv"), &args).unwrap_err();
+    assert!(message.contains("backup file missing.cmb cannot be read"));
 }
 
 #[test]
