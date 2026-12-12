@@ -51,6 +51,7 @@ Dicatat sesuai ROADMAP.md bagian 9 butir 2 (CP tambahan, bukan penyisipan):
 - Bagian 3, Format vault: versi 2 (DEK/KEK) dengan migrasi dari versi 1.
 - Bagian 3 dan 6, Lokasi data dan isi USB: satu `cm.exe` di akar drive dengan folder `vault\` di sebelahnya (sudah didukung `location.rs`); `bin\` tidak lagi wajib.
 - Bagian 7 (CP6 dan CP7): `export`/`import` diganti `backup`/`restore` di CP13.1.
+- Bagian 3 dan 6, isi USB (CP13.2): flashdisk hasil `cm install` memuat `cm.exe` dan `README.txt` di akar, tanpa `SHA256.txt` (pemasangan membandingkan byte); susunan `dist\USB\bin\cm.exe` dari `build.ps1` tidak diubah dan tetap berjalan dengan folder `vault\` yang sama.
 - Bagian 8: TOTP, impor CSV, dan lainnya tetap di luar cakupan sampai disetujui (lihat bagian 6 di sini).
 - Bagian 11, aturan "komentar berbahasa Indonesia": diganti oleh aturan tambahan 10 di sini (komentar kode berbahasa Inggris).
 
@@ -156,8 +157,8 @@ Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan r
 | CP10 | Selesai (diverifikasi pemilik di Windows 11) | cp10 | 2026-12-08 |
 | CP11 | Selesai (diverifikasi pemilik di Windows 11) | cp11 | 2026-12-09 |
 | CP12 | Selesai (diverifikasi pemilik di Windows 11) | cp12 | 2026-12-09 |
-| CP13.1 | Dikerjakan (menunggu verifikasi pemilik di Windows 11) | cp13.1 | - |
-| CP13.2 | Direncanakan | - | - |
+| CP13.1 | Selesai (diverifikasi pemilik di Windows 11) | cp13.1 | 2026-12-10 |
+| CP13.2 | Dikerjakan (menunggu verifikasi pemilik di Windows 11) | cp13.2 | - |
 | CP14 | Opsional (menunggu keputusan setelah CP13) | - | - |
 
 Backlog setelah v2.0 (usulan, belum disetujui): riwayat password per entri, tempat sampah
@@ -501,6 +502,55 @@ lewat internet karena melanggar aturan 4), opsi bahasa Indonesia untuk UI web da
   bukan cadangan, pemulihan di dalam aplikasi, dan pemulihan di layar awal tanpa vault. BELUM
   diuji: jendela Save/Open asli di Edge/Brave Windows, jalur Windows lain, dan `verify-cp13-1.ps1`
   di Windows; itulah yang diverifikasi pemilik.
+- 2026-12-11, verifikasi CP13.1: hasil verifikasi pemilik di Windows 11 sesuai; commit 679ec04,
+  tag `cp13.1`, sudah di-push (tanggal pelacak mengikuti tanggal commit di git, 2026-12-10).
+- 2026-12-12, CP13.2 (versi 2.0.0; cakupan CP tidak berubah): keputusan pemilik di awal chat:
+  (a) tata letak flashdisk hasil pemasangan: `cm.exe` di akar drive dengan `vault\` di
+  sebelahnya (`location.rs` sudah mendukungnya, jadi tidak ada perubahan format atau lokasi);
+  (b) tujuan dipilih dengan mengetik huruf drive atau folder, bukan daftar otomatis drive lepasan,
+  karena daftar itu butuh `unsafe` (aturan tambahan 1) atau dependensi baru; (c) dokumen akhir
+  batch: status README diringkas, `CHANGELOG.md` ditambahkan, panduan disesuaikan.
+  Yang dikerjakan: (1) modul `install` baru (logika murni, tanpa HTTP, aturan tambahan 9):
+  menyalin program yang sedang berjalan ke `<tujuan>\cm.exe` dan menulis `README.txt`
+  (`scripts/usb-readme.txt` di-embed lewat `include_str!`); tiap berkas ditulis ke berkas
+  sementara, dipaksa ke disk, dibaca ulang dan dibandingkan byte demi byte, baru di-rename ke
+  tempat tujuan, sehingga `cm.exe` lama tetap utuh bila penulisan gagal. Hasilnya melaporkan
+  apakah salinan lama diganti, vault yang akan dipakai salinan itu (dihitung dengan
+  `location::vault_path_beside`, yang kini publik; tujuan berupa subfolder memakai vault di folder
+  induknya) dan ada tidaknya vault di sana, serta `bin\cm.exe` dari susunan lama (dibiarkan).
+  (2) `cm install TARGET [--yes]` dan `/api/install` (hanya untuk sesi yang terbuka) dan halaman
+  "Install to a drive" (DOM dan `textContent`, tanpa `innerHTML`). (3) Penjagaan: drive Windows
+  (`%SystemDrive%`) ditolak, diperiksa sebelum dan sesudah jalur diselesaikan; folder tempat
+  program berjalan ditolak; vault tidak pernah dibaca, disalin, atau diubah.
+  Dua keterbatasan yang disengaja dan dicatat: (i) TIDAK ADA pemeriksaan ruang kosong di depan,
+  walau pemilik memilih "ruang dicek": Rust standar tidak menyediakannya, dan satu-satunya jalan
+  (API Windows lewat `unsafe`, atau dependensi baru) tidak disetujui; penggantinya, flashdisk
+  penuh ketahuan saat menulis dan berkas sementara dihapus tanpa menyentuh `cm.exe` lama. (ii)
+  Pembuktian adalah perbandingan byte, bukan SHA-256: SHA-256 butuh dependensi baru dan algoritma
+  kripto tidak ditulis sendiri; `SHA256.txt` karena itu tidak ikut dipasang. Pembacaan ulang
+  setelah `sync_all` masih bisa dilayani cache sistem operasi, jadi ia membuktikan penulisan yang
+  utuh, bukan keutuhan media; langkah I7 (menjalankan salinan dari flashdisk) menambah bukti
+  praktisnya.
+  Temuan saat mengerjakan: program yang berada di subfolder mencari vault di folder induknya
+  (`location.rs`), jadi pemasangan ke `E:\uji` memakai `E:\vault`, yang bisa jadi vault asli. Itu
+  dilaporkan di hasil pemasangan, dan `verify-cp13-2.ps1` tidak pernah menjalankan salinan itu
+  tanpa `--vault`. Skrip lama tidak diubah (`build.ps1`, `verify-cp4`, `verify-cp7` tetap memakai
+  `dist\USB\bin\cm.exe`); `usb-readme.txt` kini berlaku untuk kedua susunan dan tetap memuat
+  catatan SmartScreen dan `Get-FileHash` yang diperiksa `verify-cp4.ps1`.
+  Tidak ada perubahan dependensi, format vault, CSP, atau profil release. Ukuran: sekitar 271
+  baris efektif di luar tes, dokumen, dan skrip (perkiraan 280; di luar baris kosong dan komentar).
+  Diuji di sandbox Linux (Rust 1.85.1): 177 tes unit dan 31 integrasi lulus (CP13.1: 162 dan 28),
+  `cargo fmt --check` bersih, `clippy -D warnings` bersih kecuali peringatan `format_collect` di
+  `guard.rs` yang sudah ada sebelum CP10 (dengan lint itu dikecualikan, kode baru bersih),
+  `node --check app.js`, pemeriksaan id halaman terhadap `app.js`, `verify-cp13-2.ps1` lolos
+  parser PowerShell 7 (0 kesalahan sintaks), dan server `cm ui` sungguhan dipanggil dengan curl:
+  401 tanpa sesi dan tanpa token, 400 untuk folder yang tidak ada dan target kosong, pemasangan
+  berhasil dan pemasangan ulang menggantikan, hasilnya identik byte demi byte dengan biner.
+  BELUM diuji: semua jalur Windows (jalur drive `E:\`, `%SystemDrive%`, rename di atas `cm.exe`
+  yang sedang berjalan, penulisan ke flashdisk sungguhan, antivirus dan SmartScreen terhadap
+  salinan di flashdisk), halaman "Install to a drive" di Edge/Brave (tidak ada browser di sandbox),
+  dan seluruh `verify-cp13-2.ps1` (hanya diparse, belum dijalankan); itulah yang diverifikasi
+  pemilik.
 
 ## 9. Pertimbangan masa depan: WebView vs native (tidak dijadwalkan)
 

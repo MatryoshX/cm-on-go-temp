@@ -42,6 +42,7 @@
     <button id="btn-gen" class="nav">Generator</button>
     <button id="btn-passwd" class="nav">Change master password</button>
     <button id="btn-backup" class="nav">Backup and restore</button>
+    <button id="btn-install" class="nav">Install to a drive</button>
     <div class="spacer"></div>
     <label>Theme
       <select id="theme">
@@ -128,6 +129,17 @@
           <label>Master password of the backup <input id="b-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
           <button type="submit" class="danger">Restore...</button>
         </form>
+      </div>
+
+      <div id="install" class="panel" hidden>
+        <h2>Install to a drive</h2>
+        <p>Copies this program to a USB drive so that you can open it from there on any Windows computer. Type the drive letter, for example E:, or a folder. A drive that holds Windows is refused.</p>
+        <p>Your vault is not copied. To bring your passwords along, save a backup on the Backup page, then open the program on the drive and restore the backup from its start screen.</p>
+        <form id="i-form">
+          <label>Drive or folder <input id="i-target" type="text" autocomplete="off" spellcheck="false" placeholder="E:" required></label>
+          <button id="i-button" type="submit">Install...</button>
+        </form>
+        <p id="i-result" role="status"></p>
       </div>
 
       <form id="generator" class="panel" hidden>

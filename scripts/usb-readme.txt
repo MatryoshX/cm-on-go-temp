@@ -5,13 +5,14 @@ Tool mirip password manager dan generator password/PIN. Tidak perlu instalasi,
 tidak ada koneksi internet, tidak ada cloud. Data disimpan di vault terenkripsi.
 
 ISI FOLDER INI
-  bin\cm.exe    program
+  cm.exe        program (pada susunan lama dist\USB, ada di folder bin\; perintahnya sama,
+                tulis .\bin\cm.exe)
   vault\        tempat vault; dibuat otomatis saat vault pertama dibuat. Jangan dihapus.
   README.txt    berkas ini
-  SHA256.txt    checksum cm.exe (lihat bagian CHECKSUM)
+  SHA256.txt    checksum cm.exe; hanya ada pada susunan lama dist\USB (lihat bagian CHECKSUM)
 
 CARA MEMAKAI: APLIKASI (tanpa terminal)
-Klik dua kali bin\cm.exe. Sebuah jendela hitam boleh berkedip sebentar, lalu jendela
+Klik dua kali cm.exe. Sebuah jendela hitam boleh berkedip sebentar, lalu jendela
 aplikasi terbuka (memakai Edge atau Brave bila ada, tanpa tab dan bilah alamat).
 - Pertama kali: halaman menawarkan membuat vault. Pilih master password (minimal 12
   karakter) dan ketik dua kali.
@@ -29,24 +30,33 @@ CARA MEMAKAI: TERMINAL (perintah)
 Buka PowerShell di folder ini: di File Explorer klik bilah alamat, ketik "powershell",
 lalu Enter. Setelah itu:
 
-  .\bin\cm.exe init                 buat vault lewat terminal (master password minimal 12 karakter)
-  .\bin\cm.exe add bank --generate  tambah entri dengan password acak
-  .\bin\cm.exe list                 daftar entri (tanpa password)
-  .\bin\cm.exe show bank --reveal   tampilkan password 15 detik, lalu layar dibersihkan
-  .\bin\cm.exe show bank --copy     salin ke clipboard; dikosongkan setelah 20 detik
-  .\bin\cm.exe show bank --qr       QR code password untuk kamera HP; hilang setelah 30 detik
-  .\bin\cm.exe gen --length 16 --group 4   password mudah diketik di HP
-  .\bin\cm.exe ui                   aplikasi dari terminal (sama seperti klik dua kali)
-  .\bin\cm.exe ui --clean-profile   jendela dengan profil browser kosong (tanpa ekstensimu)
-  .\bin\cm.exe backup cadangan.cmb  cadangan terenkripsi (master password saat dibuat)
-  .\bin\cm.exe restore cadangan.cmb  ganti seluruh vault dengan cadangan (yang lama disimpan)
-  .\bin\cm.exe --help               semua perintah
+  .\cm.exe init                 buat vault lewat terminal (master password minimal 12 karakter)
+  .\cm.exe add bank --generate  tambah entri dengan password acak
+  .\cm.exe list                 daftar entri (tanpa password)
+  .\cm.exe show bank --reveal   tampilkan password 15 detik, lalu layar dibersihkan
+  .\cm.exe show bank --copy     salin ke clipboard; dikosongkan setelah 20 detik
+  .\cm.exe show bank --qr       QR code password untuk kamera HP; hilang setelah 30 detik
+  .\cm.exe gen --length 16 --group 4   password mudah diketik di HP
+  .\cm.exe ui                   aplikasi dari terminal (sama seperti klik dua kali)
+  .\cm.exe ui --clean-profile   jendela dengan profil browser kosong (tanpa ekstensimu)
+  .\cm.exe backup cadangan.cmb  cadangan terenkripsi (master password saat dibuat)
+  .\cm.exe restore cadangan.cmb  ganti seluruh vault dengan cadangan (yang lama disimpan)
+  .\cm.exe install E:              pasang program ini ke flashdisk lain (vault tidak ikut)
+  .\cm.exe --help               semua perintah
 
 Perintah yang mengubah vault (add, edit, delete, restore, passwd) ditolak selama jendela
 aplikasi terbuka; tutup aplikasinya dulu.
 
-Vault selalu dicari di folder "vault" di sebelah folder "bin", di drive mana pun
-flashdisk ini dipasang. Untuk memakai vault di lokasi lain: --vault PATH.
+Vault dicari di folder "vault" di akar flashdisk, di drive mana pun flashdisk ini dipasang
+(cm.exe di akar, atau di folder bin). Bila cm.exe ada di subfolder lain, vault dicari di
+folder induknya. Untuk memakai vault di lokasi lain: --vault PATH.
+
+MEMASANG KE FLASHDISK LAIN
+Di aplikasi, buka "Install to a drive" lalu ketik huruf drive tujuan (misalnya E:), atau
+jalankan "cm.exe install E:". Yang disalin hanya cm.exe dan README.txt, dan hasilnya dibaca
+ulang dan dibandingkan byte demi byte. Vault TIDAK ikut. Untuk membawa isinya: buat cadangan
+di halaman "Backup and restore", lalu di flashdisk baru buka cm.exe dan pilih "Restore from a
+backup instead" di layar awal. Drive yang berisi Windows ditolak.
 
 PENTING
 - Jika master password terlupa, isi vault TIDAK bisa dipulihkan.
@@ -74,9 +84,11 @@ protected your PC". Jika checksum cocok (lihat di bawah), klik "More info" lalu
 CHECKSUM
 Di PowerShell, di folder ini:
 
-  Get-FileHash .\bin\cm.exe -Algorithm SHA256
+  Get-FileHash .\cm.exe -Algorithm SHA256
 
-Bandingkan hasilnya dengan isi SHA256.txt. Keduanya harus sama persis (huruf besar/kecil
-tidak berpengaruh). SHA256.txt di flashdisk yang sama hanya mendeteksi file rusak. Untuk
-mendeteksi file yang diganti orang lain, bandingkan dengan checksum yang kamu catat
-di tempat terpisah saat program dibangun.
+Bandingkan hasilnya dengan checksum yang kamu catat di tempat terpisah saat program dibangun
+(scripts\build.ps1 mencetaknya). Berkas SHA256.txt (hanya pada susunan lama dist\USB, di mana
+perintahnya .\bin\cm.exe) di flashdisk yang sama hanya mendeteksi berkas rusak, bukan berkas
+yang diganti orang lain. Flashdisk yang dibuat lewat "Install to a drive" tidak punya SHA256.txt;
+salinannya diperiksa byte demi byte saat dipasang, jadi sama persis dengan program yang
+memasangnya.

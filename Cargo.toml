@@ -1,6 +1,6 @@
 [package]
 name = "cm"
-version = "1.6.0"
+version = "2.0.0"
 edition = "2021"
 description = "Portable credential manager: password/PIN generator + encrypted vault"
 publish = false
@@ -21,7 +21,7 @@ publish = false
 # CP7: no new dependencies. The project is split into a library (src/lib.rs) and a binary
 #      (src/main.rs) so the integration tests in tests/ can call the vault; both are
 #      automatically named "cm" and need no [lib] or [[bin]] section.
-# CP7.1, CP7.2, CP8, CP9, CP9.1, CP10, CP11, CP12, CP13.1: no new dependencies (the fonts of CP10 and the icons of
+# CP7.1, CP7.2, CP8, CP9, CP9.1, CP10, CP11, CP12, CP13.1, CP13.2: no new dependencies (the fonts of CP10 and the icons of
 # CP11 are files embedded in the program, not libraries).
 [dependencies]
 arboard = { version = "3", default-features = false }

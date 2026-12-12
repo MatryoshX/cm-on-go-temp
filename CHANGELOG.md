@@ -1,0 +1,60 @@
+# Changelog
+
+Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masuk ke GitHub.
+Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
+`docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
+
+## 2.0.0 - CP13.2 - 2026-12-12
+- Pasang ke flashdisk dari aplikasi ("Install to a drive") atau `cm install E:`: menyalin `cm.exe` ke akar drive dan menulis `README.txt`, dibaca ulang dan dibandingkan byte demi byte; vault tidak ikut disalin; drive Windows ditolak.
+- Penutup batch CP8-CP13: README diringkas, `CHANGELOG.md` ditambahkan, panduan disesuaikan dengan tata letak `cm.exe` di akar flashdisk.
+
+## 1.6.0 - CP13.1 - 2026-12-10
+- `backup` dan `restore` (terminal dan halaman "Backup and restore") menggantikan `export` dan `import`; cadangan `.cmb` memakai master password saat dibuat, pemulihan mengganti seluruh vault dan menyimpan yang lama.
+
+## 1.5.0 - CP12 - 2026-12-09
+- Generator hiragana, katakana, dan 2136 kanji jōyō (pilihan, tidak ikut bawaan), dengan font kanji ter-embed.
+
+## 1.4.0 - CP11 - 2026-12-09
+- Field `service` pada entri, pengelompokan per layanan, dan ikon layanan ter-embed (tanpa jaringan).
+
+## 1.3.0 - CP10 - 2026-12-08
+- Tampilan: palet teal, tema Sistem/Terang/Gelap, font Noto ter-embed, sidebar, dialog, notifikasi, pintasan keyboard; batas tidak aktif bawaan 5 menit.
+
+## 1.2.1 - CP9.1 - 2026-12-08
+- Jendela yang ditutup diberitahukan ke server (bukan lagi heartbeat), jadi jendela yang diminimalkan tidak menghentikan program.
+
+## 1.2.0 - CP9 - 2026-12-07
+- Aplikasi tanpa terminal: klik dua kali `cm.exe` membuka jendela; satu vault hanya dipakai satu program (kunci instans).
+
+## 1.1.0 - CP8 - 2026-12-06
+- Format vault versi 2 (kunci data acak dibungkus kunci turunan master password); vault versi 1 dibuka dan di-upgrade otomatis dengan salinan `vault.cmv.v1`.
+
+## 1.0.2 - CP7.2 - 2026-12-05
+- Penyeragaman bahasa skrip `.ps1` (nama dan komentar Inggris, pesan Indonesia).
+
+## 1.0.1 - CP7.1 - 2026-12-04
+- Penyeragaman bahasa kode (nama, komentar, tes, dan teks program menjadi Inggris).
+
+## 1.0.0 - CP7 - 2026-12-01
+- Rilis pertama: tes integrasi, panduan harian, cadangan dan pemulihan, prosedur flashdisk hilang.
+
+## 0.6.0 - CP6 - 2026-12-01
+- Pengerasan: auto-lock, clipboard dibersihkan otomatis, password tampil sementara, QR code, jeda setelah password salah.
+
+## 0.5.0 - CP5 - 2026-11-29
+- UI web lokal (`cm ui`) dengan pemeriksaan Host, Origin, dan token sesi.
+
+## 0.4.0 - CP4 - 2026-11-28
+- Build portabel untuk flashdisk (`scripts/build.ps1`); lokasi vault mengikuti lokasi `cm.exe`.
+
+## 0.3.0 - CP3 - 2026-11-27
+- Kelola kredensial lewat terminal: `add`, `list`, `show`, `search`, `edit`, `delete`, `passwd`.
+
+## 0.2.1 - CP2.1 - 2026-11-27
+- Kode CP2 dirapikan; tes dipisah ke `tests.rs`.
+
+## 0.2.0 - CP2 - 2026-11-26
+- Vault terenkripsi (Argon2id + XChaCha20-Poly1305), parameter Argon2id diukur di komputer pemilik.
+
+## 0.1.0 - CP1 - 2026-11-26
+- Generator password dan PIN.

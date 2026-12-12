@@ -557,3 +557,25 @@ fn restore_replaces_a_locked_vault_only_when_there_is_none() {
     assert_eq!(call(&mut session, "/api/entries", json!({})).status, 200);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn install_needs_an_open_vault() {
+    let (mut session, dir) = locked_session("api-install-locked");
+    let body = json!({ "target": dir.display().to_string() });
+    assert_eq!(call(&mut session, "/api/install", body).status, 401);
+    // Nothing was written to the target.
+    assert!(!dir.join("cm.exe").exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn install_rejects_a_missing_folder_and_an_empty_target() {
+    let (mut session, dir) = unlocked_session("api-install-bad-target");
+
+    for target in [dir.join("missing").display().to_string(), String::new()] {
+        let reply = call(&mut session, "/api/install", json!({ "target": target }));
+        assert_eq!(reply.status, 400, "{target:?}: {}", reply.body);
+    }
+    assert_eq!(call(&mut session, "/api/install", json!({})).status, 400);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

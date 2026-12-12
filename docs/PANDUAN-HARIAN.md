@@ -7,9 +7,14 @@ Catatan bahasa: panduan ini berbahasa Indonesia, tetapi teks yang ditampilkan pr
 teks bantuan `--help`, dan halaman web aplikasi) berbahasa Inggris. Kutipan pesan di bawah
 ditulis sebagaimana tampil di layar.
 
+Letak program: pada flashdisk yang dipasang lewat aplikasi (lihat "Memasang ke flashdisk lain"),
+`cm.exe` ada di akar flashdisk dan perintah di panduan ini ditulis `.\cm.exe`. Pada flashdisk
+susunan lama (isi `dist\USB\`), `cm.exe` ada di folder `bin\`: tulis `.\bin\cm.exe`. Keduanya
+memakai folder `vault\` yang sama di akar flashdisk.
+
 ## Dua cara memakai `cm`
 
-**1. Aplikasi (cara biasa).** Klik dua kali `bin\cm.exe` di flashdisk. Jendela hitam boleh
+**1. Aplikasi (cara biasa).** Klik dua kali `cm.exe` di flashdisk. Jendela hitam boleh
 berkedip sebentar, lalu jendela aplikasi terbuka (Edge atau Brave dalam mode aplikasi, tanpa tab
 dan bilah alamat; bila keduanya tidak ada, halaman terbuka sebagai tab di browser bawaan).
 
@@ -21,7 +26,7 @@ dan bilah alamat; bila keduanya tidak ada, halaman terbuka sebagai tab di browse
 - Selesai? Klik **Lock and quit**. Menutup jendela dengan tombol X juga menghentikan program
   sekitar 5 detik kemudian, dan program mengunci sendiri setelah 5 menit tanpa aktivitas
   (membaca entri tanpa mengklik apa pun juga dihitung tidak aktif; atur dengan
-  `.\bin\cm.exe ui --idle-minutes N`, 1 sampai 120).
+  `.\cm.exe ui --idle-minutes N`, 1 sampai 120).
 - Tampilan: menu **Theme** di sidebar memilih System (mengikuti Windows), Light, atau Dark; pilihan
   disimpan di `vault\vault.cmv.settings` (berkas kecil yang tidak rahasia, boleh ikut disalin).
   Pintasan keyboard di luar kolom ketik: `/` cari, `n` tambah, `g` generator, `c` salin password
@@ -33,35 +38,58 @@ dan bilah alamat; bila keduanya tidak ada, halaman terbuka sebagai tab di browse
   tidak saling menimpa perubahan.
 
 **2. Terminal (perintah).** Di File Explorer buka folder flashdisk, klik bilah alamat, ketik
-`powershell`, lalu Enter. Semua perintah di bawah dijalankan dari folder itu (awalan `.\bin\`).
-`.\bin\cm.exe --help` menampilkan semua perintah; `cm.exe` tanpa argumen membuka aplikasi.
+`powershell`, lalu Enter. Semua perintah di bawah dijalankan dari folder itu .
+`.\cm.exe --help` menampilkan semua perintah; `cm.exe` tanpa argumen membuka aplikasi.
 
 Vault juga bisa dibuat dari terminal dengan `cm.exe` yang ada di flashdisk (bukan build percobaan):
 
 ```powershell
-.\bin\cm.exe init
+.\cm.exe init
 ```
+
+## Memasang ke flashdisk lain
+
+Di aplikasi: **Install to a drive** di sidebar, ketik huruf drive tujuan (misalnya `E:`), klik
+**Install...** lalu **Install**. Dari terminal: `.\cm.exe install E:`.
+
+- Yang disalin hanya `cm.exe` dan `README.txt`, ke akar flashdisk. Vault TIDAK ikut dan folder
+  `vault\` di tujuan tidak disentuh. Untuk membawa isinya, buat cadangan lalu pulihkan di
+  flashdisk baru (`BACKUP-PEMULIHAN.md`, bagian 4).
+- Setelah disalin, berkas dibaca ulang dari flashdisk dan dibandingkan byte demi byte dengan
+  program yang memasangnya. Penyalinan lewat berkas sementara, jadi flashdisk yang penuh atau
+  tercabut tidak meninggalkan `cm.exe` setengah jadi, dan `cm.exe` lama tetap utuh sampai yang
+  baru terbukti benar.
+- Flashdisk yang sudah berisi `cm.exe` diperbarui (diganti). Itu gagal bila `cm.exe` di sana
+  sedang berjalan: tutup dulu.
+- Drive yang berisi Windows (biasanya `C:`) ditolak. Tidak ada pemeriksaan ruang kosong di
+  depan, karena Rust standar tidak menyediakannya tanpa `unsafe` atau dependensi baru; flashdisk
+  penuh ketahuan saat menulis, dan tidak merusak apa pun.
+- Bila tujuan adalah folder (bukan akar drive), `cm.exe` di sana mencari vault di folder
+  induknya. Laporan pemasangan menyebut vault yang akan dipakai; periksa itu sebelum membuka.
+- Berkas `bin\cm.exe` dari susunan lama dibiarkan; hapus sendiri bila sudah tidak dipakai.
+- Tidak ada `SHA256.txt` di flashdisk hasil pemasangan. Catat checksum yang dicetak `build.ps1`
+  di tempat terpisah (cara mencocokkannya ada di `README.txt` flashdisk).
 
 ## Pekerjaan sehari-hari lewat terminal
 
 | Keperluan | Perintah |
 |---|---|
-| Tambah entri dengan password acak | `.\bin\cm.exe add bank --username budi --url https://bank.contoh --generate` |
-| Tambah entri dengan password yang kamu ketik | `.\bin\cm.exe add email --username budi@contoh.com` |
-| Tambah entri untuk sebuah layanan | `.\bin\cm.exe add kerja --service GitHub --generate` |
-| Lihat daftar (tanpa password) | `.\bin\cm.exe list` |
-| Lihat entri satu layanan | `.\bin\cm.exe list --service GitHub` |
-| Ubah atau hapus layanan sebuah entri | `.\bin\cm.exe edit kerja --service Gmail` (`--service=` tanpa nilai menghapusnya; jangan tulis `--service ""`, PowerShell membuang argumen kosong) |
-| Cari | `.\bin\cm.exe search bank` |
-| Salin password ke clipboard (dibersihkan 20 detik) | `.\bin\cm.exe show bank --copy` |
-| Lihat password 15 detik | `.\bin\cm.exe show bank --reveal` |
-| Pindah ke HP lewat kamera | `.\bin\cm.exe show bank --qr` |
-| Ketik manual di HP | `.\bin\cm.exe show bank --reveal --group 4` |
-| Password baru yang mudah diketik | `.\bin\cm.exe gen --length 16 --group 4 --no-ambiguous` |
-| Password dengan kanji dan kana | `.\bin\cm.exe gen --length 12 --no-lower --no-upper --no-digits --no-symbols --kanji` |
-| Aplikasi dari terminal | `.\bin\cm.exe ui` |
-| Aplikasi dengan profil browser kosong | `.\bin\cm.exe ui --clean-profile` |
-| Ganti master password | `.\bin\cm.exe passwd` |
+| Tambah entri dengan password acak | `.\cm.exe add bank --username budi --url https://bank.contoh --generate` |
+| Tambah entri dengan password yang kamu ketik | `.\cm.exe add email --username budi@contoh.com` |
+| Tambah entri untuk sebuah layanan | `.\cm.exe add kerja --service GitHub --generate` |
+| Lihat daftar (tanpa password) | `.\cm.exe list` |
+| Lihat entri satu layanan | `.\cm.exe list --service GitHub` |
+| Ubah atau hapus layanan sebuah entri | `.\cm.exe edit kerja --service Gmail` (`--service=` tanpa nilai menghapusnya; jangan tulis `--service ""`, PowerShell membuang argumen kosong) |
+| Cari | `.\cm.exe search bank` |
+| Salin password ke clipboard (dibersihkan 20 detik) | `.\cm.exe show bank --copy` |
+| Lihat password 15 detik | `.\cm.exe show bank --reveal` |
+| Pindah ke HP lewat kamera | `.\cm.exe show bank --qr` |
+| Ketik manual di HP | `.\cm.exe show bank --reveal --group 4` |
+| Password baru yang mudah diketik | `.\cm.exe gen --length 16 --group 4 --no-ambiguous` |
+| Password dengan kanji dan kana | `.\cm.exe gen --length 12 --no-lower --no-upper --no-digits --no-symbols --kanji` |
+| Aplikasi dari terminal | `.\cm.exe ui` |
+| Aplikasi dengan profil browser kosong | `.\cm.exe ui --clean-profile` |
+| Ganti master password | `.\cm.exe passwd` |
 
 Isian **layanan** bersifat opsional. Entri yang layanannya sama (huruf besar/kecil diabaikan) muncul
 dalam satu baris grup di aplikasi, yang bisa dibuka dan ditutup dengan satu klik; grup terbuka
@@ -113,7 +141,7 @@ tetap bisa dipakai.
 - **Jendela aplikasi adalah jendela browser.** Data halaman ada di proses browser, dan string
   JavaScript di sana tidak bisa ditimpa nol. Ekstensi browsermu (misalnya pengelola password
   atau ekstensi yang membaca isi halaman) bisa ikut berjalan di jendela itu, karena jendela
-  memakai profil browsermu. Untuk jendela tanpa ekstensi, jalankan `.\bin\cm.exe ui --clean-profile`
+  memakai profil browsermu. Untuk jendela tanpa ekstensi, jalankan `.\cm.exe ui --clean-profile`
   (profil sementara yang kosong, dihapus setelah selesai; butuh Edge atau Brave). Folder
   `cm-profile-*` di `%TEMP%` yang tertinggal aman dihapus.
 - **Browser yang dimatikan paksa.** Menutup jendela dengan X memberi tahu program, yang berhenti

@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const PANELS = ["detail", "form", "generator", "passwd", "backup"];
+const PANELS = ["detail", "form", "generator", "passwd", "backup", "install"];
 const MASK = "********";
 const REVEAL_MS = 15000; // a password stays visible at most this long, then hides itself
 const QR_MS = 30000; // the QR stays visible at most this long
@@ -9,7 +9,7 @@ const QUIET = 4; // QR quiet zone (in modules)
 const TOAST_MS = 5000; // a notice stays this long; an error stays twice as long
 const MAX_TOASTS = 3;
 const SVG_NS = "http://www.w3.org/2000/svg";
-const NAV = { generator: "btn-gen", passwd: "btn-passwd", backup: "btn-backup" }; // the other panels belong to "Entries"
+const NAV = { generator: "btn-gen", passwd: "btn-passwd", backup: "btn-backup", install: "btn-install" }; // the other panels belong to "Entries"
 
 // Secret fields are text inputs masked by CSS (-webkit-text-security), not type="password":
 // browsers only offer to save a password from a field of type password. A browser cannot be
@@ -214,7 +214,8 @@ function showPanel(id) {
   $("g-result").textContent = "";
   $("g-info").textContent = "";
   $("g-copy").hidden = true;
-  for (const field of ["p-current", "p-new", "p-repeat", "b-password", "b-file"]) $(field).value = "";
+  for (const field of ["p-current", "p-new", "p-repeat", "b-password", "b-file", "i-target"]) $(field).value = "";
+  $("i-result").textContent = "";
   const current = NAV[id] || "nav-entries";
   for (const button of document.querySelectorAll("#sidebar .nav")) {
     if (button.id === current) button.setAttribute("aria-current", "page");
@@ -414,6 +415,7 @@ $("btn-add").addEventListener("click", () => openForm(false));
 $("btn-gen").addEventListener("click", () => showPanel("generator"));
 $("btn-passwd").addEventListener("click", () => showPanel("passwd"));
 $("btn-backup").addEventListener("click", () => showPanel("backup"));
+$("btn-install").addEventListener("click", () => showPanel("install"));
 $("p-cancel").addEventListener("click", () => showPanel(null));
 
 $("passwd").addEventListener("submit", (ev) => {
@@ -504,6 +506,39 @@ $("b-restore-form").addEventListener("submit", (ev) => {
       "Replace vault",
     );
     if (sure) await restoreFrom("b-file", "b-password");
+  });
+});
+
+// What the installation did, one sentence per line; the server has already checked the copy.
+function installSummary(r) {
+  const lines = [
+    "Installed and checked: " + r.program + " (" + r.kilobytes + " KB). The copy on the drive was read back and is identical to this program" +
+      (r.replaced ? "; an older copy was replaced." : "."),
+    r.vault_found
+      ? "That copy uses the vault at " + r.vault + ", which was found and left untouched."
+      : "That copy uses the vault at " + r.vault + ", which does not exist yet. Open the program there to create a vault or restore a backup.",
+  ];
+  if (r.old_copy) lines.push("A program in the bin folder of that drive was left alone; delete it when you no longer need it.");
+  return lines.join("\n");
+}
+
+$("i-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  guarded(async () => {
+    const target = $("i-target").value;
+    const sure = await ask(
+      "Install to " + target.trim() + "?",
+      "cm.exe and README.txt are copied there; files with those names are replaced. Your vault is not copied or changed.",
+      "Install",
+    );
+    if (!sure) return;
+    $("i-result").textContent = "";
+    $("i-button").disabled = true;
+    try {
+      $("i-result").textContent = installSummary(await api("/api/install", { target }));
+    } finally {
+      $("i-button").disabled = false;
+    }
   });
 });
 

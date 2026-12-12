@@ -178,3 +178,61 @@ fn commands_that_save_are_refused_while_the_vault_is_locked() {
         assert_rejected(&args, "already open");
     }
 }
+
+/// `cm install`, with the drive that "holds Windows" set to one the test folder is not on (the
+/// test folder is in TEMP, which is on the system drive in Windows).
+fn install(target: &std::path::Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_cm"))
+        .args(["install", "--yes"])
+        .arg(target)
+        .env("SystemDrive", "Q:")
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn install_copies_the_program_and_never_touches_the_vault() {
+    let scratch = Scratch::new("cli-install");
+    let usb = scratch.path("usb");
+    fs::create_dir(&usb).unwrap();
+    // The program in a subfolder uses the vault of the folder above it.
+    let vault = scratch.path("vault").join("vault.cmv");
+    fs::create_dir_all(vault.parent().unwrap()).unwrap();
+    fs::write(&vault, b"vault bytes").unwrap();
+
+    let out = install(&usb);
+
+    let stdout = text(&out.stdout);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(stdout.contains("Installed and checked"), "{stdout}");
+    assert!(stdout.contains("found and left untouched"), "{stdout}");
+    assert_eq!(
+        fs::read(usb.join("cm.exe")).unwrap(),
+        fs::read(env!("CARGO_BIN_EXE_cm")).unwrap()
+    );
+    assert!(usb.join("README.txt").is_file());
+    assert_eq!(fs::read(&vault).unwrap(), b"vault bytes");
+}
+
+#[test]
+fn install_to_a_missing_folder_is_rejected_without_writing() {
+    let scratch = Scratch::new("cli-install-missing");
+
+    let out = install(&scratch.path("missing"));
+
+    assert!(!out.status.success());
+    assert!(text(&out.stderr).contains("does not exist"));
+    assert!(!scratch.path("missing").exists());
+}
+
+#[test]
+fn install_to_the_system_drive_is_rejected() {
+    let out = Command::new(env!("CARGO_BIN_EXE_cm"))
+        .args(["install", "--yes", r"C:\"])
+        .env("SystemDrive", "C:")
+        .output()
+        .unwrap();
+
+    assert!(!out.status.success());
+    assert!(text(&out.stderr).contains("holds Windows"));
+}

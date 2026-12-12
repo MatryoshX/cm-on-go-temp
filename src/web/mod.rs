@@ -14,6 +14,7 @@
 // - CP11: so are the service icons (`/icons.json`).
 // - CP13.1: `/api/backup` and `/api/restore` carry a backup file as base64 inside JSON; the page
 //   saves and opens the file with the browser's own file dialogs.
+// - CP13.2: `/api/install` copies the program to a drive the person names (see install.rs).
 //
 // Rust concepts that appear here: `include_str!` (inserts a file's contents at compile time),
 // iterators (`incoming_requests`), `Option`/`let ... else` for early rejection, and `&mut` for

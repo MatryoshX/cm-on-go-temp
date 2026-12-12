@@ -4,7 +4,9 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP13.1, versi 1.6.0** (generator password/PIN, vault terenkripsi, pengelolaan credential lewat CLI, build portabel untuk USB, UI web lokal, pengerasan: auto-lock, auto-clear clipboard, password tampil sementara, QR code, cadangan dan pemulihan terenkripsi, jeda setelah password salah). CP7.1 dan CP7.2 menyeragamkan penamaan dan bahasa kode dan skrip (lihat "Konvensi bahasa" di bawah). CP8 mengganti format vault ke versi 2: data dienkripsi dengan kunci data acak yang dibungkus kunci turunan master password, sehingga menyimpan tidak lagi menunggu Argon2id dan UI tidak menahan master password. Vault versi 1 tetap terbuka dan di-upgrade otomatis pada penyimpanan pertama (salinan aslinya disimpan sebagai `vault.cmv.v1`). CP9 menjadikan `cm.exe` aplikasi biasa: klik dua kali membuka jendela tanpa terminal, vault baru dibuat dari halaman, menutup jendela menghentikan program, dan satu vault hanya dipakai satu program pada satu waktu (file kunci). CP9.1 memperbaiki deteksi jendela yang ditutup: halaman memberi tahu server saat ditutup (bukan lagi sinyal berkala yang mati bila jendela diminimalkan lama), dan batas tidak aktif bawaan menjadi 2 menit. CP10 memoles tampilan (palet teal, tema Sistem/Terang/Gelap yang diingat, font Noto ter-embed, sidebar, dialog dan notifikasi, pintasan keyboard) dan menaikkan batas tidak aktif bawaan menjadi 5 menit. CP11 menambah field `service` (opsional) pada entri: entri satu layanan tampil dalam satu baris grup yang bisa dibuka-tutup, dengan ikon layanan yang ter-embed (tanpa jaringan) atau kotak huruf bila tidak ada ikonnya; `add --service`, `edit --service`, dan `list --service` tersedia di terminal. Vault lama tetap terbuka tanpa migrasi. CP12 menambah karakter Jepang di generator, bersifat pilihan (tidak ikut kecuali dicentang atau diminta): hiragana, katakana, dan 2136 kanji jōyō, di terminal (`gen --hiragana --katakana --kanji`) dan di halaman Generator; font kanji ikut ter-embed sehingga tampil seragam tanpa jaringan. CP13.1 mengganti `export` dan `import` dengan `backup` dan `restore`, di terminal dan di halaman "Backup and restore": cadangan (`.cmb`) disimpan dan dipilih lewat jendela Save/Open bawaan browser, dibuka dengan master password saat cadangan dibuat, dan pemulihan mengganti seluruh vault (vault yang digantikan disimpan sebagai `vault.cmv.before-restore-...`); di drive baru tanpa vault, layar awal menawarkan pemulihan.
+**Status saat ini: CP13.2, versi 2.0.0** (batch CP8-CP13 selesai; verifikasi CP13.2 oleh pemilik menunggu).
+Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 2, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
+Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md` dan `docs/ROADMAP-V2.md`.
 
 ## Konvensi bahasa
 
@@ -21,6 +23,7 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 
 | File | Isi |
 |---|---|
+| `CHANGELOG.md` | Riwayat per versi, satu sampai tiga baris |
 | `docs/ROADMAP.md` | Roadmap lengkap CP0-CP7, keputusan terkunci, aturan keamanan dan aturan kerja |
 | `docs/ROADMAP-V2.md` | Roadmap lanjutan setelah v1.0.0 (CP7.1, CP7.2, CP8 dan seterusnya), pelacak status baru |
 | `docs/SETUP-WINDOWS.md` | Cara memasang Rust, Git, dan VSCode di Windows 11 |
@@ -44,6 +47,7 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `scripts/verify-cp11.ps1` | Skrip pengecekan CP11 (layanan dan ikon: tes, `--service` di terminal, ikon dan daftar di jendela; vault uji) |
 | `scripts/verify-cp12.ps1` | Skrip pengecekan CP12 (generator hiragana, katakana, kanji: tes, opsi `gen`, font kanji, jendela; vault uji) |
 | `scripts/verify-cp13-1.ps1` | Skrip pengecekan CP13.1 (cadangan dan pemulihan: tes, API server tanpa mengetik, CLI, dan jendela asli; vault uji) |
+| `scripts/verify-cp13-2.ps1` | Skrip pengecekan CP13.2 (perintah `install`, `/api/install`, halaman Install, menjalankan salinan di flashdisk; vault uji) |
 | `docs/PANDUAN-HARIAN.md` | Pemakaian sehari-hari dan batasan keamanan yang harus dipahami |
 | `docs/BACKUP-PEMULIHAN.md` | Cara membuat backup dan memulihkan vault |
 | `docs/FLASHDISK-HILANG.md` | Langkah bila flashdisk hilang |
@@ -109,11 +113,11 @@ Build portabel untuk flashdisk:
 powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
 ```
 
-Hasilnya di `dist\USB\` (`bin\cm.exe`, `README.txt`, `SHA256.txt`). Salin isinya ke flashdisk;
+Hasilnya di `dist\USB\` (`bin\cm.exe`, `README.txt`, `SHA256.txt`). Salin isinya ke flashdisk, atau pasang dari aplikasi (lihat CP13.2 di bawah);
 folder `vault\` dibuat otomatis saat vault pertama dibuat.
 
 Lokasi vault bawaan mengikuti lokasi `cm.exe`, bukan folder kerja: `<folder di atas bin>\vault\vault.cmv`
-(contoh: `E:\bin\cm.exe` memakai `E:\vault\vault.cmv`). `--vault PATH` tetap menggantikannya.
+(contoh: `E:\bin\cm.exe` dan `E:\cm.exe` sama-sama memakai `E:\vault\vault.cmv`). `--vault PATH` tetap menggantikannya.
 
 Saat mengembangkan lewat `cargo run`, vault bawaan jatuh di `target\vault\vault.cmv` dan ikut terhapus
 oleh `cargo clean`. Untuk vault uji, selalu pakai `--vault` ke folder TEMP; vault sungguhan dibuat
@@ -159,9 +163,9 @@ terpisah dari vault. Batasan keamanan tiap fitur dijelaskan di `APPLY.md` CP6.
 Aplikasi tanpa terminal. Di Windows, klik dua kali `cm.exe` (atau jalankan tanpa argumen):
 
 ```powershell
-.\bin\cm.exe                        # membuka aplikasi: jendela tanpa tab, tanpa jendela hitam yang tertinggal
-.\bin\cm.exe ui --clean-profile     # jendela dengan profil browser sementara yang kosong (tanpa ekstensimu)
-.\bin\cm.exe --help                 # daftar perintah (bantuan tidak lagi tampil bila tanpa argumen)
+.\cm.exe                            # membuka aplikasi: jendela tanpa tab, tanpa jendela hitam yang tertinggal
+.\cm.exe ui --clean-profile         # jendela dengan profil browser sementara yang kosong (tanpa ekstensimu)
+.\cm.exe --help                     # daftar perintah (bantuan tidak lagi tampil bila tanpa argumen)
 ```
 
 - Jendela adalah browser dalam mode aplikasi (`--app=`): Edge dulu, lalu Brave; bila keduanya tidak
@@ -176,6 +180,22 @@ Aplikasi tanpa terminal. Di Windows, klik dua kali `cm.exe` (atau jalankan tanpa
 - Satu vault, satu program: `cm ui` dan perintah yang menyimpan (`add`, `edit`, `delete`, `restore`,
   `passwd`) mengambil kunci `vault.cmv.lock`. Di Windows kunci itu dipegang sistem operasi dan lepas
   sendiri bila `cm` mati mendadak. Perintah yang hanya membaca tidak butuh kunci.
+
+## Pemakaian (CP13.2)
+
+Memasang `cm` ke flashdisk dari program yang sedang berjalan, tanpa menyalin `dist\USB\` lewat Explorer:
+
+```powershell
+.\cm.exe install E:          # salin cm.exe dan README.txt ke akar flashdisk E: (menanyakan yes)
+.\cm.exe install E: --yes    # tanpa pertanyaan
+```
+
+Di aplikasi: **Install to a drive** di sidebar. Tujuan diketik (huruf drive atau folder; `E`, `E:`, dan `E:\` berarti drive itu).
+
+- Setelah disalin, berkas dibaca ulang dan dibandingkan byte demi byte; penyalinan lewat berkas sementara sehingga `cm.exe` lama tidak rusak bila penulisan gagal.
+- Vault tidak disalin dan folder `vault\` di tujuan tidak disentuh; untuk membawa isinya pakai cadangan dan pemulihan (CP13.1).
+- Drive yang berisi Windows (`%SystemDrive%`) ditolak. Tidak ada pemeriksaan ruang kosong di depan (butuh `unsafe` atau dependensi baru; flashdisk penuh ketahuan saat menulis).
+- Tujuan berupa subfolder memakai vault di folder induknya (aturan `location.rs`); hasil pemasangan menyebut vault yang akan dipakai.
 
 ## Format vault (CP8)
 

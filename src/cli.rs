@@ -15,6 +15,7 @@
 // CP10: the default idle limit of `cm ui` is 5 minutes (it was 2 in CP9.1).
 // CP11: entries have an optional service (`add --service`, `edit --service`, `list --service`).
 // CP13.1: `backup` and `restore` replace `export` and `import` (see vault/backup.rs).
+// CP13.2: `install` copies the program to a USB drive (see install.rs).
 //
 // Rust concepts that appear here:
 // - `#[derive(...)]` : asks Rust to generate code automatically (here for reading arguments).
@@ -27,6 +28,7 @@
 use crate::clipboard::Clipboard;
 use crate::clock;
 use crate::generator::{self, Config};
+use crate::install::{self, Installed};
 use crate::instance_lock::InstanceLock;
 use crate::location;
 use crate::qr;
@@ -98,6 +100,8 @@ enum Command {
     Backup(BackupArgs),
     /// Replace the whole vault with a backup (the vault it replaces is kept)
     Restore(RestoreArgs),
+    /// Copy this program to a USB drive (or folder); the vault is not copied
+    Install(InstallArgs),
 }
 
 #[derive(Args)]
@@ -181,6 +185,15 @@ struct BackupArgs {
 struct RestoreArgs {
     /// The backup file made by `cm backup` or the Backup page
     file: PathBuf,
+    /// Skip the confirmation question
+    #[arg(short, long)]
+    yes: bool,
+}
+
+#[derive(Args)]
+struct InstallArgs {
+    /// Drive letter such as E: (or a folder) to install to; a drive that holds Windows is refused
+    target: String,
     /// Skip the confirmation question
     #[arg(short, long)]
     yes: bool,
@@ -325,6 +338,8 @@ fn run_command(cli: Cli) -> Result<(), String> {
         Command::Ui(args) => vault.and_then(|path| run_ui(path, &args)),
         Command::Backup(args) => vault.and_then(|path| run_backup(&path, &args)),
         Command::Restore(args) => vault.and_then(|path| run_restore(&path, &args)),
+        // The vault is neither opened nor copied, so its location does not matter here.
+        Command::Install(args) => run_install(&args),
     }
 }
 
@@ -857,6 +872,45 @@ fn run_restore(vault_path: &Path, args: &RestoreArgs) -> Result<(), String> {
         println!("The vault it replaced is kept as {}.", kept.display());
     }
     Ok(())
+}
+
+fn run_install(args: &InstallArgs) -> Result<(), String> {
+    let target = install::normalize_target(&args.target);
+    let question = format!(
+        "Copy cm.exe and README.txt to {}? Files with those names there are replaced; the vault is not touched.",
+        target.display()
+    );
+    if !args.yes && !confirm(&question)? {
+        return Err("cancelled; nothing was copied".to_string());
+    }
+    let done = install::install_running(&target).map_err(|e| e.to_string())?;
+    print_installed(&done);
+    Ok(())
+}
+
+fn print_installed(done: &Installed) {
+    let program = install::display_path(&done.program);
+    let replaced = if done.replaced {
+        "; an older copy was replaced"
+    } else {
+        ""
+    };
+    println!(
+        "Installed and checked: {program} ({} KB, read back and identical to this program{replaced}).",
+        done.kilobytes
+    );
+    println!("README.txt was written beside it.");
+    let vault = install::display_path(&done.vault);
+    if done.vault_found {
+        println!("That copy uses the vault at {vault}, which was found and left untouched.");
+    } else {
+        println!(
+            "That copy uses the vault at {vault}, which does not exist yet: open the program there to create one or restore a backup."
+        );
+    }
+    if done.old_copy {
+        println!("A program in the bin folder of that drive was left alone; delete it when you no longer need it.");
+    }
 }
 
 #[cfg(test)]

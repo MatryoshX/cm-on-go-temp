@@ -17,6 +17,7 @@ use crate::base64;
 use crate::clipboard::Clipboard;
 use crate::clock;
 use crate::generator::{self, Config};
+use crate::install::{self, InstallError};
 use crate::qr;
 use crate::settings::{self, Theme};
 use crate::vault::{self, Changes, Entry, Vault, VaultData, VaultError, MIN_MASTER_PASSWORD_CHARS};
@@ -64,6 +65,20 @@ impl From<VaultError> for ApiError {
             VaultError::InvalidEntry(_) | VaultError::NotABackup => 400,
             VaultError::TooManyAttempts(_) => 429,
             _ => 500,
+        };
+        Self {
+            status,
+            message: e.to_string(),
+        }
+    }
+}
+
+/// A request that cannot be carried out is a mistake in the request; a failing drive is not.
+impl From<InstallError> for ApiError {
+    fn from(e: InstallError) -> Self {
+        let status = match e {
+            InstallError::Rejected(_) => 400,
+            InstallError::Failed(_) => 500,
         };
         Self {
             status,
@@ -157,6 +172,12 @@ struct PasswdRequest {
 struct RestoreRequest {
     file: String,
     password: String,
+}
+
+/// The drive letter (for example `E:`) or folder to install the program to.
+#[derive(Deserialize)]
+struct InstallRequest {
+    target: String,
 }
 
 #[derive(Deserialize)]
@@ -269,6 +290,7 @@ impl Session {
             "/api/passwd" => self.change_password(parse(body)?),
             "/api/backup" => self.backup(),
             "/api/restore" => self.restore(parse(body)?),
+            "/api/install" => self.install(parse(body)?),
             "/api/add" => {
                 let request: AddRequest = parse(body)?;
                 self.modify(|data| add_entry(data, request))
@@ -411,6 +433,21 @@ impl Session {
             "count": count,
             "idle_seconds": self.idle.as_secs(),
             "kept": kept.map(|path| path.display().to_string()),
+        }))
+    }
+
+    /// Copies the running program to a drive. It writes files outside the vault folder, so like
+    /// the other actions it needs an open session; the vault itself is not touched.
+    fn install(&self, request: InstallRequest) -> Result<Value, ApiError> {
+        self.open()?;
+        let done = install::install_running(&install::normalize_target(&request.target))?;
+        Ok(json!({
+            "program": install::display_path(&done.program),
+            "replaced": done.replaced,
+            "kilobytes": done.kilobytes,
+            "vault": install::display_path(&done.vault),
+            "vault_found": done.vault_found,
+            "old_copy": done.old_copy,
         }))
     }
 

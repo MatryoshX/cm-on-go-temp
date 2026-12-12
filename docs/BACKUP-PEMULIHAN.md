@@ -27,7 +27,7 @@ terenkripsi dengan master password yang berlaku **saat salinan dibuat**.
 **Save backup...** dan pilih sendiri tempat menyimpannya (misalnya drive lain). Dari terminal:
 
 ```powershell
-.\bin\cm.exe backup D:\cadangan\2026-12-01.cmb
+.\cm.exe backup D:\cadangan\2026-12-01.cmb
 ```
 
 Cadangan dibuka dengan master password yang berlaku **saat cadangan dibuat**; mengganti
@@ -41,7 +41,7 @@ Rutinitas yang disarankan: salinan A setiap selesai mengubah entri penting, dan 
 periksa bahwa salinanmu masih bisa dibuka:
 
 ```powershell
-.\bin\cm.exe --vault D:\cadangan\vault\vault.cmv check
+.\cm.exe --vault D:\cadangan\vault\vault.cmv check
 ```
 
 ## Pemulihan
@@ -60,7 +60,7 @@ Copy-Item vault.cmv vault.cmv.rusak
 Copy-Item vault.cmv.bak vault.cmv -Force
 Remove-Item vault.cmv.fail -ErrorAction SilentlyContinue
 cd ..
-.\bin\cm.exe check
+.\cm.exe check
 ```
 
 Catatan:
@@ -78,10 +78,12 @@ Sisa `vault.cmv.tmp` boleh diabaikan atau dihapus; penyimpanan berikutnya menimp
 
 ### 3. Flashdisk rusak atau hilang
 
-1. Siapkan flashdisk baru dengan isi `dist\USB\` (`bin\cm.exe`, `README.txt`, `SHA256.txt`),
-   dari build yang checksumnya cocok dengan catatanmu.
+1. Siapkan flashdisk baru dari `cm.exe` yang kamu percaya (build yang checksumnya cocok dengan
+   catatanmu): buka **Install to a drive** dan ketik huruf flashdisk baru, atau jalankan
+   `.\cm.exe install E:` (lihat `PANDUAN-HARIAN.md`). Cara lama tetap bisa: salin isi `dist\USB\`
+   (`bin\cm.exe`, `README.txt`, `SHA256.txt`).
 2. Salin folder `vault\` dari backup terbaru ke flashdisk baru.
-3. `.\bin\cm.exe check`, lalu `list` untuk memastikan datanya.
+3. `.\cm.exe check` (susunan lama: `.\bin\cm.exe check`), lalu `list` untuk memastikan datanya.
 
 Untuk flashdisk yang **hilang** (bukan sekadar rusak), baca juga `FLASHDISK-HILANG.md`.
 
@@ -94,7 +96,7 @@ master password yang berlaku saat cadangan dibuat (itu yang diminta aplikasi).
   instead**, pilih berkas `.cmb`, isi master password cadangan, klik **Restore vault**.
 - **Vault yang sudah ada:** buka vault, klik **Backup and restore**, pilih berkas `.cmb` dan isi
   passwordnya, klik **Restore...** lalu **Replace vault**.
-- **Dari terminal:** `.\bin\cm.exe restore D:\cadangan\2026-12-01.cmb` (menanyakan password
+- **Dari terminal:** `.\cm.exe restore D:\cadangan\2026-12-01.cmb` (menanyakan password
   cadangan dan konfirmasi `yes`).
 
 Vault yang digantikan tidak dibuang: ia disimpan di sebelahnya sebagai
