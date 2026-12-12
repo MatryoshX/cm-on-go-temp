@@ -127,7 +127,7 @@ Ukuran adalah perkiraan baris efektif di luar tes dan dokumen; diukur ulang di a
 | CP13.1 | 1.6.0 | `backup` dan `restore` dari aplikasi dan CLI (menggantikan `export`/`import`) | cadangan dari aplikasi dapat dipulihkan (vault yang ada dan drive baru), vault yang digantikan tersimpan | sekitar 350 |
 | CP13.2 | 2.0.0 | Pasang ke flashdisk dari aplikasi, dokumen akhir batch | pemasangan ke drive lain berjalan dan terverifikasi | sekitar 300 |
 
-### CP14 (opsional, versi 2.1.0 bila dikerjakan) - jendela WebView
+### CP14 (opsional, versi 2.1.0 bila dikerjakan) - jendela WebView (DITUNDA, lihat ROADMAP-V3 bagian 7)
 
 Menggantikan modul `shell`: halaman dimuat langsung di jendela program dengan mesin browser
 tertanam (WebView2 bawaan Windows 11), tanpa server HTTP dan tanpa port, tanpa tab, ekstensi, atau
@@ -142,8 +142,8 @@ turunannya) setelah melihat daftar lengkap dan ukuran `cm.exe` hasil ukur. Krite
 - cara menangani komputer tanpa runtime WebView2 (Windows 10) sudah diputuskan;
 - uji di Windows pemilik lulus (kode jendela tidak bisa diuji di sandbox).
 
-Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan rilis publik
-(bagian 1).
+Setelah CP13: fase berikutnya ada di `docs/ROADMAP-V3.md` (CP14-CP19), lalu backlog bagian 7 dan
+gerbang kesiapan rilis publik (bagian 1).
 
 ## 7. Pelacak status
 
@@ -158,8 +158,8 @@ Setelah CP13 (dan CP14 bila dikerjakan): backlog bagian 7 dan gerbang kesiapan r
 | CP11 | Selesai (diverifikasi pemilik di Windows 11) | cp11 | 2026-12-09 |
 | CP12 | Selesai (diverifikasi pemilik di Windows 11) | cp12 | 2026-12-09 |
 | CP13.1 | Selesai (diverifikasi pemilik di Windows 11) | cp13.1 | 2026-12-10 |
-| CP13.2 | Dikerjakan (menunggu verifikasi pemilik di Windows 11) | cp13.2 | - |
-| CP14 | Opsional (menunggu keputusan setelah CP13) | - | - |
+| CP13.2 | Selesai (diverifikasi pemilik di Windows 11) | cp13.2 | 2026-12-12 |
+| CP14 (WebView) | Ditunda; nomor CP14 dipakai ROADMAP-V3 untuk hal lain, WebView menjadi "CP-W" tanpa nomor | - | - |
 
 Backlog setelah v2.0 (usulan, belum disetujui): riwayat password per entri, tempat sampah
 (penghapusan bisa dibatalkan), TOTP, impor CSV dari ekspor password browser, catatan aman dan
@@ -551,6 +551,10 @@ lewat internet karena melanggar aturan 4), opsi bahasa Indonesia untuk UI web da
   salinan di flashdisk), halaman "Install to a drive" di Edge/Brave (tidak ada browser di sandbox),
   dan seluruh `verify-cp13-2.ps1` (hanya diparse, belum dijalankan); itulah yang diverifikasi
   pemilik.
+- 2026-12-12, verifikasi CP13.2: hasil verifikasi pemilik di Windows 11 sesuai (verifikasi otomatis
+  semua `[OK]`, I1-I7 sesuai, tanpa peringatan antivirus/SmartScreen/Defender; pemasangan ke akar
+  flashdisk dicoba dan berhasil); commit `af5460a`, tag `cp13.2`. Pemilik menunda CP14 (WebView);
+  rencana berikutnya ada di `docs/ROADMAP-V3.md`. Commit dokumen ini bukan CP dan tidak diberi tag.
 
 ## 9. Pertimbangan masa depan: WebView vs native (tidak dijadwalkan)
 

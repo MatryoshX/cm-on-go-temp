@@ -1,0 +1,221 @@
+# Credential Manager - Roadmap V3 (setelah v2.0.0)
+
+Dikunci: 12 Desember 2026 | Pelacak status dan catatan perubahan CP14 dan seterusnya ada di bagian 8 dan 9
+
+Dokumen ini melanjutkan `docs/ROADMAP-V2.md` (CP7.1-CP13.2, selesai, v2.0.0). Aturan di
+`ROADMAP.md` bagian 5, 9, 10, 11 dan `ROADMAP-V2.md` bagian 4 (aturan tambahan 1-11) tetap
+berlaku, dengan tambahan di bagian 4 dokumen ini. Pelacak dan catatan perubahan untuk CP14 dan
+seterusnya dicatat DI SINI. Panduan kerja umum: `PROJECT-GUIDELINES.md` v1.1 (tingkat **Ketat**).
+
+## 1. Tujuan
+
+Merombak tampilan dan alur pemakaian aplikasi (v2.0.0 sudah lengkap fiturnya, tetapi tampilannya
+masih sederhana) tanpa mengubah model keamanannya: tiap menu tampil penuh, tampilan lebih padat
+dan modern, ikon menggantikan tombol teks, generator pindah ke form entri, ada penunjuk ikon
+untuk semua layanan, ada tempat menyimpan kunci rahasia 64 karakter, dan repo punya CI.
+
+Di luar cakupan fase ini: jendela WebView (CP14 lama di ROADMAP-V2, **ditunda** tanpa nomor, lihat
+bagian 7), TOTP, riwayat password, tempat sampah, impor CSV, bahasa Indonesia untuk UI.
+
+## 2. Status awal
+
+- v2.0.0 (CP13.2) selesai dan diverifikasi pemilik di Windows 11: verifikasi otomatis semua `[OK]`,
+  I1-I7 sesuai, tanpa peringatan antivirus/SmartScreen/Defender; pemasangan ke akar flashdisk
+  dicoba dan berhasil (flashdisk belum dipakai sungguhan karena proyek masih berjalan).
+- Isi repo yang relevan (dibaca dari commit `af5460a`): `src/web/assets/` = `index.html` (183 baris),
+  `app.js` (724), `style.css` (118), `icons.json` (90 ikon, 75 KB), 12 font woff2. Ikon layanan
+  dan kotak huruf sebagai cadangan **sudah ada** sejak CP11. Format vault versi 2; entri punya
+  `name`, `service`, `username`, `password`, `url`, `notes`. Belum ada `.github/` (CI).
+
+## 3. Pemetaan 15 permintaan ke CP
+
+| # | Permintaan | CP |
+|---|---|---|
+| 1 | Tiap menu tampil penuh | CP15 |
+| 2 | Opsi penempatan tombol Add dan search bar | CP15 (keputusan di awal CP, opsi di bagian 6) |
+| 3 | Nama tampilan "Credential Manager" | CP14 |
+| 4 | Generator pindah ke form entri, menu Generator dihapus | CP16 |
+| 5 | Tombol teks diganti ikon | CP18 |
+| 6 | Penjelasan di menu diringkas | CP19 |
+| 7 | `Kind` menjadi `Type` | CP16 |
+| 8 | Layout lebih compact | CP15 |
+| 9 | Hapus opsi Large text di entries | CP15 |
+| 10 | Ikon untuk semua layanan, solusi bila tidak ada | CP18 (data: CP17) |
+| 11 | Nama opsi kombinasi generator singkat dan konsisten, warna checkmark sesuai palet | CP16 |
+| 12 | UI lebih modern | CP15 (dasar), CP19 (penyelesaian) |
+| 13 | Animasi dan transisi | CP19 |
+| 14 | Kunci rahasia 64 karakter (bukan hasil generator) | CP17 |
+| 15 | CI GitHub sesuai guideline | CP14 |
+
+Tambahan dari penyusun (bagian 7) ditandai [Saran] dan boleh dibuang.
+
+## 4. Aturan tambahan
+
+1. Aturan keamanan tidak berubah. Tidak ada dependensi baru, tidak ada `unsafe`, tidak ada
+   koneksi keluar. Aset baru (ikon antarmuka, ikon layanan tambahan) ikut di dalam `cm.exe`,
+   dicatat asal, versi, lisensi, dan cara membuat ulangnya di `docs/ICONS.md`.
+2. Sisi browser tetap `textContent` dan DOM, tanpa `innerHTML`; CSP tidak dilonggarkan. Keadaan
+   tampilan diatur lewat kelas CSS, bukan atribut `style` di HTML. Ikon antarmuka digambar lewat
+   elemen SVG yang dibuat dengan DOM, bukan string HTML.
+3. Tombol berupa ikon wajib punya nama tertulis (`aria-label`) dan tooltip (`title`), bisa
+   difokuskan dengan keyboard, dan punya cincin fokus yang terlihat. Aksi yang merusak atau
+   tidak bisa dibatalkan (hapus, pulihkan) tetap memakai dialog konfirmasi bahasa biasa.
+4. Animasi hanya CSS, berdurasi 100-200 ms, dan dimatikan oleh `prefers-reduced-motion`.
+   Animasi tidak boleh menyembunyikan penundaan nyata: Argon2id sekitar 1 detik saat membuka
+   vault tidak dipercepat (itu pengaman, lihat ROADMAP.md CP4) dan ditampilkan jujur sebagai
+   indikator "sedang membuka".
+5. Kontras teks minimal 4,5:1 (sudah diuji di CP10) tetap diuji ulang setelah perubahan token.
+6. Perubahan format vault hanya di CP17, dengan versi baru, migrasi otomatis, dan fixture lama
+   (ROADMAP-V2 bagian 4 aturan 2 dan bagian 5).
+7. Selama fase ini verifikasi tetap memakai vault uji (ROADMAP-V2 aturan 11).
+8. Tiap CP yang mengubah tampilan memperbarui tangkapan layar yang dipakai pemilik sebagai bahan
+   uji (pemilik melaporkan per label, seperti CP10).
+9. Mulai fase ini tag rilis `vX.Y.Z` memakai tag beranotasi (`git tag -a`); tag `cpN` tetap ringan
+   (PROJECT-GUIDELINES bagian 5.1).
+
+## 5. Keputusan yang diminta di awal tiap CP
+
+Tidak dikunci sekarang; asisten menanyakannya di awal chat CP yang bersangkutan dengan
+rekomendasi.
+
+| CP | Keputusan | Rekomendasi |
+|---|---|---|
+| CP14 | Versi toolchain Rust di CI dan `rust-toolchain.toml`; lisensi repo; apakah repo memang publik | Kunci ke versi di komputer pemilik; lihat catatan bagian 7 |
+| CP15 | Penempatan Add dan search (bagian 6); sidebar bisa diciutkan ke rel ikon | Opsi A, sidebar bisa diciutkan |
+| CP16 | Opsi generator terakhir dipakai disimpan di berkas pengaturan atau tidak | Disimpan (bukan rahasia) |
+| CP17 | Cara menyimpan kolom baru: format v3 atau tetap v2 dengan kolom opsional | v3 (bagian 6.3) |
+| CP18 | Ikon layanan: berapa banyak ditambah, apakah pemilih ikon manual dibuat | Tambah sekitar 100-150, buat pemilih |
+| CP19 | Apakah ada pengaturan "kurangi animasi" di aplikasi selain mengikuti sistem | Hanya mengikuti sistem |
+
+## 6. Catatan desain
+
+### 6.1 Penempatan tombol Add dan search bar (permintaan 2)
+
+Karena tiap menu tampil penuh, search dan Add hanya ada di halaman Entries (tidak lagi tampil di
+menu lain seperti sekarang).
+
+| Opsi | Bentuk | Kelebihan | Kekurangan |
+|---|---|---|---|
+| **A** | Search melebar di atas daftar, tombol ikon `+` di ujung kanannya; pintasan `/` dan `n` | Paling dekat dengan sekarang, ringkas, mudah dijangkau | Tombol kecil bila hanya ikon |
+| B | Search di atas, tombol `+` mengambang di kanan bawah daftar | Gaya aplikasi mobile, besar dan jelas | Menutupi baris terakhir, kurang lazim di desktop |
+| C | Tombol "New entry" di sidebar (bawah logo); search di atas | Aksi utama selalu terlihat di semua menu | Sidebar yang diciutkan hanya menyisakan ikon |
+| D | Paleta perintah: `Ctrl+K` membuka kotak pencarian dan aksi di tengah layar; bilah atas hanya ikon kecil | Paling modern dan bersih | Aksi tersembunyi, tidak jelas bagi pemakai baru |
+
+Rekomendasi: **A**, dengan opsi D dipertimbangkan kelak. Form Add dan Edit tampil sebagai halaman
+penuh dengan panah kembali (bukan panel di samping), sesuai permintaan 1.
+
+### 6.2 Ikon untuk semua layanan (permintaan 10)
+
+Keadaan sekarang: 90 ikon Simple Icons dan kotak huruf bila tidak cocok. Tidak mungkin ada ikon
+"untuk semua layanan" tanpa mengambil dari internet (dilarang) atau mengemas ribuan ikon (ukuran).
+Solusi berlapis, semuanya tanpa jaringan:
+
+1. **Tambah cakupan:** sekitar 100-150 ikon lagi yang umum dipakai, ditambah tabel alias (mis.
+   `Twitter` menjadi `x`, `Google Mail` menjadi `gmail`). Perkiraan +100-150 KB.
+2. **Cocokkan lewat URL** bila nama layanan tidak cocok: `github.com` di kolom URL dipakai untuk
+   mencari ikon `github`. Tanpa perubahan format.
+3. **Pemilih ikon manual:** pemakai memilih dari ikon yang ada atau dari ikon umum (surel, bank,
+   game, belanja, kerja, kunci, jaringan, globe). Pilihan disimpan di kolom `icon` (CP17).
+4. **Kotak huruf yang lebih baik:** warna dasar ditentukan dari nama (stabil, dari palet), bukan
+   satu warna untuk semua.
+5. Tidak dikerjakan: unggah gambar sendiri. SVG buatan pengguna adalah jalur serangan (skrip dan
+   referensi eksternal) dan PNG menambah ukuran vault; ditolak kecuali ada alasan kuat.
+
+Catatan: Simple Icons tidak memuat beberapa merek besar (Microsoft, Amazon, LinkedIn, Slack,
+Adobe; lihat `docs/ICONS.md`). Untuk itu pilihan 3 dan 4 adalah jalan keluarnya.
+
+### 6.3 Kunci rahasia 64 karakter (permintaan 14)
+
+Dipakai antara lain untuk kunci cadangan terenkripsi WhatsApp (64 karakter heksadesimal). Kunci
+ini **dibuat oleh layanannya**, jadi bukan bagian generator; `cm` hanya menyimpannya.
+
+- Satu kolom opsional `secret_key` pada entri (bersama `password`; entri boleh punya salah satu
+  atau keduanya). Entri WhatsApp, misalnya: username = nomor telepon, `secret_key` = kunci 64
+  karakter.
+- Input: spasi dan tanda hubung dibuang saat menyimpan; batas panjang 256; tidak dipaksa 64 karakter
+  (layanan lain bisa berbeda), tetapi ada penghitung dan petunjuk bila bukan 64 karakter heksadesimal.
+  Tampilan dikelompokkan per 4 karakter untuk dibaca; yang disalin dan disimpan tanpa spasi.
+- Diperlakukan sama seperti password: tertutup secara bawaan, hanya diminta server saat dibuka atau
+  disalin, tidak ada di daftar dan tidak ikut pencarian, ditimpa nol di memori (`Zeroizing`), tidak
+  masuk log atau argumen perintah, disalin ke clipboard yang dibersihkan otomatis.
+- Format: **rekomendasi v3** (bukan kolom opsional di v2 seperti `service` di CP11). Alasan: program
+  v2 yang masih ada di flashdisk akan membuang kolom yang tidak dikenalnya saat menyimpan, dan kunci
+  yang hilang diam-diam lebih berbahaya daripada program lama yang menolak membuka. Dengan v3 program
+  lama menolak membuka (aturan yang sudah ada). Kolom `icon` ikut di v3 supaya perubahan format
+  hanya sekali. Biayanya: sekitar +100 baris efektif, fixture vault v2 baru, dan cadangan `.cmb`
+  dari v3 tidak bisa dibuka program lama.
+- Bila pemilik memilih tetap v2: konsekuensi di atas dicatat tertulis seperti keputusan CP11.
+
+### 6.4 Opsi generator di form entri (permintaan 4, 7, 11)
+
+- Di samping kolom password: ikon "acak" (isi cepat dengan pengaturan terakhir) dan ikon "atur"
+  yang membuka panel di tempat (Type, Length, opsi). Tidak ada lagi pindah menu.
+- Pilihan kombinasi menjadi chip yang bisa dinyalakan (bukan kotak centang): `a-z`, `A-Z`, `0-9`,
+  `!@#`, `ひらがな`, `カタカナ`, `漢字`, dan `Easy to type`. Penjelasan panjang ("no 0 O 1 l I,
+  groups of 4", "jōyō, 2136") pindah ke tooltip. Warna aktif memakai token palet. Minimal satu
+  chip harus aktif (sama seperti aturan generator sekarang).
+- `Kind` menjadi `Type` (Password / PIN).
+- [Saran] Bila API sudah mengembalikan entropi, tampilkan "~N bits" kecil di panel. Tanpa logika baru.
+- Pintasan `g` tidak lagi membuka menu; ia membuka form Add dengan panel generator terbuka.
+
+## 7. Pemetaan CP
+
+Ukuran = perkiraan baris efektif di luar tes, dokumen, skrip, data (HTML/CSS/JS ikut dihitung,
+yang berbentuk data tidak). Diukur ulang dan diumumkan di awal chat masing-masing; di atas sekitar
+600 diusulkan dipecah (aturan tambahan ROADMAP-V2 nomor 8).
+
+| CP | Versi | Isi | Selesai bila | Perkiraan |
+|---|---|---|---|---|
+| CP14 | 2.0.1 | **Dasar: CI dan nama tampilan.** `scripts/check.ps1` (format, lint, tes, versi dibanding `CHANGELOG.md`, cek git bersih) sebagai satu definisi "lulus"; `.github/workflows/ci.yml` (Windows, memanggil `check.ps1`); `rust-toolchain.toml`; nama tampilan "Credential Manager" di judul halaman, logo sidebar, dan ikon jendela/taskbar (favicon SVG tertanam; kini taskbar menampilkan ikon globe); lencana CI di README; penyesuaian tes yang tidak cocok di runner. Nama berkas `cm.exe` dan perintah `cm` tidak berubah | `check.ps1` hijau di komputer pemilik dan CI hijau di GitHub (dilaporkan pemilik, bukan diklaim asisten); judul jendela dan ikon taskbar berubah; tidak ada perubahan perilaku | sekitar 40 baris kode, 150 baris skrip/YAML; kecil karena sifatnya infrastruktur dan sengaja didahulukan agar CP15-CP19 punya CI hijau sebagai dasar |
+| CP15 | 2.1.0 | **Tata letak dan navigasi.** Token desain baru (skala jarak 4 px, sudut, bayangan halus, skala huruf) dan kerapatan compact; tiap menu halaman penuh (Entries, Change master password, Backup and restore, Install to a drive, form Add/Edit); search dan Add hanya di Entries sesuai opsi terpilih (6.1); sidebar bisa diciutkan ke rel ikon; keadaan kosong yang ramah; hapus tombol dan kode "Large text" (HTML, JS, CSS, tes terkait) | tidak ada halaman yang berbagi layar dengan daftar entri kecuali Entries; layar 1366x768 menampilkan lebih banyak baris dari v2.0.0; opsi Large text hilang beserta kodenya; kontras teks lolos; pemilik membuka tiap menu di terang dan gelap | sekitar 450 |
+| CP16 | 2.2.0 | **Generator di form entri.** Menu Generator dihapus; panel generator di form Add/Edit (6.4); chip opsi bernama singkat dan konsisten; `Kind` menjadi `Type`; pintasan `g` diubah; (opsional) opsi terakhir disimpan di berkas pengaturan; (Saran) entropi | menu Generator tidak ada; membuat password, PIN, dan kana/kanji dari form entri berjalan; minimal satu chip tetap aktif; warna chip dari token palet | sekitar 400 |
+| CP17 | 2.3.0 | **Kunci rahasia dan kolom ikon.** Kolom `secret_key` dan `icon` pada entri, format v3 dengan migrasi dari v2 (salinan `vault.cmv.v2`), fixture vault v2 baru, API dan form (kolom kunci tertutup, tampil per 4, salin), CLI `add` membaca kunci lewat prompt tersembunyi, cadangan `.cmb` dari v2 tetap bisa dipulihkan | vault v2 uji terbuka dan bermigrasi, v3 tidak terbuka di program lama (ditolak), satu byte diubah ditolak, kunci tidak muncul di daftar, pencarian, log, atau argumen; semua tes lulus | sekitar 400 (kode Rust sekitar 250). Dikerjakan lewat pull request dengan CI hijau sebagai syarat (PROJECT-GUIDELINES 5.4, tingkat Ketat) bila pemilik setuju |
+| CP18 | 2.4.0 | **Ikon.** Set ikon antarmuka (SVG ter-embed, dicatat di `ICONS.md`) menggantikan tombol teks (aturan 3); ikon layanan ditambah dan tabel alias; pencocokan lewat URL; pemilih ikon manual; kotak huruf berwarna dari palet | semua tombol aksi berikon punya nama dan tooltip; tombol penting (Save, Cancel, Restore, Install) tetap berteks atau ikon+teks; `ICONS.md` memuat sumber, versi, lisensi, dan cara membuat ulang; ukuran `cm.exe` bertambah sesuai angka yang dilaporkan | sekitar 350 + data |
+| CP19 | 3.0.0 | **Animasi, teks, dan penutup.** Transisi antar halaman, dialog, notifikasi, sidebar, dan tombol (aturan 4); indikator saat membuka vault; teks antarmuka diringkas (tabel sebelum/sesudah dalam APPLY.md); pintasan dan catatan di sidebar dipindah ke tooltip atau dialog bantuan; dokumen akhir fase (README, panduan, CHANGELOG, ICONS) dan rilis `v3.0.0` | semua halaman berpindah dengan transisi dan hormat pada `prefers-reduced-motion`; tidak ada paragraf penjelasan lebih dari dua kalimat di menu; rilis `v3.0.0` bertag beranotasi | sekitar 400 |
+
+Versi mayor 3.0.0 menandai selesainya perombakan antarmuka (PROJECT-GUIDELINES 3.5, "fase besar"),
+bukan perubahan format (format v3 ada di CP17, versi program 2.3.0).
+
+### CP-W (ditunda, tanpa nomor) - jendela WebView
+
+Isi dan kriteria tetap seperti "CP14" di `ROADMAP-V2.md` bagian 6; nomor dan versinya baru
+ditetapkan bila dikerjakan setelah CP19.
+
+## 8. Pelacak status
+
+| CP | Status | Tag git | Tanggal |
+|---|---|---|---|
+| CP14 | Belum dimulai | - | - |
+| CP15 | Belum dimulai | - | - |
+| CP16 | Belum dimulai | - | - |
+| CP17 | Belum dimulai | - | - |
+| CP18 | Belum dimulai | - | - |
+| CP19 | Belum dimulai | - | - |
+| CP-W | Ditunda | - | - |
+
+### Usulan tambahan dan backlog [Saran]
+
+| Hal | Keadaan | Saran |
+|---|---|---|
+| Pengaturan repo GitHub | Repo bisa di-clone tanpa login (terbaca publik saat roadmap ini disusun), padahal catatan awal menyebutnya privat | Pastikan itu disengaja. Bila publik: pilih `LICENSE`, aktifkan *secret scanning*, tambah `SECURITY.md` pendek. Bila seharusnya privat: ubah di Settings, lalu CI memakai menit kuota repo privat. Isi repo tidak memuat vault, hanya fixture uji |
+| Identitas dan tag | Tag lama ringan | `git config --global push.followTags true`; tag rilis beranotasi (aturan 9) |
+| Audit dependensi | Tidak ada | `cargo audit` dijalankan di komputer sebelum rilis `v3.0.0`; masuk CI bila hasilnya tenang |
+| Laporan password ganda/lemah (lokal) | Sudah di backlog V2 | Kandidat fase berikutnya |
+| Penyortiran daftar, riwayat password, tempat sampah, TOTP, impor CSV | Backlog V2 | Tidak di fase ini |
+| Unggah ikon sendiri | Ditolak (6.2) | Tidak dikerjakan |
+
+Tentang beberapa hal yang bisa tampak sebagai usulan tetapi **sudah ada**: kotak huruf untuk layanan
+tanpa ikon (CP11), dan menyimpan tanpa menjalankan Argon2id (CP8, kunci data acak). Jadi jeda saat
+menyimpan bukan dari Argon2id; jeda 1 detik hanya saat membuka vault.
+
+## 9. Catatan perubahan
+
+- 2026-12-12, dokumen dibuat: rencana fase setelah v2.0.0 disusun dari 15 permintaan pemilik dan
+  keputusan bahwa CP14 lama (WebView) ditunda. Keputusan penyusunan: (1) enam CP, CP14-CP19,
+  masing-masing satu chat, perkiraan 40-450 baris; (2) CI di depan agar CP berikutnya punya dasar
+  hijau; (3) generator dipindah ke form entri sebelum ikon diganti, karena ikon menyentuh semua
+  halaman termasuk panel baru; (4) perubahan format vault dijadikan satu kali di CP17 dan
+  direkomendasikan v3; (5) tidak ada unggah ikon sendiri (6.2). Tidak ada perubahan dependensi,
+  format data, atau profil release dalam commit dokumen ini (commit dokumen, tidak diberi tag).
+  Yang belum diuji: seluruh isi rencana (belum ada kode); perkiraan ukuran diukur ulang di awal
+  tiap CP.
