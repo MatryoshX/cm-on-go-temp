@@ -6,7 +6,7 @@ fn path(text: &str) -> Option<PathBuf> {
 }
 
 #[test]
-fn edge_is_tried_before_brave() {
+fn brave_is_tried_before_edge() {
     let found = browser_candidates(path("pf"), path("pf86"), path("local"));
     // The file names are compared as text: the constants use Windows separators.
     let programs: Vec<&str> = found
@@ -22,10 +22,11 @@ fn edge_is_tried_before_brave() {
             }
         })
         .collect();
-    assert_eq!(programs, ["edge", "edge", "brave", "brave", "brave"]);
-    assert!(found[0].starts_with("pf86"));
-    assert!(found[1].starts_with("pf"));
-    assert!(found[4].starts_with("local"));
+    assert_eq!(programs, ["brave", "brave", "brave", "edge", "edge"]);
+    assert!(found[0].starts_with("pf"));
+    assert!(found[2].starts_with("local"));
+    assert!(found[3].starts_with("pf86"));
+    assert!(found[4].starts_with("pf"));
 }
 
 #[test]

@@ -1,10 +1,12 @@
 # cm - Credential Manager portabel
 
+[![CI](https://github.com/MatryoshX/cm-on-go-temp/actions/workflows/ci.yml/badge.svg)](https://github.com/MatryoshX/cm-on-go-temp/actions/workflows/ci.yml)
+
 Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rust.
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP13.2, versi 2.0.0** (batch CP8-CP13 selesai dan diverifikasi). Berikutnya: CP14-CP19 (`docs/ROADMAP-V3.md`).
+**Status saat ini: CP14, versi 2.0.1** (dasar CI, nama tampilan, jendela Brave). Berikutnya: CP15-CP19 (`docs/ROADMAP-V3.md`).
 Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 2, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
 Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md`, `docs/ROADMAP-V2.md`, dan `docs/ROADMAP-V3.md`.
 
@@ -24,6 +26,8 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | File | Isi |
 |---|---|
 | `CHANGELOG.md` | Riwayat per versi, satu sampai tiga baris |
+| `LICENSE`, `SECURITY.md` | Lisensi MIT; cara melaporkan kerentanan dan ringkasan model ancaman |
+| `rust-toolchain.toml`, `.github/workflows/ci.yml` | Versi Rust yang dikunci; CI di GitHub (Windows) yang menjalankan `scripts/check.ps1` |
 | `docs/ROADMAP.md` | Roadmap lengkap CP0-CP7, keputusan terkunci, aturan keamanan dan aturan kerja |
 | `docs/ROADMAP-V2.md` | Roadmap lanjutan setelah v1.0.0 (CP7.1, CP7.2, CP8 dan seterusnya), pelacak status baru |
 | `docs/ROADMAP-V3.md` | Roadmap fase setelah v2.0.0 (CP14-CP19: CI, tampilan baru, kunci rahasia, ikon), pelacak status baru |
@@ -49,6 +53,8 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `scripts/verify-cp12.ps1` | Skrip pengecekan CP12 (generator hiragana, katakana, kanji: tes, opsi `gen`, font kanji, jendela; vault uji) |
 | `scripts/verify-cp13-1.ps1` | Skrip pengecekan CP13.1 (cadangan dan pemulihan: tes, API server tanpa mengetik, CLI, dan jendela asli; vault uji) |
 | `scripts/verify-cp13-2.ps1` | Skrip pengecekan CP13.2 (perintah `install`, `/api/install`, halaman Install, menjalankan salinan di flashdisk; vault uji) |
+| `scripts/check.ps1` | Satu perintah "lulus": format, lint, tes, versi (Cargo.toml = CHANGELOG = `cm --version`), pohon proyek tidak berubah; dipakai komputer dan CI |
+| `scripts/verify-cp14.ps1` | Skrip pengecekan CP14 (`check.ps1`, berkas baru, ikon dan CSP dari server, jendela Brave dan `--clean-profile`; vault uji) |
 | `docs/PANDUAN-HARIAN.md` | Pemakaian sehari-hari dan batasan keamanan yang harus dipahami |
 | `docs/BACKUP-PEMULIHAN.md` | Cara membuat backup dan memulihkan vault |
 | `docs/FLASHDISK-HILANG.md` | Langkah bila flashdisk hilang |
@@ -169,7 +175,7 @@ Aplikasi tanpa terminal. Di Windows, klik dua kali `cm.exe` (atau jalankan tanpa
 .\cm.exe --help                     # daftar perintah (bantuan tidak lagi tampil bila tanpa argumen)
 ```
 
-- Jendela adalah browser dalam mode aplikasi (`--app=`): Edge dulu, lalu Brave; bila keduanya tidak
+- Jendela adalah browser dalam mode aplikasi (`--app=`): Brave dulu, lalu Edge; bila keduanya tidak
   ada, halaman terbuka sebagai tab di browser bawaan (kecuali `--clean-profile`, yang butuh salah satunya).
 - Bila vault belum ada, halaman menawarkan membuatnya (master password dua kali; komputer diukur dulu
   untuk parameter Argon2id, beberapa detik). `cm ui` tidak lagi menolak vault yang belum ada.
@@ -229,7 +235,13 @@ biner (`src/main.rs`); tes integrasi hanya memanggil modul `vault` dari pustaka.
 cargo run -- --version   # jalankan program (tanpa tambahan apa pun, program membuka aplikasi)
 cargo build              # build mode debug
 cargo test               # jalankan tes otomatis
+.\scripts\check.ps1       # format, lint, tes, dan versi sekaligus (sama dengan CI)
 ```
+
+## Lisensi
+
+Kode proyek ini berlisensi MIT (`LICENSE`). Font dan ikon layanan yang ikut dikemas punya lisensi
+sendiri (`docs/FONTS.md`, `docs/ICONS.md`); merek dagang tetap milik pemiliknya masing-masing.
 
 ## Aturan penting
 

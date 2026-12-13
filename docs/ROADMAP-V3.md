@@ -51,10 +51,11 @@ Tambahan dari penyusun (bagian 7) ditandai [Saran] dan boleh dibuang.
 
 ## 4. Aturan tambahan
 
-1. Aturan keamanan tidak berubah. Tidak ada dependensi baru, tidak ada `unsafe`, tidak ada
+1. Aturan keamanan tidak berubah, kecuali satu arahan CSP (aturan 2). Tidak ada dependensi baru, tidak ada `unsafe`, tidak ada
    koneksi keluar. Aset baru (ikon antarmuka, ikon layanan tambahan) ikut di dalam `cm.exe`,
    dicatat asal, versi, lisensi, dan cara membuat ulangnya di `docs/ICONS.md`.
-2. Sisi browser tetap `textContent` dan DOM, tanpa `innerHTML`; CSP tidak dilonggarkan. Keadaan
+2. Sisi browser tetap `textContent` dan DOM, tanpa `innerHTML`; CSP tidak dilonggarkan, kecuali `img-src 'self'` yang disetujui pemilik pada
+   2026-12-12 untuk ikon halaman dan logo (bagian 9). Keadaan
    tampilan diatur lewat kelas CSS, bukan atribut `style` di HTML. Ikon antarmuka digambar lewat
    elemen SVG yang dibuat dengan DOM, bukan string HTML.
 3. Tombol berupa ikon wajib punya nama tertulis (`aria-label`) dan tooltip (`title`), bisa
@@ -166,7 +167,7 @@ yang berbentuk data tidak). Diukur ulang dan diumumkan di awal chat masing-masin
 
 | CP | Versi | Isi | Selesai bila | Perkiraan |
 |---|---|---|---|---|
-| CP14 | 2.0.1 | **Dasar: CI dan nama tampilan.** `scripts/check.ps1` (format, lint, tes, versi dibanding `CHANGELOG.md`, cek git bersih) sebagai satu definisi "lulus"; `.github/workflows/ci.yml` (Windows, memanggil `check.ps1`); `rust-toolchain.toml`; nama tampilan "Credential Manager" di judul halaman, logo sidebar, dan ikon jendela/taskbar (favicon SVG tertanam; kini taskbar menampilkan ikon globe); lencana CI di README; penyesuaian tes yang tidak cocok di runner. Nama berkas `cm.exe` dan perintah `cm` tidak berubah | `check.ps1` hijau di komputer pemilik dan CI hijau di GitHub (dilaporkan pemilik, bukan diklaim asisten); judul jendela dan ikon taskbar berubah; tidak ada perubahan perilaku | sekitar 40 baris kode, 150 baris skrip/YAML; kecil karena sifatnya infrastruktur dan sengaja didahulukan agar CP15-CP19 punya CI hijau sebagai dasar |
+| CP14 | 2.0.1 | **Dasar: CI dan nama tampilan.** `scripts/check.ps1` (format, lint, tes, versi dibanding `CHANGELOG.md`, cek git bersih) sebagai satu definisi "lulus"; `.github/workflows/ci.yml` (Windows, memanggil `check.ps1`); `rust-toolchain.toml`; nama tampilan "Credential Manager" di judul halaman, logo sidebar, dan ikon jendela/taskbar (favicon SVG tertanam; kini taskbar menampilkan ikon globe); lencana CI di README; penyesuaian tes yang tidak cocok di runner (baru diketahui setelah CI berjalan). Ditambahkan di chat CP14: jendela aplikasi memakai Brave dulu dan Edge sebagai cadangan (permintaan pemilik); `LICENSE` (MIT) dan `SECURITY.md`; langkah manual repo publik (*secret scanning*, *private vulnerability reporting*); tag beranotasi `v2.0.0` (pada commit CP13.2) dan `v2.0.1`; `cargo audit` sekali sebagai langkah opsional. Nama berkas `cm.exe` dan perintah `cm` tidak berubah | `check.ps1` hijau di komputer pemilik dan CI hijau di GitHub (dilaporkan pemilik, bukan diklaim asisten); judul jendela dan ikon taskbar berubah di Brave; satu-satunya perubahan perilaku: Brave dipilih dulu, Edge cadangan; `v2.0.1` bertag beranotasi dan `git push` biasa membawanya | diumumkan sekitar 55 baris kode dan 170 baris skrip/YAML (kenyataannya di bagian 9); kecil karena sifatnya infrastruktur dan sengaja didahulukan agar CP15-CP19 punya CI hijau sebagai dasar |
 | CP15 | 2.1.0 | **Tata letak dan navigasi.** Token desain baru (skala jarak 4 px, sudut, bayangan halus, skala huruf) dan kerapatan compact; tiap menu halaman penuh (Entries, Change master password, Backup and restore, Install to a drive, form Add/Edit); search dan Add hanya di Entries sesuai opsi terpilih (6.1); sidebar bisa diciutkan ke rel ikon; keadaan kosong yang ramah; hapus tombol dan kode "Large text" (HTML, JS, CSS, tes terkait) | tidak ada halaman yang berbagi layar dengan daftar entri kecuali Entries; layar 1366x768 menampilkan lebih banyak baris dari v2.0.0; opsi Large text hilang beserta kodenya; kontras teks lolos; pemilik membuka tiap menu di terang dan gelap | sekitar 450 |
 | CP16 | 2.2.0 | **Generator di form entri.** Menu Generator dihapus; panel generator di form Add/Edit (6.4); chip opsi bernama singkat dan konsisten; `Kind` menjadi `Type`; pintasan `g` diubah; (opsional) opsi terakhir disimpan di berkas pengaturan; (Saran) entropi | menu Generator tidak ada; membuat password, PIN, dan kana/kanji dari form entri berjalan; minimal satu chip tetap aktif; warna chip dari token palet | sekitar 400 |
 | CP17 | 2.3.0 | **Kunci rahasia dan kolom ikon.** Kolom `secret_key` dan `icon` pada entri, format v3 dengan migrasi dari v2 (salinan `vault.cmv.v2`), fixture vault v2 baru, API dan form (kolom kunci tertutup, tampil per 4, salin), CLI `add` membaca kunci lewat prompt tersembunyi, cadangan `.cmb` dari v2 tetap bisa dipulihkan | vault v2 uji terbuka dan bermigrasi, v3 tidak terbuka di program lama (ditolak), satu byte diubah ditolak, kunci tidak muncul di daftar, pencarian, log, atau argumen; semua tes lulus | sekitar 400 (kode Rust sekitar 250). Dikerjakan lewat pull request dengan CI hijau sebagai syarat (PROJECT-GUIDELINES 5.4, tingkat Ketat) bila pemilik setuju |
@@ -185,7 +186,7 @@ ditetapkan bila dikerjakan setelah CP19.
 
 | CP | Status | Tag git | Tanggal |
 |---|---|---|---|
-| CP14 | Belum dimulai | - | - |
+| CP14 | Paket dikirim, menunggu verifikasi pemilik | cp14 (ringan), v2.0.1 dan v2.0.0 (beranotasi) | - |
 | CP15 | Belum dimulai | - | - |
 | CP16 | Belum dimulai | - | - |
 | CP17 | Belum dimulai | - | - |
@@ -197,9 +198,10 @@ ditetapkan bila dikerjakan setelah CP19.
 
 | Hal | Keadaan | Saran |
 |---|---|---|
-| Pengaturan repo GitHub | Repo bisa di-clone tanpa login (terbaca publik saat roadmap ini disusun), padahal catatan awal menyebutnya privat | Pastikan itu disengaja. Bila publik: pilih `LICENSE`, aktifkan *secret scanning*, tambah `SECURITY.md` pendek. Bila seharusnya privat: ubah di Settings, lalu CI memakai menit kuota repo privat. Isi repo tidak memuat vault, hanya fixture uji |
-| Identitas dan tag | Tag lama ringan | `git config --global push.followTags true`; tag rilis beranotasi (aturan 9) |
-| Audit dependensi | Tidak ada | `cargo audit` dijalankan di komputer sebelum rilis `v3.0.0`; masuk CI bila hasilnya tenang |
+| Pengaturan repo GitHub | Publik, disengaja (awalnya privat, diubah pemilik saat proyek berjalan) | Dikerjakan di CP14: `LICENSE` MIT, `SECURITY.md`, dan langkah manual pemilik untuk *secret scanning* dan *private vulnerability reporting* |
+| Identitas dan tag | Git config pemilik sudah sesuai (email `noreply`, `push.followTags=true`); tag lama ringan | Dikerjakan di CP14: `v2.0.0` (pada commit CP13.2) dan `v2.0.1` beranotasi, `cp14` ringan |
+| Audit dependensi | Langkah opsional sekali di CP14 (baseline; `Cargo.lock` tidak berubah sampai CP19) | Wajib dijalankan lagi sebelum `v3.0.0` (CP19). Masuk CI hanya sebagai job terpisah (terjadwal atau manual), bukan di `check.ps1`: hasilnya berubah menurut waktu dan butuh jaringan |
+| "Lock and quit" dengan `--clean-profile` meninggalkan folder profil | Ditemukan di verifikasi CP14: tombol itu menghentikan program selagi jendela masih terbuka, jadi profil sementara tidak bisa dihapus (jendela ditutup dengan X: terhapus). Tidak berisi rahasia; sudah dicatat di panduan | Kandidat perbaikan kecil: hentikan hanya setelah jendela ditutup, atau tutup jendela dari halaman. Pemilik memutuskan; tidak di CP14 |
 | Laporan password ganda/lemah (lokal) | Sudah di backlog V2 | Kandidat fase berikutnya |
 | Penyortiran daftar, riwayat password, tempat sampah, TOTP, impor CSV | Backlog V2 | Tidak di fase ini |
 | Unggah ikon sendiri | Ditolak (6.2) | Tidak dikerjakan |
@@ -219,3 +221,47 @@ menyimpan bukan dari Argon2id; jeda 1 detik hanya saat membuka vault.
   format data, atau profil release dalam commit dokumen ini (commit dokumen, tidak diberi tag).
   Yang belum diuji: seluruh isi rencana (belum ada kode); perkiraan ukuran diukur ulang di awal
   tiap CP.
+- 2026-12-12, CP14 (versi 2.0.1; cakupan diperluas atas keputusan pemilik): (1) Keputusan awal
+  chat: toolchain dikunci ke Rust 1.100.0 (`rustc 1.100.0 (0ef1bc386 2026-11-09)`, clippy 0.1.100,
+  sama dengan komputer pemilik); lisensi MIT mengikuti rekomendasi; repo publik (awalnya privat),
+  jadi runner Windows di CI gratis; git config pemilik sudah sesuai (email `noreply`,
+  `push.followTags=true`); tag beranotasi `v2.0.0` pada commit CP13.2 (`af5460a`, belum bertag),
+  lalu `cp14` ringan dan `v2.0.1` beranotasi. (2) Perubahan aturan keamanan, disetujui eksplisit
+  pemilik: CSP bertambah `img-src 'self'`. Alasan: `default-src 'none'` tanpa `img-src` dapat
+  membuat browser menolak ikon halaman dan logo. Risiko: halaman hanya boleh memuat gambar dari
+  server lokal ini, yang hanya melayani aset tertanam; tidak ada `data:`, alamat luar, atau `*`,
+  dijaga tes `the_csp_names_only_this_server_for_every_kind_of_content`. (3) Atas permintaan
+  pemilik, jendela aplikasi memilih Brave dulu dan Edge sebagai cadangan (opsi A). Opsi B (Brave
+  saja) ditolak karena komputer tanpa Brave kehilangan jendela aplikasi dan `--clean-profile`.
+  Ini perubahan perilaku pertama fase ini, jadi kalimat "tidak ada perubahan perilaku" di bagian
+  7 diubah. (4) `check.ps1`: "cek git bersih" diartikan sebagai "pemeriksaan tidak mengubah
+  berkas apa pun" (status git sebelum dan sesudah sama), karena pohon kerja pasti belum bersih
+  sebelum commit; `--locked` memastikan `Cargo.lock` sesuai. Versi dibandingkan di tiga tempat:
+  `Cargo.toml`, `CHANGELOG.md`, `cm --version`. (5) CI memakai `rustup show active-toolchain ||
+  rustup toolchain install`, karena rustup baru tidak lagi memasang toolchain dari berkas secara
+  otomatis. Pemilik perlu menjalankan `rustup toolchain install` sekali di komputernya bila
+  memakai kanal `stable`. Tidak ada perubahan dependensi (`Cargo.lock` hanya menaikkan versi
+  `cm`), format data, atau profil release; `Cargo.toml` mendapat `license = "MIT"`.
+  Ukuran: sekitar 30 baris kode efektif (diumumkan 45, lalu 55 dengan Brave; lebih kecil karena
+  perubahannya memang kecil dan tidak ditambah-tambah), 216 baris skrip dan YAML (diumumkan 170;
+  `verify-cp14.ps1` 127 baris karena langkah manual jendela), 2 tes baru dan 1 tes diganti nama.
+  Diuji di sandbox Linux dengan Rust 1.100.0 yang sama persis dengan milik pemilik: `fmt` bersih,
+  `clippy --all-targets -D warnings` bersih, 179 tes unit dan 31 tes integrasi lulus (sebelumnya
+  177 dan 31), server diuji dari luar (`/favicon.svg` 200 `image/svg+xml`, CSP memuat
+  `img-src 'self'`, Host asing 403), `check.ps1` dijalankan di PowerShell 7 (Linux).
+  BELUM diuji: Brave sebagai jendela (judul, ikon taskbar dari SVG, logo, `--clean-profile`),
+  PowerShell 5.1 untuk `check.ps1` dan `verify-cp14.ps1`, cabang `cfg(windows)`, CI di GitHub
+  (workflow belum pernah berjalan; tes yang menyentuh clipboard atau jendela mungkin perlu
+  penyesuaian di runner), dan tag serta pengaturan repo; itulah yang diverifikasi pemilik.
+- 2026-12-12, verifikasi CP14 (sebagian, sebelum commit): `verify-cp14.ps1` di Windows: bagian 1
+  dan 2 semua [OK] (178 tes unit dan 30 tes integrasi lulus; di sandbox Linux 179 dan 31, selisih
+  satu tes unit dan satu tes integrasi yang hanya berlaku di non-Windows); jendela terbuka di
+  Brave; T1-T5 sesuai. Temuan: (1) T6, Brave menampilkan pemberitahuan analitiknya (P3A) di profil
+  baru; itu dari Brave, bukan dari `cm`, dan bukan halaman sambutan, ajakan masuk, atau
+  sinkronisasi. Sakelar baris perintah untuk menyembunyikannya tidak ditemukan di dokumentasi
+  Brave, jadi tidak ditebak; dicatat di panduan. (2) Satu [GAGAL]: folder profil sementara
+  tertinggal. Penyebab paling mungkin (dari kode dan instruksi T6; dipastikan oleh jalan ulang T6):
+  T6 meminta "Lock and quit", yang menghentikan program selagi jendela masih terbuka, sehingga
+  profil tidak bisa dihapus (`src/shell.rs` mencoba sekitar 1 detik, lalu menyerah). Perbaikan: T6 kini meminta
+  menutup jendela dengan X dan skrip menunggu sampai 15 detik; perilaku "Lock and quit" dicatat di
+  panduan dan di backlog bagian 8. Tidak ada perubahan kode. Belum dijalankan pemilik: S1-S2 dan G1-G5; paket belum di-commit.

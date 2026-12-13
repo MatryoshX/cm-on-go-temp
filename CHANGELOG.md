@@ -4,6 +4,10 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 2.0.1 - CP14 - 2026-12-13
+- Nama tampilan "Credential Manager" di judul jendela dan sidebar, dengan ikon gembok tertanam (`/favicon.svg`) untuk jendela, taskbar, dan logo; CSP bertambah satu arahan, `img-src 'self'`. Jendela aplikasi kini memakai Brave lebih dulu dan Edge sebagai cadangan.
+- Dasar CI: `scripts/check.ps1` (format, lint, tes, versi, pohon bersih), `.github/workflows/ci.yml` (Windows), `rust-toolchain.toml` (Rust 1.100.0), `LICENSE` (MIT), dan `SECURITY.md`.
+
 ## 2.0.0 - CP13.2 - 2026-12-12
 - Pasang ke flashdisk dari aplikasi ("Install to a drive") atau `cm install E:`: menyalin `cm.exe` ke akar drive dan menulis `README.txt`, dibaca ulang dan dibandingkan byte demi byte; vault tidak ikut disalin; drive Windows ditolak.
 - Penutup batch CP8-CP13: README diringkas, `CHANGELOG.md` ditambahkan, panduan disesuaikan dengan tata letak `cm.exe` di akar flashdisk.

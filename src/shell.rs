@@ -3,9 +3,10 @@
 // later be replaced (for example by an embedded WebView) without touching the server, the API,
 // or the vault.
 //
-// The window is a browser in "app mode" (`--app=URL`): no tabs and no address bar. Edge is tried
-// first (part of Windows 11), then Brave. If neither is found, the address opens as a tab in the
-// default browser, unless a clean profile was asked for (that needs an app-mode browser).
+// The window is a browser in "app mode" (`--app=URL`): no tabs and no address bar. Brave is tried
+// first, then Edge (part of Windows 11, so a computer without Brave still gets a window). If
+// neither is found, the address opens as a tab in the default browser, unless a clean profile was
+// asked for (that needs an app-mode browser).
 
 use std::ffi::OsString;
 use std::fs;
@@ -95,21 +96,21 @@ fn installed_browsers() -> Vec<PathBuf> {
     .collect()
 }
 
-/// Where Edge and Brave usually live, in the order they are tried.
+/// Where Brave and Edge usually live, in the order they are tried.
 fn browser_candidates(
     program_files: Option<PathBuf>,
     program_files_x86: Option<PathBuf>,
     local_app_data: Option<PathBuf>,
 ) -> Vec<PathBuf> {
-    let edge = [&program_files_x86, &program_files]
-        .into_iter()
-        .flatten()
-        .map(|root| root.join(EDGE));
     let brave = [&program_files, &program_files_x86, &local_app_data]
         .into_iter()
         .flatten()
         .map(|root| root.join(BRAVE));
-    edge.chain(brave).collect()
+    let edge = [&program_files_x86, &program_files]
+        .into_iter()
+        .flatten()
+        .map(|root| root.join(EDGE));
+    brave.chain(edge).collect()
 }
 
 fn app_args(url: &str, profile: Option<&Path>) -> Vec<OsString> {

@@ -1,0 +1,6 @@
+# Pins the compiler so this computer and the CI build with the same rustc, rustfmt, and clippy
+# (CP14). Change the version on purpose, in a change of its own, and run scripts\check.ps1 after.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

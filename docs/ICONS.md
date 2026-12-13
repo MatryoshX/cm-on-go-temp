@@ -46,3 +46,17 @@ PY
 
 Daftar lengkap yang dipakai ada di berkas `icons.json` sendiri. Setelah mengganti berkas itu,
 jalankan `cargo test`; ukuran berkas dibatasi 120 KB oleh tes.
+
+## Ikon aplikasi
+
+`src/web/assets/favicon.svg` (dilayani di `/favicon.svg`) adalah ikon halaman: gembok putih di
+kotak hijau-teal (`#0f766e`, warna aksen tema terang). Gambarnya dibuat sendiri untuk proyek ini
+(bukan dari Simple Icons, tidak memakai merek siapa pun) dan berlisensi sama dengan kodenya (MIT).
+Dipakai sebagai ikon jendela dan taskbar (`<link rel="icon">`) dan sebagai logo kecil di layar
+buka vault dan sidebar.
+
+Berkasnya 413 byte, lima elemen SVG, tanpa skrip, gaya, atau tautan (diuji oleh
+`the_page_is_named_and_links_to_an_icon_that_is_plain_svg`). Warnanya tetap dan tidak mengikuti
+tema, supaya terbaca di taskbar terang maupun gelap. Cara membuat ulang: ubah berkas itu langsung
+di editor teks. Browser hanya mau memuatnya karena CSP punya `img-src 'self'`
+(`docs/ROADMAP-V3.md`, bagian 9).

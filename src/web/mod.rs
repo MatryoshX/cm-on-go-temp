@@ -15,6 +15,8 @@
 // - CP13.1: `/api/backup` and `/api/restore` carry a backup file as base64 inside JSON; the page
 //   saves and opens the file with the browser's own file dialogs.
 // - CP13.2: `/api/install` copies the program to a drive the person names (see install.rs).
+// - CP14: the page's icon (`/favicon.svg`) is embedded too; the CSP gained `img-src 'self'` for it
+//   (ROADMAP-V3, section 9).
 //
 // Rust concepts that appear here: `include_str!` (inserts a file's contents at compile time),
 // iterators (`incoming_requests`), `Option`/`let ... else` for early rejection, and `&mut` for
@@ -51,8 +53,9 @@ type Asset = (&'static str, &'static str, &'static [u8]);
 
 const HTML: &str = "text/html; charset=utf-8";
 const FONT: &str = "font/woff2";
+const SVG: &str = "image/svg+xml";
 
-const ASSETS: [Asset; 17] = [
+const ASSETS: [Asset; 18] = [
     ("/", HTML, include_bytes!("assets/index.html")),
     (
         "/app.js",
@@ -65,6 +68,7 @@ const ASSETS: [Asset; 17] = [
         include_bytes!("assets/style.css"),
     ),
     ("/icons.json", JSON, include_bytes!("assets/icons.json")),
+    ("/favicon.svg", SVG, include_bytes!("assets/favicon.svg")),
     (
         "/fonts/OFL.txt",
         "text/plain; charset=utf-8",
@@ -132,13 +136,13 @@ const ASSETS: [Asset; 17] = [
     ),
 ];
 
-/// Sent with every response. The CSP only allows scripts, styles, and connections from this
-/// server, so the page cannot load or contact anything outside this computer.
+/// Sent with every response. The CSP only allows scripts, styles, fonts, images, and connections
+/// from this server, so the page cannot load or contact anything outside this computer.
 const SECURITY_HEADERS: [(&str, &str); 4] = [
     (
         "Content-Security-Policy",
         "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; \
-         connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+         img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     ),
     ("Cache-Control", "no-store"),
     ("X-Content-Type-Options", "nosniff"),
@@ -222,7 +226,7 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
     } else {
         println!("Open this address in a browser:\n  {}", guard.start_url());
         if options.clean_profile {
-            println!("No Edge or Brave was found, so a clean profile is not possible.");
+            println!("No Brave or Edge was found, so a clean profile is not possible.");
         }
     }
     println!("Stop it with the \"Lock and quit\" button on the page (or Ctrl+C).");

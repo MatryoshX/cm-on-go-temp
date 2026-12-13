@@ -122,6 +122,46 @@ fn every_font_the_style_sheet_asks_for_is_embedded() {
     assert!(SECURITY_HEADERS[0].1.contains("font-src 'self'"));
 }
 
+#[test]
+fn the_csp_names_only_this_server_for_every_kind_of_content() {
+    // CP14 added `img-src 'self'` for the icon and nothing else (ROADMAP-V3, section 9).
+    let csp = SECURITY_HEADERS[0].1;
+    assert!(csp.starts_with("default-src 'none';"));
+    assert!(csp.contains("img-src 'self'"));
+    for forbidden in ["data:", "blob:", "http", "*", "unsafe"] {
+        assert!(!csp.contains(forbidden), "the CSP contains {forbidden}");
+    }
+}
+
+#[test]
+fn the_page_is_named_and_links_to_an_icon_that_is_plain_svg() {
+    let html = text("/");
+    assert!(html.contains("<title>Credential Manager</title>"));
+    assert!(html.contains("<link rel=\"icon\" type=\"image/svg+xml\" href=\"/favicon.svg\">"));
+    // One logo on the unlock page and one in the sidebar.
+    assert_eq!(
+        html.matches("<img class=\"logo\" src=\"/favicon.svg\"")
+            .count(),
+        2
+    );
+
+    let (_, content_type, _) = find("/favicon.svg");
+    assert_eq!(*content_type, SVG);
+    // The icon is a drawing only: nothing in it runs, loads, or links to anything.
+    let svg = text("/favicon.svg").replace(SVG_NAMESPACE, "");
+    assert!(svg.starts_with("<svg "));
+    for forbidden in [
+        "<script",
+        "<style",
+        "<image",
+        "<foreignObject",
+        "href",
+        "http",
+    ] {
+        assert!(!svg.contains(forbidden), "the icon contains {forbidden}");
+    }
+}
+
 /// A colour "#rrggbb" as red, green, blue in 0..=255.
 fn rgb(hex: &str) -> [f64; 3] {
     let value = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap();

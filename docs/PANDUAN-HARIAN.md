@@ -15,7 +15,7 @@ memakai folder `vault\` yang sama di akar flashdisk.
 ## Dua cara memakai `cm`
 
 **1. Aplikasi (cara biasa).** Klik dua kali `cm.exe` di flashdisk. Jendela hitam boleh
-berkedip sebentar, lalu jendela aplikasi terbuka (Edge atau Brave dalam mode aplikasi, tanpa tab
+berkedip sebentar, lalu jendela aplikasi terbuka (Brave, atau Edge bila Brave tidak ada, dalam mode aplikasi, tanpa tab
 dan bilah alamat; bila keduanya tidak ada, halaman terbuka sebagai tab di browser bawaan).
 
 - Pertama kali, halaman menawarkan membuat vault: pilih master password (minimal 12 karakter,
@@ -142,8 +142,11 @@ tetap bisa dipakai.
   JavaScript di sana tidak bisa ditimpa nol. Ekstensi browsermu (misalnya pengelola password
   atau ekstensi yang membaca isi halaman) bisa ikut berjalan di jendela itu, karena jendela
   memakai profil browsermu. Untuk jendela tanpa ekstensi, jalankan `.\cm.exe ui --clean-profile`
-  (profil sementara yang kosong, dihapus setelah selesai; butuh Edge atau Brave). Folder
-  `cm-profile-*` di `%TEMP%` yang tertinggal aman dihapus.
+  (profil sementara yang kosong; butuh Brave atau Edge). Profil itu dihapus bila jendela ditutup
+  dengan tombol X. Tombol "Lock and quit" menghentikan program selagi jendela masih terbuka, jadi
+  folder `cm-profile-*` di `%TEMP%` tertinggal; folder itu tidak berisi rahasia dan aman dihapus
+  setelah jendelanya ditutup. Brave bisa menampilkan sekali pemberitahuan analitiknya di profil
+  baru ini; itu dari Brave, bukan dari `cm` (klik "Got it" atau "Disable").
 - **Browser yang dimatikan paksa.** Menutup jendela dengan X memberi tahu program, yang berhenti
   sekitar 5 detik kemudian. Bila browser dimatikan paksa (End task di Task Manager) atau mogok,
   pemberitahuan itu tidak terkirim: vault tetap terbuka di memori sampai batas tidak aktif

@@ -13,7 +13,7 @@ ISI FOLDER INI
 
 CARA MEMAKAI: APLIKASI (tanpa terminal)
 Klik dua kali cm.exe. Sebuah jendela hitam boleh berkedip sebentar, lalu jendela
-aplikasi terbuka (memakai Edge atau Brave bila ada, tanpa tab dan bilah alamat).
+aplikasi terbuka (memakai Brave, atau Edge bila Brave tidak ada, tanpa tab dan bilah alamat).
 - Pertama kali: halaman menawarkan membuat vault. Pilih master password (minimal 12
   karakter) dan ketik dua kali.
 - Selanjutnya: ketik master password untuk membuka vault.
@@ -63,7 +63,7 @@ PENTING
 - Jika flashdisk rusak atau hilang tanpa salinan, data hilang. Salin folder vault\
   (vault.cmv dan vault.cmv.bak) ke tempat aman secara berkala.
 - Program tidak melindungi dari komputer yang terinfeksi keylogger atau malware.
-- Jendela aplikasi adalah jendela browser (Edge atau Brave). Ekstensi browser bisa ikut
+- Jendela aplikasi adalah jendela browser (Brave atau Edge). Ekstensi browser bisa ikut
   berjalan di dalamnya; untuk menghindarinya jalankan "cm.exe ui --clean-profile" dari
   PowerShell. Folder cm-profile-* yang tertinggal di %TEMP% aman dihapus.
 - "show --reveal" dan "--qr" membersihkan layar dengan cls, jadi SELURUH isi jendela terminal
