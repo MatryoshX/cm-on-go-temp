@@ -1,0 +1,29 @@
+# CP14.1: checks Cargo.lock against the RustSec advisory database. It is a job of its own, not part
+# of ci.yml or check.ps1, because its answer changes with time (a new advisory can fail a commit
+# that did not change) and it needs the network. Runs every Monday and by hand (Actions tab, Run
+# workflow). No secrets are used and the token can only read the repository.
+name: Audit
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Installed from the temp folder and called as `cargo-audit`, not `cargo audit`: inside the
+      # project folder rustup would try to install the toolchain pinned in rust-toolchain.toml
+      # (1.100.0), which an audit of a lock file does not need.
+      - name: Install cargo-audit
+        working-directory: ${{ runner.temp }}
+        run: cargo install cargo-audit --locked
+      # Warnings (yanked or unmaintained crates) fail the job too.
+      - name: Audit Cargo.lock
+        run: cargo-audit audit --deny warnings

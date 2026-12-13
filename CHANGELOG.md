@@ -4,6 +4,10 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 2.0.2 - CP14.1 - 2026-12-13
+- Koreksi dari `cargo audit` (CP14): `Cargo.lock` memperbarui `serde_json` 1.0.154 ke 1.0.157 (tiga advisory RUSTSEC-2026-0649, -0650, -0659) dan `serde`, `serde_core`, `serde_derive` 1.0.229 (ditarik/yanked) ke 1.0.230; tidak ada crate baru dan `Cargo.toml` tidak berubah selain versi.
+- `.github/workflows/audit.yml`: `cargo audit` terjadwal mingguan dan manual, terpisah dari `check.ps1`.
+
 ## 2.0.1 - CP14 - 2026-12-13
 - Nama tampilan "Credential Manager" di judul jendela dan sidebar, dengan ikon gembok tertanam (`/favicon.svg`) untuk jendela, taskbar, dan logo; CSP bertambah satu arahan, `img-src 'self'`. Jendela aplikasi kini memakai Brave lebih dulu dan Edge sebagai cadangan.
 - Dasar CI: `scripts/check.ps1` (format, lint, tes, versi, pohon bersih), `.github/workflows/ci.yml` (Windows), `rust-toolchain.toml` (Rust 1.100.0), `LICENSE` (MIT), dan `SECURITY.md`.

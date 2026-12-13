@@ -168,6 +168,7 @@ yang berbentuk data tidak). Diukur ulang dan diumumkan di awal chat masing-masin
 | CP | Versi | Isi | Selesai bila | Perkiraan |
 |---|---|---|---|---|
 | CP14 | 2.0.1 | **Dasar: CI dan nama tampilan.** `scripts/check.ps1` (format, lint, tes, versi dibanding `CHANGELOG.md`, cek git bersih) sebagai satu definisi "lulus"; `.github/workflows/ci.yml` (Windows, memanggil `check.ps1`); `rust-toolchain.toml`; nama tampilan "Credential Manager" di judul halaman, logo sidebar, dan ikon jendela/taskbar (favicon SVG tertanam; kini taskbar menampilkan ikon globe); lencana CI di README; penyesuaian tes yang tidak cocok di runner (baru diketahui setelah CI berjalan). Ditambahkan di chat CP14: jendela aplikasi memakai Brave dulu dan Edge sebagai cadangan (permintaan pemilik); `LICENSE` (MIT) dan `SECURITY.md`; langkah manual repo publik (*secret scanning*, *private vulnerability reporting*); tag beranotasi `v2.0.0` (pada commit CP13.2) dan `v2.0.1`; `cargo audit` sekali sebagai langkah opsional. Nama berkas `cm.exe` dan perintah `cm` tidak berubah | `check.ps1` hijau di komputer pemilik dan CI hijau di GitHub (dilaporkan pemilik, bukan diklaim asisten); judul jendela dan ikon taskbar berubah di Brave; satu-satunya perubahan perilaku: Brave dipilih dulu, Edge cadangan; `v2.0.1` bertag beranotasi dan `git push` biasa membawanya | diumumkan sekitar 55 baris kode dan 170 baris skrip/YAML (kenyataannya di bagian 9); kecil karena sifatnya infrastruktur dan sengaja didahulukan agar CP15-CP19 punya CI hijau sebagai dasar |
+| CP14.1 | 2.0.2 | **Koreksi dari audit dependensi CP14.** `Cargo.lock` diperbarui untuk `serde_json` (tiga advisory) dan `serde`, `serde_core`, `serde_derive` (yanked); `.github/workflows/audit.yml` terpisah (mingguan dan manual); `scripts/verify-cp14-1.ps1`; pelacak dan catatan verifikasi CP14. Tidak ada crate baru dan kode program tidak berubah | `cargo audit` bersih (kode keluar 0, juga dengan `--deny warnings`); `check.ps1` hijau; `git diff Cargo.toml` hanya baris `version`; `git diff Cargo.lock` hanya empat paket dan `cm`; CI hijau; `audit.yml` berhasil dijalankan manual di GitHub (dilaporkan pemilik) | diumumkan sekitar 10 baris Cargo (lock dan versi), 40 baris YAML, 60 baris skrip; sisanya dokumen |
 | CP15 | 2.1.0 | **Tata letak dan navigasi.** Token desain baru (skala jarak 4 px, sudut, bayangan halus, skala huruf) dan kerapatan compact; tiap menu halaman penuh (Entries, Change master password, Backup and restore, Install to a drive, form Add/Edit); search dan Add hanya di Entries sesuai opsi terpilih (6.1); sidebar bisa diciutkan ke rel ikon; keadaan kosong yang ramah; hapus tombol dan kode "Large text" (HTML, JS, CSS, tes terkait) | tidak ada halaman yang berbagi layar dengan daftar entri kecuali Entries; layar 1366x768 menampilkan lebih banyak baris dari v2.0.0; opsi Large text hilang beserta kodenya; kontras teks lolos; pemilik membuka tiap menu di terang dan gelap | sekitar 450 |
 | CP16 | 2.2.0 | **Generator di form entri.** Menu Generator dihapus; panel generator di form Add/Edit (6.4); chip opsi bernama singkat dan konsisten; `Kind` menjadi `Type`; pintasan `g` diubah; (opsional) opsi terakhir disimpan di berkas pengaturan; (Saran) entropi | menu Generator tidak ada; membuat password, PIN, dan kana/kanji dari form entri berjalan; minimal satu chip tetap aktif; warna chip dari token palet | sekitar 400 |
 | CP17 | 2.3.0 | **Kunci rahasia dan kolom ikon.** Kolom `secret_key` dan `icon` pada entri, format v3 dengan migrasi dari v2 (salinan `vault.cmv.v2`), fixture vault v2 baru, API dan form (kolom kunci tertutup, tampil per 4, salin), CLI `add` membaca kunci lewat prompt tersembunyi, cadangan `.cmb` dari v2 tetap bisa dipulihkan | vault v2 uji terbuka dan bermigrasi, v3 tidak terbuka di program lama (ditolak), satu byte diubah ditolak, kunci tidak muncul di daftar, pencarian, log, atau argumen; semua tes lulus | sekitar 400 (kode Rust sekitar 250). Dikerjakan lewat pull request dengan CI hijau sebagai syarat (PROJECT-GUIDELINES 5.4, tingkat Ketat) bila pemilik setuju |
@@ -186,7 +187,8 @@ ditetapkan bila dikerjakan setelah CP19.
 
 | CP | Status | Tag git | Tanggal |
 |---|---|---|---|
-| CP14 | Paket dikirim, menunggu verifikasi pemilik | cp14 (ringan), v2.0.1 dan v2.0.0 (beranotasi) | - |
+| CP14 | Selesai (diverifikasi pemilik di Windows 11 dengan Brave) | cp14 (ringan), v2.0.1 dan v2.0.0 (beranotasi) | 2026-12-13 (commit `7b9adbb`) |
+| CP14.1 | Paket dikirim, menunggu verifikasi pemilik | cp14.1 (ringan) dan v2.0.2 (beranotasi) | - |
 | CP15 | Belum dimulai | - | - |
 | CP16 | Belum dimulai | - | - |
 | CP17 | Belum dimulai | - | - |
@@ -200,7 +202,7 @@ ditetapkan bila dikerjakan setelah CP19.
 |---|---|---|
 | Pengaturan repo GitHub | Publik, disengaja (awalnya privat, diubah pemilik saat proyek berjalan) | Dikerjakan di CP14: `LICENSE` MIT, `SECURITY.md`, dan langkah manual pemilik untuk *secret scanning* dan *private vulnerability reporting* |
 | Identitas dan tag | Git config pemilik sudah sesuai (email `noreply`, `push.followTags=true`); tag lama ringan | Dikerjakan di CP14: `v2.0.0` (pada commit CP13.2) dan `v2.0.1` beranotasi, `cp14` ringan |
-| Audit dependensi | Langkah opsional sekali di CP14 (baseline; `Cargo.lock` tidak berubah sampai CP19) | Wajib dijalankan lagi sebelum `v3.0.0` (CP19). Masuk CI hanya sebagai job terpisah (terjadwal atau manual), bukan di `check.ps1`: hasilnya berubah menurut waktu dan butuh jaringan |
+| Audit dependensi | Dijalankan di CP14: tiga advisory `serde_json` dan tiga paket yanked; dikoreksi di CP14.1 (`Cargo.lock` saja). `audit.yml` mingguan dan manual sejak CP14.1 | Tetap wajib dijalankan lagi sebelum `v3.0.0` (CP19). Tidak masuk `check.ps1`: hasilnya berubah menurut waktu dan butuh jaringan |
 | "Lock and quit" dengan `--clean-profile` meninggalkan folder profil | Ditemukan di verifikasi CP14: tombol itu menghentikan program selagi jendela masih terbuka, jadi profil sementara tidak bisa dihapus (jendela ditutup dengan X: terhapus). Tidak berisi rahasia; sudah dicatat di panduan | Kandidat perbaikan kecil: hentikan hanya setelah jendela ditutup, atau tutup jendela dari halaman. Pemilik memutuskan; tidak di CP14 |
 | Laporan password ganda/lemah (lokal) | Sudah di backlog V2 | Kandidat fase berikutnya |
 | Penyortiran daftar, riwayat password, tempat sampah, TOTP, impor CSV | Backlog V2 | Tidak di fase ini |
@@ -253,7 +255,7 @@ menyimpan bukan dari Argon2id; jeda 1 detik hanya saat membuka vault.
   PowerShell 5.1 untuk `check.ps1` dan `verify-cp14.ps1`, cabang `cfg(windows)`, CI di GitHub
   (workflow belum pernah berjalan; tes yang menyentuh clipboard atau jendela mungkin perlu
   penyesuaian di runner), dan tag serta pengaturan repo; itulah yang diverifikasi pemilik.
-- 2026-12-12, verifikasi CP14 (sebagian, sebelum commit): `verify-cp14.ps1` di Windows: bagian 1
+- 2026-12-13, verifikasi CP14 (sebagian, sebelum commit): `verify-cp14.ps1` di Windows: bagian 1
   dan 2 semua [OK] (178 tes unit dan 30 tes integrasi lulus; di sandbox Linux 179 dan 31, selisih
   satu tes unit dan satu tes integrasi yang hanya berlaku di non-Windows); jendela terbuka di
   Brave; T1-T5 sesuai. Temuan: (1) T6, Brave menampilkan pemberitahuan analitiknya (P3A) di profil
@@ -265,3 +267,40 @@ menyimpan bukan dari Argon2id; jeda 1 detik hanya saat membuka vault.
   profil tidak bisa dihapus (`src/shell.rs` mencoba sekitar 1 detik, lalu menyerah). Perbaikan: T6 kini meminta
   menutup jendela dengan X dan skrip menunggu sampai 15 detik; perilaku "Lock and quit" dicatat di
   panduan dan di backlog bagian 8. Tidak ada perubahan kode. Belum dijalankan pemilik: S1-S2 dan G1-G5; paket belum di-commit.
+- 2026-12-13, verifikasi CP14 (selesai): pemilik menjalankan di Windows 11 dengan Brave: T1-T6,
+  S1-S2, dan G1-G5 sesuai, CI hijau, lencana README `passing`. Commit `7b9adbb` ("CP14: dasar CI,
+  nama tampilan, jendela Brave") di-push 2026-12-13 00:18 UTC; tag `cp14` (ringan), `v2.0.1` dan
+  `v2.0.0` (beranotasi, `v2.0.0` pada `af5460a`) ada di GitHub. Langkah opsional A1 (`cargo audit`
+  pada `Cargo.lock` dengan 94 dependensi) melaporkan: `serde_json` 1.0.154 terkena RUSTSEC-2026-0649
+  (`RawValue` dari map melewati validasi JSON), -0650 (`Value` dari input tak tepercaya bisa
+  meluapkan tumpukan; perbaikan di >=1.0.157), dan -0659 (`bool` sebagai kunci map; perbaikan di
+  >=1.0.156); serta `serde`, `serde_core`, `serde_derive` 1.0.229 berstatus yanked. Tanggal entri
+  `CHANGELOG` 2.0.1 sudah `2026-12-13` di commit itu, jadi tidak ada yang dikoreksi di sana.
+- 2026-12-13, CP14.1 (versi 2.0.2; koreksi dari audit CP14, cakupan CP14 tidak berubah): (1) Keputusan
+  pemilik: hanya `Cargo.lock` diperbarui (`cargo update -p serde_json -p serde -p serde_core -p
+  serde_derive`), tanpa crate baru dan tanpa mengubah bagian dependensi `Cargo.toml`. Hasilnya
+  empat paket naik: `serde_json` 1.0.154 ke 1.0.157, `serde`, `serde_core`, `serde_derive` 1.0.229 ke
+  1.0.230; jumlah dependensi tetap 94. Satu penjelasan: versi program naik ke 2.0.2, jadi baris
+  `version` di `[package]` dan entri `cm` di `Cargo.lock` ikut berubah (tanpanya `check.ps1` gagal
+  karena versi dibandingkan dengan `CHANGELOG.md`, dan `--locked` menolak lock yang tidak cocok).
+  (2) Risiko praktis rendah, dan itu diperiksa ulang dari kode: tidak ada `RawValue`,
+  `serde_json::Value`, atau map berkunci `bool` di `src` dan `tests` (JSON dibaca ke struktur
+  bertipe di `src/web/api.rs`), dan server hanya di `127.0.0.1` dengan token. Perbaikan tetap
+  dibuat karena murah dan menghapus peringatan. (3) `.github/workflows/audit.yml` terpisah dari
+  `ci.yml` dan `check.ps1`: terjadwal tiap Senin 03:00 UTC dan bisa dijalankan manual, izin
+  `contents: read`, Ubuntu (audit hanya membaca `Cargo.lock`, tidak perlu Windows), memasang
+  `cargo install cargo-audit --locked` dari folder sementara lalu menjalankan `cargo-audit audit
+  --deny warnings`. Dua alasan teknis: dipanggil langsung sebagai `cargo-audit`, bukan `cargo
+  audit`, dan dipasang di luar folder proyek, supaya `rustup` tidak mencoba memasang Rust 1.100.0
+  dari `rust-toolchain.toml` hanya untuk audit; `--deny warnings` membuat paket yanked atau tidak
+  terawat ikut menggagalkan job. (4) Pelacak CP14 diisi Selesai dan baris CP14.1 ditambahkan;
+  `README` dan `CHANGELOG` disesuaikan; `scripts/verify-cp14-1.ps1` ditambahkan.
+  Tidak ada perubahan kode program, format data, aturan keamanan, atau profil release.
+  Diuji di sandbox Linux dengan Rust 1.97.1 (bukan 1.100.0 milik pemilik; sandbox tidak bisa
+  mengunduh toolchain itu): `cargo audit` pada lock lama menemukan tepat temuan di atas, pada lock
+  baru bersih (kode keluar 0, juga dengan `--deny warnings`), `cargo test --locked` 179 tes unit dan 31 tes
+  integrasi lulus, `git diff` hanya `Cargo.lock`, `Cargo.toml` (satu baris), dan dokumen, sintaks YAML
+  `audit.yml` valid. BELUM diuji: `fmt` dan `clippy` dengan 1.100.0, `check.ps1` dan
+  `verify-cp14-1.ps1` di PowerShell 5.1 Windows, cabang `cfg(windows)`, dan `audit.yml` di GitHub
+  (belum pernah berjalan; butuh jalan manual sekali, termasuk waktu `cargo install` di runner);
+  itulah yang diverifikasi pemilik.
