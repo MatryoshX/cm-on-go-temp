@@ -60,3 +60,18 @@ Berkasnya 413 byte, lima elemen SVG, tanpa skrip, gaya, atau tautan (diuji oleh
 tema, supaya terbaca di taskbar terang maupun gelap. Cara membuat ulang: ubah berkas itu langsung
 di editor teks. Browser hanya mau memuatnya karena CSP punya `img-src 'self'`
 (`docs/ROADMAP-V3.md`, bagian 9).
+
+## Ikon antarmuka (CP15)
+
+Tombol di sidebar dan tombol berikon di halaman memakai sembilan ikon garis 24 x 24 yang ditulis
+sendiri untuk proyek ini (bukan dari Simple Icons atau paket lain, tanpa merek) dan berlisensi sama
+dengan kodenya (MIT). Datanya ada di tabel `UI_ICONS` di `src/web/assets/app.js`: satu string data
+path SVG per ikon (`entries`, `dice`, `key`, `backup`, `drive`, `power`, `plus`, `back`, `chevron`).
+Tombol menyebut ikonnya lewat atribut `data-icon`; halaman membuat elemen SVG dengan DOM
+(`icon()` di `app.js`), tanpa `innerHTML`, digambar dengan garis berwarna teks tombol sehingga ikut
+tema terang/gelap. Cara membuat ulang: ubah string path di tabel itu; tidak ada alat lain.
+
+Aturan yang dijaga tes `every_icon_exists_and_every_button_with_one_has_a_tooltip_and_a_name`:
+tiap `data-icon` punya ikon di tabel, tiap tombol berikon punya `title` (tooltip), dan yang tidak
+punya label tertulis punya `aria-label`. CP18 melengkapi dan memindahkan set ikon ini
+(`docs/ROADMAP-V3.md`).

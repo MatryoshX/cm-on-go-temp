@@ -4,6 +4,10 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 2.1.0 - CP15 - 2026-12-13
+- Tata letak baru: tiap menu (Entries, Generator, Change master password, Backup and restore, Install to a drive, form Add/Edit) adalah halaman penuh; kolom cari dan tombol `+` hanya di Entries; sidebar bisa diciutkan ke rel ikon; tampilan lebih padat dengan skala jarak, sudut, dan huruf; keadaan kosong yang ramah. Opsi "Large text" dihapus.
+- `actions/checkout` di `ci.yml` dan `audit.yml` naik ke v6 (runtime Node 24; menghilangkan peringatan deprecation Node.js 20).
+
 ## 2.0.2 - CP14.1 - 2026-12-13
 - Koreksi dari `cargo audit` (CP14): `Cargo.lock` memperbarui `serde_json` 1.0.154 ke 1.0.157 (tiga advisory RUSTSEC-2026-0649, -0650, -0659) dan `serde`, `serde_core`, `serde_derive` 1.0.229 (ditarik/yanked) ke 1.0.230; tidak ada crate baru dan `Cargo.toml` tidak berubah selain versi.
 - `.github/workflows/audit.yml`: `cargo audit` terjadwal mingguan dan manual, terpisah dari `check.ps1`.

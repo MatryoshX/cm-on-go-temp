@@ -213,8 +213,6 @@ fn text_and_controls_have_enough_contrast_in_both_themes() {
         ("on-accent", "accent", 4.5),
         ("danger", "bg", 4.5),
         ("danger", "surface", 4.5),
-        ("digit", "surface", 4.5),
-        ("symbol", "surface", 4.5),
         ("control", "bg", 3.0),
         ("control", "surface", 3.0),
     ];
@@ -225,6 +223,62 @@ fn text_and_controls_have_enough_contrast_in_both_themes() {
                 ratio >= minimum,
                 "{name}: --{front} on --{back} is {ratio:.2}"
             );
+        }
+    }
+}
+
+/// The text of every `<button ...>` start tag of the page, without the angle brackets.
+fn button_tags(html: &str) -> impl Iterator<Item = &str> {
+    html.split("<button")
+        .skip(1)
+        .filter_map(|rest| rest.split('>').next())
+}
+
+#[test]
+fn every_icon_exists_and_every_button_with_one_has_a_tooltip_and_a_name() {
+    let (html, script) = (text("/"), text("/app.js"));
+    let mut with_icon = 0;
+    for tag in button_tags(html).filter(|tag| tag.contains("data-icon=\"")) {
+        with_icon += 1;
+        assert!(tag.contains("title=\""), "no tooltip: <button{tag}>");
+        // A "nav" button is named by its visible label; any other icon button by aria-label.
+        assert!(
+            tag.contains("class=\"nav\"") || tag.contains("aria-label=\""),
+            "no name: <button{tag}>"
+        );
+        let name = tag.split("data-icon=\"").nth(1).unwrap();
+        let name = name.split('"').next().unwrap();
+        assert!(
+            script.contains(&format!("\n  {name}: \"")),
+            "no icon named {name}"
+        );
+    }
+    assert!(with_icon >= 8, "{with_icon} icon buttons");
+}
+
+#[test]
+fn search_and_add_live_only_on_the_entries_page() {
+    let html = text("/");
+    let start = html.find("<section id=\"entries\"").unwrap();
+    let end = start + html[start..].find("</section>").unwrap();
+    for id in ["search", "btn-add", "list", "detail"] {
+        let at = html.find(&format!("id=\"{id}\"")).unwrap();
+        assert!(start < at && at < end, "{id} is outside the entries page");
+    }
+    // Every other page is a page of its own, never beside the list.
+    for id in ["form", "generator", "passwd", "backup", "install"] {
+        let at = html.find(&format!("id=\"{id}\"")).unwrap();
+        assert!(at > end, "{id} is inside the entries page");
+        assert!(html[at..].starts_with(&format!("id=\"{id}\" class=\"page narrow\"")));
+    }
+}
+
+#[test]
+fn the_large_text_view_is_gone_with_its_code_and_colours() {
+    // CP15 removed it (ROADMAP-V3, request 9); the password is still shown in the detail panel.
+    for (path, body) in page_assets() {
+        for removed in ["d-big", "renderBig", "--digit", "--symbol", "Large text"] {
+            assert!(!body.contains(removed), "{path} still contains {removed}");
         }
     }
 }

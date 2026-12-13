@@ -15,7 +15,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       # Installs what rust-toolchain.toml names (newer rustup no longer does it by itself).
       - name: Install the pinned Rust toolchain
         run: rustup show active-toolchain || rustup toolchain install

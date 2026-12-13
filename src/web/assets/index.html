@@ -38,135 +38,141 @@
 
 <div id="app-view" hidden>
   <nav id="sidebar" aria-label="Main">
-    <h1><img class="logo" src="/favicon.svg" alt="" width="32" height="32">Credential Manager</h1>
-    <button id="nav-entries" class="nav">Entries</button>
-    <button id="btn-gen" class="nav">Generator</button>
-    <button id="btn-passwd" class="nav">Change master password</button>
-    <button id="btn-backup" class="nav">Backup and restore</button>
-    <button id="btn-install" class="nav">Install to a drive</button>
+    <div class="brand">
+      <h1><img class="logo" src="/favicon.svg" alt="" width="32" height="32"><span class="label">Credential Manager</span></h1>
+      <button type="button" id="btn-rail" class="icon" data-icon="chevron" aria-label="Collapse sidebar" title="Collapse sidebar"></button>
+    </div>
+    <button class="nav" data-page="entries" data-icon="entries" title="Entries"><span class="label">Entries</span></button>
+    <button class="nav" data-page="generator" data-icon="dice" title="Generator"><span class="label">Generator</span></button>
+    <button class="nav" data-page="passwd" data-icon="key" title="Change master password"><span class="label">Change master password</span></button>
+    <button class="nav" data-page="backup" data-icon="backup" title="Backup and restore"><span class="label">Backup and restore</span></button>
+    <button class="nav" data-page="install" data-icon="drive" title="Install to a drive"><span class="label">Install to a drive</span></button>
     <div class="spacer"></div>
-    <label>Theme
+    <label class="extra">Theme
       <select id="theme">
         <option value="system">System</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
       </select>
     </label>
-    <p class="hint">Keys: / search, n add, g generator, c copy password, Esc close</p>
-    <a href="/fonts/OFL.txt" target="_blank" rel="noopener">Font licenses</a>
-    <button id="btn-quit">Lock and quit</button>
+    <p class="hint extra">Keys: / search, n add, g generator, c copy password, Esc close</p>
+    <a class="extra" href="/fonts/OFL.txt" target="_blank" rel="noopener">Font licenses</a>
+    <button class="nav" id="btn-quit" data-icon="power" title="Lock and quit"><span class="label">Lock and quit</span></button>
   </nav>
+
   <div id="content">
-  <header>
-    <input id="search" type="search" placeholder="Search name, service, username, URL, notes" autocomplete="off">
-    <button id="btn-add" class="primary">Add</button>
-  </header>
-  <div class="columns">
-    <section>
-      <table id="list">
-        <thead><tr><th>Name</th><th>Username</th><th>URL</th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p id="count"></p>
-    </section>
-    <section>
-      <div id="detail" class="panel" hidden>
-        <h2 id="d-name"></h2>
-        <dl>
-          <dt>Service</dt><dd id="d-service"></dd>
-          <dt>Username</dt><dd id="d-username"></dd>
-          <dt>Password</dt>
-          <dd><span id="d-password"></span>
-            <button id="d-reveal">Show</button>
-            <button id="d-copy">Copy</button>
-            <button id="d-big-btn">Large text</button>
-            <button id="d-qr-btn">QR</button></dd>
-          <dt>URL</dt><dd id="d-url"></dd>
-          <dt>Notes</dt><dd id="d-notes"></dd>
-          <dt>Created</dt><dd id="d-created"></dd>
-          <dt>Updated</dt><dd id="d-updated"></dd>
-        </dl>
-        <div id="d-big"></div>
-        <canvas id="d-qr" hidden></canvas>
-        <button id="d-edit">Edit</button>
-        <button id="d-delete" class="danger">Delete</button>
-      </div>
-
-      <form id="form" class="panel" hidden>
-        <h2 id="f-title"></h2>
-        <label>Name <input id="f-name" required maxlength="100" autocomplete="off"></label>
-        <label>Service (optional, groups entries) <input id="f-service" maxlength="100" autocomplete="off"></label>
-        <label>Username <input id="f-username" autocomplete="off"></label>
-        <label>Password
-          <input id="f-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
-        </label>
+    <section id="entries" class="page">
+      <header class="bar">
+        <input id="search" type="search" placeholder="Search name, service, username, URL, notes" aria-label="Search entries" autocomplete="off">
+        <button type="button" id="btn-add" class="primary icon" data-icon="plus" aria-label="Add entry" title="Add entry (n)"></button>
+      </header>
+      <div class="columns">
         <div>
-          <button type="button" id="f-generate">Generate</button>
-          <button type="button" id="f-show">Show</button>
+          <p id="empty" class="empty" hidden></p>
+          <table id="list">
+            <thead><tr><th>Name</th><th>Username</th><th>URL</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p id="count"></p>
         </div>
-        <label>URL <input id="f-url" autocomplete="off"></label>
-        <label>Notes (do not put secrets here) <textarea id="f-notes" rows="3"></textarea></label>
-        <button type="submit" class="primary">Save</button>
-        <button type="button" id="f-cancel">Cancel</button>
-      </form>
-
-      <form id="passwd" class="panel" hidden>
-        <h2>Change master password</h2>
-        <label>Current master password <input id="p-current" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
-        <label>New master password (at least 12 characters) <input id="p-new" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
-        <label>Repeat the new master password <input id="p-repeat" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
-        <button type="submit">Change</button>
-        <button type="button" id="p-cancel">Cancel</button>
-      </form>
-
-      <div id="backup" class="panel" hidden>
-        <h2>Backup and restore</h2>
-        <p>A backup is an encrypted copy of the vault that you save wherever you choose, for example on another drive. It opens only with the master password the vault has now, even if you change that password later. It contains all your passwords, so keep it apart from the vault.</p>
-        <button type="button" id="b-create">Save backup...</button>
-        <form id="b-restore-form">
-          <h3>Restore a backup</h3>
-          <p>This replaces the whole vault with the backup. The vault it replaces is kept next to it, in a file whose name contains "before-restore".</p>
-          <label>Backup file <input id="b-file" type="file" accept=".cmb" required></label>
-          <label>Master password of the backup <input id="b-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
-          <button type="submit" class="danger">Restore...</button>
-        </form>
+        <div id="detail" class="panel" hidden>
+          <h2 id="d-name"></h2>
+          <dl>
+            <dt>Service</dt><dd id="d-service"></dd>
+            <dt>Username</dt><dd id="d-username"></dd>
+            <dt>Password</dt>
+            <dd><span id="d-password"></span>
+              <button id="d-reveal">Show</button>
+              <button id="d-copy">Copy</button>
+              <button id="d-qr-btn">QR</button></dd>
+            <dt>URL</dt><dd id="d-url"></dd>
+            <dt>Notes</dt><dd id="d-notes"></dd>
+            <dt>Created</dt><dd id="d-created"></dd>
+            <dt>Updated</dt><dd id="d-updated"></dd>
+          </dl>
+          <canvas id="d-qr" hidden></canvas>
+          <button id="d-edit">Edit</button>
+          <button id="d-delete" class="danger">Delete</button>
+        </div>
       </div>
-
-      <div id="install" class="panel" hidden>
-        <h2>Install to a drive</h2>
-        <p>Copies this program to a USB drive so that you can open it from there on any Windows computer. Type the drive letter, for example E:, or a folder. A drive that holds Windows is refused.</p>
-        <p>Your vault is not copied. To bring your passwords along, save a backup on the Backup page, then open the program on the drive and restore the backup from its start screen.</p>
-        <form id="i-form">
-          <label>Drive or folder <input id="i-target" type="text" autocomplete="off" spellcheck="false" placeholder="E:" required></label>
-          <button id="i-button" type="submit">Install...</button>
-        </form>
-        <p id="i-result" role="status"></p>
-      </div>
-
-      <form id="generator" class="panel" hidden>
-        <h2>Generator</h2>
-        <label>Kind
-          <select id="g-kind">
-            <option value="password">Password</option>
-            <option value="pin">PIN</option>
-          </select>
-        </label>
-        <label>Length <input id="g-length" type="number" min="4" max="256" value="20"></label>
-        <label class="check"><input id="g-lower" type="checkbox" checked> lowercase letters</label>
-        <label class="check"><input id="g-upper" type="checkbox" checked> uppercase letters</label>
-        <label class="check"><input id="g-digits" type="checkbox" checked> digits</label>
-        <label class="check"><input id="g-symbols" type="checkbox" checked> symbols</label>
-        <label class="check"><input id="g-hiragana" type="checkbox"> hiragana (ひらがな)</label>
-        <label class="check"><input id="g-katakana" type="checkbox"> katakana (カタカナ)</label>
-        <label class="check"><input id="g-kanji" type="checkbox"> kanji (jōyō, 2136)</label>
-        <label class="check"><input id="g-typing" type="checkbox"> Easy to type (no 0 O 1 l I, groups of 4)</label>
-        <button type="submit">Generate</button>
-        <output id="g-result"></output>
-        <p id="g-info"></p>
-        <button type="button" id="g-copy" hidden>Copy</button>
-      </form>
     </section>
-  </div>
+
+    <form id="form" class="page narrow" hidden>
+      <div class="page-head">
+        <button type="button" id="f-back" class="icon" data-icon="back" aria-label="Back" title="Back"></button>
+        <h2 id="f-title"></h2>
+      </div>
+      <label>Name <input id="f-name" required maxlength="100" autocomplete="off"></label>
+      <label>Service (optional, groups entries) <input id="f-service" maxlength="100" autocomplete="off"></label>
+      <label>Username <input id="f-username" autocomplete="off"></label>
+      <label>Password
+        <input id="f-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
+      </label>
+      <div>
+        <button type="button" id="f-generate">Generate</button>
+        <button type="button" id="f-show">Show</button>
+      </div>
+      <label>URL <input id="f-url" autocomplete="off"></label>
+      <label>Notes (do not put secrets here) <textarea id="f-notes" rows="3"></textarea></label>
+      <button type="submit" class="primary">Save</button>
+      <button type="button" id="f-cancel">Cancel</button>
+    </form>
+
+    <form id="passwd" class="page narrow" hidden>
+      <h2>Change master password</h2>
+      <label>Current master password <input id="p-current" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+      <label>New master password (at least 12 characters) <input id="p-new" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+      <label>Repeat the new master password <input id="p-repeat" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+      <button type="submit">Change</button>
+      <button type="button" id="p-cancel">Cancel</button>
+    </form>
+
+    <div id="backup" class="page narrow" hidden>
+      <h2>Backup and restore</h2>
+      <p>A backup is an encrypted copy of the vault that you save wherever you choose, for example on another drive. It opens only with the master password the vault has now, even if you change that password later. It contains all your passwords, so keep it apart from the vault.</p>
+      <button type="button" id="b-create">Save backup...</button>
+      <form id="b-restore-form">
+        <h3>Restore a backup</h3>
+        <p>This replaces the whole vault with the backup. The vault it replaces is kept next to it, in a file whose name contains "before-restore".</p>
+        <label>Backup file <input id="b-file" type="file" accept=".cmb" required></label>
+        <label>Master password of the backup <input id="b-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+        <button type="submit" class="danger">Restore...</button>
+      </form>
+    </div>
+
+    <div id="install" class="page narrow" hidden>
+      <h2>Install to a drive</h2>
+      <p>Copies this program to a USB drive so that you can open it from there on any Windows computer. Type the drive letter, for example E:, or a folder. A drive that holds Windows is refused.</p>
+      <p>Your vault is not copied. To bring your passwords along, save a backup on the Backup page, then open the program on the drive and restore the backup from its start screen.</p>
+      <form id="i-form">
+        <label>Drive or folder <input id="i-target" type="text" autocomplete="off" spellcheck="false" placeholder="E:" required></label>
+        <button id="i-button" type="submit">Install...</button>
+      </form>
+      <p id="i-result" role="status"></p>
+    </div>
+
+    <form id="generator" class="page narrow" hidden>
+      <h2>Generator</h2>
+      <label>Kind
+        <select id="g-kind">
+          <option value="password">Password</option>
+          <option value="pin">PIN</option>
+        </select>
+      </label>
+      <label>Length <input id="g-length" type="number" min="4" max="256" value="20"></label>
+      <label class="check"><input id="g-lower" type="checkbox" checked> lowercase letters</label>
+      <label class="check"><input id="g-upper" type="checkbox" checked> uppercase letters</label>
+      <label class="check"><input id="g-digits" type="checkbox" checked> digits</label>
+      <label class="check"><input id="g-symbols" type="checkbox" checked> symbols</label>
+      <label class="check"><input id="g-hiragana" type="checkbox"> hiragana (ひらがな)</label>
+      <label class="check"><input id="g-katakana" type="checkbox"> katakana (カタカナ)</label>
+      <label class="check"><input id="g-kanji" type="checkbox"> kanji (jōyō, 2136)</label>
+      <label class="check"><input id="g-typing" type="checkbox"> Easy to type (no 0 O 1 l I, groups of 4)</label>
+      <button type="submit">Generate</button>
+      <output id="g-result"></output>
+      <p id="g-info"></p>
+      <button type="button" id="g-copy" hidden>Copy</button>
+    </form>
   </div>
   <div id="toasts" aria-live="polite"></div>
 </div>

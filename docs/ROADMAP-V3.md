@@ -188,8 +188,8 @@ ditetapkan bila dikerjakan setelah CP19.
 | CP | Status | Tag git | Tanggal |
 |---|---|---|---|
 | CP14 | Selesai (diverifikasi pemilik di Windows 11 dengan Brave) | cp14 (ringan), v2.0.1 dan v2.0.0 (beranotasi) | 2026-12-13 (commit `7b9adbb`) |
-| CP14.1 | Paket dikirim, menunggu verifikasi pemilik | cp14.1 (ringan) dan v2.0.2 (beranotasi) | - |
-| CP15 | Belum dimulai | - | - |
+| CP14.1 | Selesai (diverifikasi pemilik di Windows 11 dan GitHub) | cp14.1 (ringan) dan v2.0.2 (beranotasi) | 2026-12-13 (commit `a678fd4`) |
+| CP15 | Paket dikirim, menunggu verifikasi pemilik | cp15 (ringan) dan v2.1.0 (beranotasi) | - |
 | CP16 | Belum dimulai | - | - |
 | CP17 | Belum dimulai | - | - |
 | CP18 | Belum dimulai | - | - |
@@ -304,3 +304,43 @@ menyimpan bukan dari Argon2id; jeda 1 detik hanya saat membuka vault.
   `verify-cp14-1.ps1` di PowerShell 5.1 Windows, cabang `cfg(windows)`, dan `audit.yml` di GitHub
   (belum pernah berjalan; butuh jalan manual sekali, termasuk waktu `cargo install` di runner);
   itulah yang diverifikasi pemilik.
+- 2026-12-13, verifikasi CP14.1: pemilik menjalankan `verify-cp14-1.ps1` di Windows 11 (semua `[OK]`)
+  dan langkah G1-G3 di GitHub (sesuai); commit `a678fd4` ("CP14.1: koreksi audit dependensi") di-push
+  2026-12-13 13:33 UTC, tag `cp14.1` dan `v2.0.2` ada di GitHub. Temuan yang terlambat dilaporkan: log
+  CI memuat peringatan "Node.js 20 is deprecated" untuk `actions/checkout@v4` (GitHub sudah memaksanya
+  berjalan di Node 24, jadi CI tetap hijau). Keputusan pemilik: diperbaiki di paket CP15, bukan CP
+  tambahan sendiri, karena dua baris YAML terlalu kecil untuk satu CP.
+- 2026-12-13, CP15 (versi 2.1.0; cakupan CP tidak berubah): (1) Keputusan: opsi A untuk Add dan search
+  (bagian 6.1) dan sidebar yang bisa diciutkan sudah disetujui pemilik lewat R1-R4; penjelasan di bawah
+  memakai keduanya. Detail entri tetap di sebelah daftar di halaman Entries (daftar tampil sendirian
+  bila tidak ada entri yang dibuka); halaman lain, termasuk form Add/Edit dengan panah kembali, tampil
+  sendirian. Menu Generator masih ada sampai CP16. (2) Ikon antarmuka: rel sidebar butuh ikon, jadi
+  sembilan ikon garis ditulis sendiri sekarang (`UI_ICONS`, dicatat di `ICONS.md`), bukan menunggu CP18;
+  CP18 melengkapi dan memindahkannya. Pilihan ciut sidebar disimpan di `sessionStorage` (bukan rahasia;
+  hanya selama jendela terbuka). (3) Token desain: skala jarak 4 px, sudut, dua bayangan, skala huruf,
+  lebar sidebar; palet berkurang dua token (`--digit` dan `--symbol`, hanya dipakai "Large text") beserta
+  dua pasangan di tes kontras. Satu arahan CSP tidak berubah. (4) "Large text" dihapus lengkap: tombol,
+  tampilan, `renderBig`, CSS, token, dan tes yang menjaganya tetap hilang. (5) Perbaikan kecil yang
+  terbawa: markup lama punya `<output id="g-result"></o>` (tag penutup salah) sehingga keterangan dan
+  tombol Copy generator ikut berada di dalam `<output>` berhuruf besar; kini `</output>` dan keduanya
+  keluar dari `<output>`. Spasi di dalam `<dd>` detail entri tidak lagi dipertahankan (hanya catatan
+  yang `pre-wrap`), sehingga tombol Show/Copy/QR berjajar di samping password. Sidebar dan detail entri
+  menempel (sticky) saat daftar panjang digulir. (6) Peringatan Node.js 20 diperbaiki: `actions/checkout`
+  v4 ke v6 di `ci.yml` dan `audit.yml` (Swatinem/rust-cache tidak disebut peringatan dan tidak diubah).
+  Tidak ada perubahan dependensi, format data, atau profil release; `Cargo.lock` hanya versi `cm`.
+  Ukuran: sekitar 290 baris HTML/CSS/JS ditambah atau diubah (87+82+119 menurut `git diff`, dan 217
+  dihapus; diumumkan sekitar 450 karena perkiraan menghitung markup yang dipindah sebagai baru), 56
+  baris tes, dan skrip verifikasi. Diuji di sandbox Linux dengan Rust 1.100.1 (pemilik memakai 1.100.0):
+  `fmt` dan `clippy -D warnings` bersih, 182 tes unit dan 31 tes integrasi lulus (sebelumnya 179 dan 31),
+  dan Firefox 162 sungguhan (tanpa tampilan) terhadap server yang berjalan dengan vault uji: empat
+  halaman menu dan form tampil sendirian, Esc dan panah kembali, pintasan `/` dan `n` dari halaman lain,
+  pesan keadaan kosong dan "tidak ada yang cocok", rel sidebar (lebar 56 px, label tersembunyi, nama
+  tooltip ada, diingat setelah muat ulang), jendela sempit tanpa gulir samping. Daftar dengan 25 entri
+  pada jendela 1366x768 (area tampil 682 px): v2.0.2 menampilkan 15 baris utuh dengan baris setinggi
+  36,2 px, v2.1.0 menampilkan 19 baris dengan baris setinggi 30,8 px (sama-sama Firefox, entri sama).
+  BELUM diuji: Brave sebagai jendela aplikasi di Windows, tema System dan Light di semua halaman
+  (hanya Dark yang dilihat di sandbox), skrip `.ps1` di PowerShell 5.1, workflow dengan `checkout@v6`
+  di GitHub (belum pernah berjalan), dan keterbacaan dengan keyboard dan pembaca layar; itulah yang
+  diverifikasi pemilik. Langkah manual di skrip verifikasi CP6, CP7.1, dan CP10 yang menyebut tombol
+  "Large text" atau letak tombol lama menggambarkan tampilan sebelum CP15 dan tidak diubah (bagian
+  otomatisnya tetap berlaku); keputusan itu terbuka untuk dibalik.

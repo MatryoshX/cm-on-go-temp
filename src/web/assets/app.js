@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const PANELS = ["detail", "form", "generator", "passwd", "backup", "install"];
+const PAGES = ["entries", "form", "generator", "passwd", "backup", "install"]; // the pages of the application; one is shown at a time
 const MASK = "********";
 const REVEAL_MS = 15000; // a password stays visible at most this long, then hides itself
 const QR_MS = 30000; // the QR stays visible at most this long
@@ -9,7 +9,34 @@ const QUIET = 4; // QR quiet zone (in modules)
 const TOAST_MS = 5000; // a notice stays this long; an error stays twice as long
 const MAX_TOASTS = 3;
 const SVG_NS = "http://www.w3.org/2000/svg";
-const NAV = { generator: "btn-gen", passwd: "btn-passwd", backup: "btn-backup", install: "btn-install" }; // the other panels belong to "Entries"
+const RAIL_KEY = "cm-rail"; // sessionStorage: whether the sidebar is collapsed (not a secret)
+
+// Interface icons: 24 x 24 outlines drawn with strokes, made for this project (docs/ICONS.md).
+// A button names its icon in data-icon; the SVG is built here with the DOM, never from a string.
+const UI_ICONS = {
+  entries: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  dice: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01",
+  key: "M11 12.2 20 3.2M16 7.5 18.5 10M13.5 10 15.5 12M12 15a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+  backup: "M12 4v11M7.5 10.5 12 15l4.5-4.5M4 20h16",
+  drive: "M3 15 6 6h12l3 9v5H3zM3 15h18M17 18h.01",
+  power: "M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0",
+  plus: "M12 5v14M5 12h14",
+  back: "M19 12H5M11 6l-6 6 6 6",
+  chevron: "M15 6l-6 6 6 6",
+};
+
+function icon(name) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "ui-icon");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", UI_ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+
+for (const button of document.querySelectorAll("[data-icon]")) button.prepend(icon(button.dataset.icon));
 
 // Secret fields are text inputs masked by CSS (-webkit-text-security), not type="password":
 // browsers only offer to save a password from a field of type password. A browser cannot be
@@ -106,13 +133,12 @@ function endSession(text) {
   document.body.replaceChildren(message);
 }
 
-// Hides everything that shows the entry's password: the text, the large view, and the QR.
+// Hides everything that shows the entry's password: the text and the QR.
 function hideSecrets() {
   clearTimeout(hideTimer);
   revealed = false;
   $("d-password").textContent = MASK;
   $("d-reveal").textContent = "Show";
-  $("d-big").replaceChildren();
   $("d-qr").hidden = true;
 }
 
@@ -122,21 +148,6 @@ function hideLater(ms) {
     hideSecrets();
     say("Password hidden automatically.");
   }, ms);
-}
-
-// Large text, colored by character type, with a gap every 4 characters; the gap is display only
-// (CSS), not a space inside the text.
-function renderBig(password) {
-  const box = $("d-big");
-  box.replaceChildren();
-  [...password].forEach((ch, i) => {
-    const span = document.createElement("span");
-    span.textContent = ch;
-    if (/[0-9]/.test(ch)) span.classList.add("digit");
-    else if (!/[A-Za-z]/.test(ch)) span.classList.add("symbol");
-    if (i > 0 && i % 4 === 0) span.classList.add("gap");
-    box.append(span);
-  });
 }
 
 // Black QR on white; "dark" holds "1" (dark) or "0" per module, row by row.
@@ -207,8 +218,11 @@ async function guarded(task) {
   }
 }
 
-function showPanel(id) {
-  for (const panel of PANELS) $(panel).hidden = panel !== id;
+// Shows one page of the application. "entries" can also show the details of the chosen entry next
+// to the list. Whatever was typed on a page that is left is cleared, so secrets do not linger.
+function showPage(id, detail = false) {
+  for (const page of PAGES) $(page).hidden = page !== id;
+  $("detail").hidden = !detail;
   hideSecrets();
   generated = "";
   $("g-result").textContent = "";
@@ -216,11 +230,19 @@ function showPanel(id) {
   $("g-copy").hidden = true;
   for (const field of ["p-current", "p-new", "p-repeat", "b-password", "b-file", "i-target"]) $(field).value = "";
   $("i-result").textContent = "";
-  const current = NAV[id] || "nav-entries";
-  for (const button of document.querySelectorAll("#sidebar .nav")) {
-    if (button.id === current) button.setAttribute("aria-current", "page");
+  const current = id === "form" ? "entries" : id; // adding or editing is part of "Entries"
+  for (const button of document.querySelectorAll("#sidebar [data-page]")) {
+    if (button.dataset.page === current) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
+}
+
+function setRail(collapsed) {
+  const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+  $("app-view").classList.toggle("rail", collapsed);
+  $("btn-rail").setAttribute("aria-label", label);
+  $("btn-rail").title = label;
+  sessionStorage.setItem(RAIL_KEY, collapsed ? "1" : "0");
 }
 
 // The icons are not secret and are served by cm itself. Without them every entry simply gets
@@ -299,6 +321,11 @@ function renderList() {
   const body = $("list").tBodies[0];
   body.replaceChildren();
   const searching = $("search").value !== "";
+  $("list").hidden = listed.length === 0;
+  $("empty").hidden = listed.length > 0;
+  $("empty").textContent = searching
+    ? "No entry matches this search."
+    : "No entries yet. Use the + button (or press n) to add the first one.";
   for (const group of groupEntries(listed)) {
     if (!group.service) {
       addEntryRow(body, group.entries[0], false);
@@ -318,7 +345,7 @@ async function loadList() {
 
 async function openDetail(name) {
   entry = await api("/api/entry", { name });
-  showPanel("detail");
+  showPage("entries", true);
   $("d-name").replaceChildren(badge(entry.service, entry.name), entry.name);
   for (const field of ["service", "username", "url", "notes", "created", "updated"]) {
     $("d-" + field).textContent = entry[field] || "-";
@@ -334,7 +361,7 @@ async function copySecret(body) {
 
 function openForm(editing) {
   mode = editing ? "edit" : "add";
-  showPanel("form");
+  showPage("form");
   $("f-title").textContent = editing ? "Edit entry" : "Add entry";
   $("f-name").value = editing ? entry.name : "";
   $("f-service").value = editing ? entry.service : "";
@@ -354,7 +381,7 @@ async function enterApp(idleSeconds) {
   watchIdle();
   $("unlock-view").hidden = true;
   $("app-view").hidden = false;
-  showPanel(null);
+  showPage("entries");
   await loadList();
 }
 
@@ -412,18 +439,23 @@ $("create-form").addEventListener("submit", async (ev) => {
 
 $("search").addEventListener("input", () => guarded(loadList));
 $("btn-add").addEventListener("click", () => openForm(false));
-$("btn-gen").addEventListener("click", () => showPanel("generator"));
-$("btn-passwd").addEventListener("click", () => showPanel("passwd"));
-$("btn-backup").addEventListener("click", () => showPanel("backup"));
-$("btn-install").addEventListener("click", () => showPanel("install"));
-$("p-cancel").addEventListener("click", () => showPanel(null));
+$("p-cancel").addEventListener("click", () => showPage("entries"));
+
+for (const button of document.querySelectorAll("#sidebar [data-page]")) {
+  button.addEventListener("click", () => {
+    showPage(button.dataset.page);
+    if (button.dataset.page === "entries") $("search").focus();
+  });
+}
+$("btn-rail").addEventListener("click", () => setRail(!$("app-view").classList.contains("rail")));
+setRail(sessionStorage.getItem(RAIL_KEY) === "1");
 
 $("passwd").addEventListener("submit", (ev) => {
   ev.preventDefault();
   guarded(async () => {
     if ($("p-new").value !== $("p-repeat").value) throw new Error("The two new passwords do not match.");
     await api("/api/passwd", { current: $("p-current").value, new: $("p-new").value });
-    showPanel(null);
+    showPage("entries");
     say("Master password changed; the .bak backup file was updated too.");
   });
 });
@@ -584,15 +616,6 @@ $("d-reveal").addEventListener("click", () =>
   }),
 );
 
-$("d-big-btn").addEventListener("click", () =>
-  guarded(async () => {
-    const { password } = await api("/api/password", { name: entry.name });
-    hideSecrets();
-    renderBig(password);
-    hideLater(REVEAL_MS);
-  }),
-);
-
 $("d-qr-btn").addEventListener("click", () =>
   guarded(async () => {
     const qr = await api("/api/qr", { name: entry.name });
@@ -611,7 +634,7 @@ $("d-delete").addEventListener("click", () =>
     if (!(await ask("Delete entry", "Permanently delete the entry '" + entry.name + "'?", "Delete"))) return;
     await api("/api/delete", { name: entry.name });
     entry = null;
-    showPanel(null);
+    showPage("entries");
     await loadList();
     say("Entry deleted.");
   }),
@@ -638,7 +661,12 @@ $("form").addEventListener("submit", (ev) => {
   });
 });
 
-$("f-cancel").addEventListener("click", () => showPanel(mode === "edit" ? "detail" : null));
+// Leaving the form returns to the entry being edited, or to the list when adding.
+function leaveForm() {
+  showPage("entries", mode === "edit");
+}
+$("f-cancel").addEventListener("click", leaveForm);
+$("f-back").addEventListener("click", leaveForm);
 $("f-show").addEventListener("click", () => {
   const field = $("f-password");
   setMasked(field, !isMasked(field));
@@ -680,10 +708,6 @@ $("generator").addEventListener("submit", (ev) => {
 });
 $("g-copy").addEventListener("click", () => guarded(() => copySecret({ text: generated })));
 
-$("nav-entries").addEventListener("click", () => {
-  showPanel(null);
-  $("search").focus();
-});
 $("theme").addEventListener("change", () =>
   guarded(async () => {
     applyTheme($("theme").value);
@@ -693,17 +717,20 @@ $("theme").addEventListener("change", () =>
 $("confirm-yes").addEventListener("click", () => $("confirm").close("yes"));
 $("confirm-no").addEventListener("click", () => $("confirm").close("no"));
 
-// Esc leaves the open panel (the form counts as Cancel).
-function closePanel() {
-  if (!$("form").hidden) $("f-cancel").click();
-  else if (PANELS.some((id) => !$(id).hidden)) showPanel(null);
+// Esc leaves the open page or the open details (the form counts as Cancel).
+function closePage() {
+  if (!$("form").hidden) leaveForm();
+  else if ($("entries").hidden || !$("detail").hidden) showPage("entries");
 }
 
 // Single-key shortcuts work only outside text fields; a dialog handles its own keys.
 const SHORTCUTS = {
-  "/": () => $("search").focus(),
+  "/": () => {
+    if ($("entries").hidden) showPage("entries");
+    $("search").focus();
+  },
   n: () => openForm(false),
-  g: () => showPanel("generator"),
+  g: () => showPage("generator"),
   c: () => {
     if (!$("detail").hidden) guarded(() => copySecret({ name: entry.name }));
   },
@@ -711,7 +738,7 @@ const SHORTCUTS = {
 
 document.addEventListener("keydown", (ev) => {
   if ($("app-view").hidden || $("confirm").open || ev.ctrlKey || ev.altKey || ev.metaKey) return;
-  if (ev.key === "Escape") return closePanel();
+  if (ev.key === "Escape") return closePage();
   const shortcut = SHORTCUTS[ev.key];
   if (shortcut && !ev.target.closest("input, textarea, select")) {
     ev.preventDefault();
