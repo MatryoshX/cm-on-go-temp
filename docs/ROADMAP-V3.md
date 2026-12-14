@@ -189,8 +189,8 @@ ditetapkan bila dikerjakan setelah CP19.
 |---|---|---|---|
 | CP14 | Selesai (diverifikasi pemilik di Windows 11 dengan Brave) | cp14 (ringan), v2.0.1 dan v2.0.0 (beranotasi) | 2026-12-13 (commit `7b9adbb`) |
 | CP14.1 | Selesai (diverifikasi pemilik di Windows 11 dan GitHub) | cp14.1 (ringan) dan v2.0.2 (beranotasi) | 2026-12-13 (commit `a678fd4`) |
-| CP15 | Paket dikirim, menunggu verifikasi pemilik | cp15 (ringan) dan v2.1.0 (beranotasi) | - |
-| CP16 | Belum dimulai | - | - |
+| CP15 | Selesai (diverifikasi pemilik di Windows 11 dan GitHub) | cp15 (ringan) dan v2.1.0 (beranotasi) | 2026-12-13 (commit `4041c99`) |
+| CP16 | Paket dikirim, menunggu verifikasi pemilik | cp16 (ringan) dan v2.2.0 (beranotasi) | - |
 | CP17 | Belum dimulai | - | - |
 | CP18 | Belum dimulai | - | - |
 | CP19 | Belum dimulai | - | - |
@@ -207,6 +207,7 @@ ditetapkan bila dikerjakan setelah CP19.
 | Laporan password ganda/lemah (lokal) | Sudah di backlog V2 | Kandidat fase berikutnya |
 | Penyortiran daftar, riwayat password, tempat sampah, TOTP, impor CSV | Backlog V2 | Tidak di fase ini |
 | Unggah ikon sendiri | Ditolak (6.2) | Tidak dikerjakan |
+| `/api/copy` dengan kolom `text` | Dipakai tombol Copy halaman Generator lama; sejak CP16 halaman tidak memakainya. Masih dipakai probe token di `verify-cp6.ps1` dan punya tes sendiri | Pilih satu, di CP tersendiri: hapus (kontrak API berubah, `verify-cp6` ikut disesuaikan) atau pakai (mis. tombol Copy di samping kolom Password form) |
 
 Tentang beberapa hal yang bisa tampak sebagai usulan tetapi **sudah ada**: kotak huruf untuk layanan
 tanpa ikon (CP11), dan menyimpan tanpa menjalankan Argon2id (CP8, kunci data acak). Jadi jeda saat
@@ -344,3 +345,47 @@ menyimpan bukan dari Argon2id; jeda 1 detik hanya saat membuka vault.
   diverifikasi pemilik. Langkah manual di skrip verifikasi CP6, CP7.1, dan CP10 yang menyebut tombol
   "Large text" atau letak tombol lama menggambarkan tampilan sebelum CP15 dan tidak diubah (bagian
   otomatisnya tetap berlaku); keputusan itu terbuka untuk dibalik.
+- 2026-12-13, verifikasi CP15: pemilik menjalankan di Windows 11: T1-T9 sesuai; T10: jumlah baris daftar yang
+  terlihat utuh 18 bila tidak ada pengelompokan, dan lebih sedikit bila ada nama kelompok (contoh GitHub), karena
+  baris nama kelompok memakai tempat; G1-G2 hijau, dan peringatan "Node.js 20 is deprecated" sudah tidak muncul.
+  Commit `4041c99` ("CP15: tata letak dan navigasi") di-push 2026-12-13, tag `cp15` (ringan) dan `v2.1.0`
+  (beranotasi) ada di GitHub. Angka 18 baris dan angka sandbox (19 baris, Firefox) tidak dibandingkan langsung:
+  browser dan tinggi layarnya berbeda. Tidak ada temuan yang perlu CP tambahan.
+- 2026-12-14, CP16 (versi 2.2.0; cakupan CP tidak berubah): (1) Keputusan awal chat, oleh pemilik: opsi generator
+  terakhir dipakai TIDAK disimpan (rekomendasi di bagian 5 adalah menyimpan; keputusan pemilik yang berlaku), jadi
+  tidak ada perubahan Rust, berkas pengaturan, atau format; opsi hanya bertahan selama halaman terbuka dan kembali ke
+  bawaan saat jendela dibuka lagi. Perkiraan kekuatan ("~N bits" dan label) ditampilkan, sesuai rekomendasi; datanya
+  sudah dikembalikan `/api/generate`, jadi tanpa logika baru. (2) Rancangan: tombol dadu mengisi kolom Password dengan
+  pengaturan panel; tombol penyetel (ikon baru `sliders`, ikon antarmuka kini sepuluh, dicatat di `ICONS.md`) membuka
+  panel Type, Length, dan chip; chip `aria-pressed` dengan nama dan tooltip sesuai 6.4, warna aktif dari token palet
+  ditambah tanda centang yang digambar CSS (jadi bukan hanya warna); minimal satu jenis karakter harus aktif (chip
+  terakhir tidak bisa dimatikan, ada pemberitahuan; server tetap menolak dengan 400); Type PIN menyembunyikan chip,
+  mengisi Length 6 dan batas 32; "Easy to type" menampilkan hasil per 4 karakter di bawah kolom, sedangkan kolom
+  berisi password tanpa spasi; `g` membuka form Add dengan panel terbuka (atau membuka panel bila form sudah terbuka);
+  Enter di Length membuat password dan tidak menyimpan entri. Pesan "Kind" menjadi "Type". (3) Temuan saat uji di
+  browser dan perbaikannya: kolom Length ikut divalidasi form entri, sehingga panjang di luar batas (mis. 2) membuat
+  tombol Save diam saja tanpa pesan. Kolom itu dilepas dari form lewat `form="no-form"` (batas `min` dan `max` tetap
+  untuk panah naik-turun, pemeriksaan sebenarnya tetap di server); dijaga tes
+  `the_generator_lives_in_the_entry_form_with_one_chip_per_option`. (4) `/api/copy` dengan `text` tidak lagi dipakai
+  halaman tetapi sengaja dibiarkan: masih dipakai `verify-cp6.ps1` dan punya tes, dan menghapusnya mengubah kontrak
+  API (bukan cakupan CP16); masuk backlog bagian 8. (5) Langkah manual di skrip verifikasi lama (CP5, CP7, CP7.1,
+  CP10, CP12, CP15) yang menyebut halaman Generator, tombol Generate, atau "Kind" menggambarkan tampilan sebelum CP16
+  dan tidak diubah; bagian otomatisnya tetap berlaku (keputusan yang sama dengan CP15, terbuka untuk dibalik).
+  Tidak ada perubahan dependensi, format data, aturan keamanan (CSP tidak berubah), atau profil release; `Cargo.lock`
+  hanya versi `cm`.
+  Ukuran: HTML/CSS/JS +130 dan -73 baris menurut `git diff` (netto +57; diumumkan sekitar 330, jauh lebih kecil
+  karena Rust tidak berubah dan `/api/generate` serta generatornya dipakai ulang; tidak ditambah-tambah agar
+  mencapai angka), 41 baris tes (1 tes baru, 1 diubah), 141 baris skrip verifikasi.
+  Diuji di sandbox Linux dengan Rust 1.100.0 yang sama persis dengan milik pemilik (`rustc 1.100.0 (0ef1bc386
+  2026-11-09)`, dari conda-forge): `fmt` dan `clippy --all-targets -D warnings` bersih, 183 tes unit dan 31 tes
+  integrasi lulus (sebelumnya 182 dan 31); `scripts/check.ps1` lulus utuh di PowerShell 7; skrip
+  `verify-cp16.ps1` lolos pemeriksaan sintaks dan 13 pemeriksaan server di Bagian 2 lulus terhadap server yang
+  berjalan; Firefox 162 sungguhan (tanpa tampilan, Selenium) terhadap server dengan vault uji: 37 pemeriksaan lulus
+  (menu tanpa Generator, dadu, kekuatan, panel, 8 chip dan namanya, chip terakhir, huruf kecil, kanji, kana,
+  Easy to type dengan 4 kelompok dan tanpa 0 O 1 l I, PIN, kembali ke Password, Enter di Length, galat panjang,
+  Save dengan Length tidak valid, Edit, pintasan `g` `n` Esc, jendela sempit tanpa gulir samping), dan tangkapan
+  layar tema terang, gelap, dan sempit diperiksa.
+  BELUM diuji: Brave sebagai jendela aplikasi di Windows, tema System (yang dilihat hanya terang dan gelap),
+  tampilan kanji dengan font di jendela asli, `verify-cp16.ps1` di PowerShell 5.1 (Bagian 1 dan 3 hanya diperiksa
+  sintaksnya), cincin fokus dengan Tab dan pembaca layar pada chip, workflow CI untuk commit ini; itulah yang
+  diverifikasi pemilik.

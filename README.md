@@ -6,7 +6,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP15, versi 2.1.0** (tata letak dan navigasi: halaman penuh, sidebar yang bisa diciutkan, tampilan lebih padat). Berikutnya: CP16-CP19 (`docs/ROADMAP-V3.md`).
+**Status saat ini: CP16, versi 2.2.0** (generator di form entri: tombol dadu, panel penyetel, chip jenis karakter). Berikutnya: CP17-CP19 (`docs/ROADMAP-V3.md`).
 Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 2, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
 Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md`, `docs/ROADMAP-V2.md`, dan `docs/ROADMAP-V3.md`.
 
@@ -56,6 +56,7 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `scripts/verify-cp13-2.ps1` | Skrip pengecekan CP13.2 (perintah `install`, `/api/install`, halaman Install, menjalankan salinan di flashdisk; vault uji) |
 | `scripts/verify-cp14-1.ps1` | Skrip pengecekan CP14.1 (versi, `Cargo.lock` tanpa paket rentan atau yanked, `audit.yml`, `cargo audit` bila terpasang; tanpa mengetik, tanpa vault) |
 | `scripts/verify-cp15.ps1` | Skrip pengecekan CP15 (versi, `check.ps1`, workflow memakai checkout v6, halaman dan CSP dari server tanpa mengetik; langkah manual tata letak, ciut sidebar, pintasan, tema di jendela asli; vault uji) |
+| `scripts/verify-cp16.ps1` | Skrip pengecekan CP16 (versi, `check.ps1`, halaman, skrip, dan gaya dari server, pembuatan password lewat API tanpa mengetik; langkah manual generator di form entri di jendela asli; vault uji) |
 | `scripts/check.ps1` | Satu perintah "lulus": format, lint, tes, versi (Cargo.toml = CHANGELOG = `cm --version`), pohon proyek tidak berubah; dipakai komputer dan CI |
 | `scripts/verify-cp14.ps1` | Skrip pengecekan CP14 (`check.ps1`, berkas baru, ikon dan CSP dari server, jendela Brave dan `--clean-profile`; vault uji) |
 | `docs/PANDUAN-HARIAN.md` | Pemakaian sehari-hari dan batasan keamanan yang harus dipahami |

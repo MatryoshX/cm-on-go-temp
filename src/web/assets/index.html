@@ -43,7 +43,6 @@
       <button type="button" id="btn-rail" class="icon" data-icon="chevron" aria-label="Collapse sidebar" title="Collapse sidebar"></button>
     </div>
     <button class="nav" data-page="entries" data-icon="entries" title="Entries"><span class="label">Entries</span></button>
-    <button class="nav" data-page="generator" data-icon="dice" title="Generator"><span class="label">Generator</span></button>
     <button class="nav" data-page="passwd" data-icon="key" title="Change master password"><span class="label">Change master password</span></button>
     <button class="nav" data-page="backup" data-icon="backup" title="Backup and restore"><span class="label">Backup and restore</span></button>
     <button class="nav" data-page="install" data-icon="drive" title="Install to a drive"><span class="label">Install to a drive</span></button>
@@ -55,7 +54,7 @@
         <option value="dark">Dark</option>
       </select>
     </label>
-    <p class="hint extra">Keys: / search, n add, g generator, c copy password, Esc close</p>
+    <p class="hint extra">Keys: / search, n add, g add with generator, c copy password, Esc close</p>
     <a class="extra" href="/fonts/OFL.txt" target="_blank" rel="noopener">Font licenses</a>
     <button class="nav" id="btn-quit" data-icon="power" title="Lock and quit"><span class="label">Lock and quit</span></button>
   </nav>
@@ -105,13 +104,39 @@
       <label>Name <input id="f-name" required maxlength="100" autocomplete="off"></label>
       <label>Service (optional, groups entries) <input id="f-service" maxlength="100" autocomplete="off"></label>
       <label>Username <input id="f-username" autocomplete="off"></label>
-      <label>Password
-        <input id="f-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
-      </label>
-      <div>
-        <button type="button" id="f-generate">Generate</button>
-        <button type="button" id="f-show">Show</button>
+      <div class="field">
+        <label for="f-password">Password</label>
+        <div class="inline">
+          <input id="f-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
+          <button type="button" id="f-random" class="icon" data-icon="dice" aria-label="Generate a password" title="Generate a password (g opens the settings)"></button>
+          <button type="button" id="f-options" class="icon" data-icon="sliders" aria-label="Generator settings" title="Generator settings" aria-expanded="false" aria-controls="gen-panel"></button>
+          <button type="button" id="f-show">Show</button>
+        </div>
       </div>
+      <div id="gen-panel" class="panel" hidden>
+        <div class="gen-row">
+          <label>Type
+            <select id="g-type">
+              <option value="password">Password</option>
+              <option value="pin">PIN</option>
+            </select>
+          </label>
+          <!-- Not part of the entry form (form names no form): a length outside min and max must not block Save. The server checks it. -->
+          <label>Length <input id="g-length" form="no-form" type="number" min="4" max="256" value="20"></label>
+        </div>
+        <div id="g-chips" class="chips" role="group" aria-label="Characters">
+          <button type="button" class="chip" data-chip="lower" aria-pressed="true" title="Lowercase letters">a-z</button>
+          <button type="button" class="chip" data-chip="upper" aria-pressed="true" title="Uppercase letters">A-Z</button>
+          <button type="button" class="chip" data-chip="digits" aria-pressed="true" title="Digits">0-9</button>
+          <button type="button" class="chip" data-chip="symbols" aria-pressed="true" title="Symbols that are easy to find on a phone keyboard">!@#</button>
+          <button type="button" class="chip" data-chip="hiragana" aria-pressed="false" title="Hiragana">ひらがな</button>
+          <button type="button" class="chip" data-chip="katakana" aria-pressed="false" title="Katakana">カタカナ</button>
+          <button type="button" class="chip" data-chip="kanji" aria-pressed="false" title="Kanji (jōyō, 2136)">漢字</button>
+          <button type="button" class="chip" data-chip="typing" aria-pressed="false" title="No 0 O 1 l I; shown in groups of 4 below the field">Easy to type</button>
+        </div>
+      </div>
+      <output id="g-preview" hidden></output>
+      <p id="g-info" role="status"></p>
       <label>URL <input id="f-url" autocomplete="off"></label>
       <label>Notes (do not put secrets here) <textarea id="f-notes" rows="3"></textarea></label>
       <button type="submit" class="primary">Save</button>
@@ -150,29 +175,6 @@
       </form>
       <p id="i-result" role="status"></p>
     </div>
-
-    <form id="generator" class="page narrow" hidden>
-      <h2>Generator</h2>
-      <label>Kind
-        <select id="g-kind">
-          <option value="password">Password</option>
-          <option value="pin">PIN</option>
-        </select>
-      </label>
-      <label>Length <input id="g-length" type="number" min="4" max="256" value="20"></label>
-      <label class="check"><input id="g-lower" type="checkbox" checked> lowercase letters</label>
-      <label class="check"><input id="g-upper" type="checkbox" checked> uppercase letters</label>
-      <label class="check"><input id="g-digits" type="checkbox" checked> digits</label>
-      <label class="check"><input id="g-symbols" type="checkbox" checked> symbols</label>
-      <label class="check"><input id="g-hiragana" type="checkbox"> hiragana (ひらがな)</label>
-      <label class="check"><input id="g-katakana" type="checkbox"> katakana (カタカナ)</label>
-      <label class="check"><input id="g-kanji" type="checkbox"> kanji (jōyō, 2136)</label>
-      <label class="check"><input id="g-typing" type="checkbox"> Easy to type (no 0 O 1 l I, groups of 4)</label>
-      <button type="submit">Generate</button>
-      <output id="g-result"></output>
-      <p id="g-info"></p>
-      <button type="button" id="g-copy" hidden>Copy</button>
-    </form>
   </div>
   <div id="toasts" aria-live="polite"></div>
 </div>

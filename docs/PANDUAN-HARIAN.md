@@ -29,7 +29,7 @@ dan bilah alamat; bila keduanya tidak ada, halaman terbuka sebagai tab di browse
   `.\cm.exe ui --idle-minutes N`, 1 sampai 120).
 - Tampilan: menu **Theme** di sidebar memilih System (mengikuti Windows), Light, atau Dark; pilihan
   disimpan di `vault\vault.cmv.settings` (berkas kecil yang tidak rahasia, boleh ikut disalin).
-  Pintasan keyboard di luar kolom ketik: `/` cari, `n` tambah, `g` generator, `c` salin password
+  Pintasan keyboard di luar kolom ketik: `/` cari, `n` tambah, `g` tambah dengan panel generator terbuka, `c` salin password
   entri yang terbuka, `Esc` tutup panel. Notifikasi muncul di pojok kanan bawah dan hilang
   sendiri (klik untuk menutup).
 - Klik dua kali lagi saat aplikasi sudah terbuka tidak membuka yang kedua: sebuah jendela hitam
@@ -97,7 +97,13 @@ kembali dengan sendirinya saat kamu mencari. Ikon layanan ikut dengan program (t
 layanan yang tidak punya ikon memakai kotak berisi huruf pertamanya. Penutupan grup tidak diingat
 setelah halaman dimuat ulang.
 
-**Karakter Jepang di generator.** Halaman Generator punya tiga kotak pilihan, kosong secara bawaan:
+**Generator password.** Generator ada di form Add/Edit: tombol dadu di samping kolom Password mengisinya
+dengan password acak, dan tombol penyetel di sebelahnya membuka panel berisi Type (Password atau PIN), Length,
+dan chip jenis karakter (`a-z`, `A-Z`, `0-9`, `!@#`, tiga chip Jepang, dan `Easy to type` yang membuang
+`0 O 1 l I` dan menampilkan hasil per 4 karakter di bawah kolom). Minimal satu jenis karakter harus aktif.
+Pilihanmu hanya diingat selama jendela terbuka. Password yang dihasilkan baru tersimpan setelah **Save**.
+
+**Karakter Jepang di generator.** Tiga chip Jepang di panel itu mati secara bawaan:
 hiragana (71 karakter), katakana (71), dan kanji jōyō (2136). Di terminal opsinya `--hiragana`,
 `--katakana`, `--kanji`; opsi itu menambah karakter ke yang sudah dipilih, jadi untuk password
 yang hanya berisi karakter Jepang matikan jenis lain (`--no-lower --no-upper --no-digits

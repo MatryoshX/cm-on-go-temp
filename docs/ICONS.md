@@ -63,10 +63,11 @@ di editor teks. Browser hanya mau memuatnya karena CSP punya `img-src 'self'`
 
 ## Ikon antarmuka (CP15)
 
-Tombol di sidebar dan tombol berikon di halaman memakai sembilan ikon garis 24 x 24 yang ditulis
+Tombol di sidebar dan tombol berikon di halaman memakai sepuluh ikon garis 24 x 24 yang ditulis
 sendiri untuk proyek ini (bukan dari Simple Icons atau paket lain, tanpa merek) dan berlisensi sama
 dengan kodenya (MIT). Datanya ada di tabel `UI_ICONS` di `src/web/assets/app.js`: satu string data
-path SVG per ikon (`entries`, `dice`, `key`, `backup`, `drive`, `power`, `plus`, `back`, `chevron`).
+path SVG per ikon (`entries`, `dice`, `key`, `backup`, `drive`, `power`, `plus`, `back`, `chevron`, dan `sliders`,
+yang ditambahkan di CP16 untuk tombol penyetel generator di form entri).
 Tombol menyebut ikonnya lewat atribut `data-icon`; halaman membuat elemen SVG dengan DOM
 (`icon()` di `app.js`), tanpa `innerHTML`, digambar dengan garis berwarna teks tombol sehingga ikut
 tema terang/gelap. Cara membuat ulang: ubah string path di tabel itu; tidak ada alat lain.

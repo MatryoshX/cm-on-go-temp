@@ -266,10 +266,50 @@ fn search_and_add_live_only_on_the_entries_page() {
         assert!(start < at && at < end, "{id} is outside the entries page");
     }
     // Every other page is a page of its own, never beside the list.
-    for id in ["form", "generator", "passwd", "backup", "install"] {
+    for id in ["form", "passwd", "backup", "install"] {
         let at = html.find(&format!("id=\"{id}\"")).unwrap();
         assert!(at > end, "{id} is inside the entries page");
         assert!(html[at..].starts_with(&format!("id=\"{id}\" class=\"page narrow\"")));
+    }
+}
+
+#[test]
+fn the_generator_lives_in_the_entry_form_with_one_chip_per_option() {
+    let (html, script) = (text("/"), text("/app.js"));
+    // CP16 removed the Generator page and its menu entry (ROADMAP-V3, requests 4 and 7).
+    for gone in [
+        "id=\"generator\"",
+        "data-page=\"generator\"",
+        "g-kind",
+        "Kind",
+        "g-copy",
+    ] {
+        assert!(!html.contains(gone), "the page still contains {gone}");
+    }
+    assert!(!script.contains("\"generator\""));
+
+    // The length box is outside the entry form's validation, or an out-of-range length would
+    // silently stop the entry from being saved.
+    assert!(html.contains("id=\"g-length\" form=\"no-form\""));
+
+    let form = html.find("id=\"form\"").unwrap();
+    let panel = html.find("id=\"gen-panel\"").unwrap();
+    let next_page = html.find("id=\"passwd\"").unwrap();
+    assert!(
+        form < panel && panel < next_page,
+        "the panel is not in the form"
+    );
+
+    // One chip for each character type and one for "Easy to type"; each explains itself in a
+    // tooltip and says whether it starts on.
+    let chips: Vec<&str> = html.split("data-chip=\"").skip(1).collect();
+    assert_eq!(chips.len(), 8);
+    for chip in chips {
+        let tag = chip.split('>').next().unwrap();
+        assert!(
+            tag.contains("title=\"") && tag.contains("aria-pressed=\""),
+            "{tag}"
+        );
     }
 }
 

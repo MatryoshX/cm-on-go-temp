@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const PAGES = ["entries", "form", "generator", "passwd", "backup", "install"]; // the pages of the application; one is shown at a time
+const PAGES = ["entries", "form", "passwd", "backup", "install"]; // the pages of the application; one is shown at a time
 const MASK = "********";
 const REVEAL_MS = 15000; // a password stays visible at most this long, then hides itself
 const QR_MS = 30000; // the QR stays visible at most this long
@@ -10,6 +10,10 @@ const TOAST_MS = 5000; // a notice stays this long; an error stays twice as long
 const MAX_TOASTS = 3;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const RAIL_KEY = "cm-rail"; // sessionStorage: whether the sidebar is collapsed (not a secret)
+const CHAR_CHIPS = ["lower", "upper", "digits", "symbols", "hiragana", "katakana", "kanji"]; // at least one stays on
+const GROUP = 4; // "Easy to type" shows the password in groups of this many characters
+const PIN_LENGTH = 6; // the length the generator offers for a PIN
+const PASSWORD_LENGTH = 20; // and for a password
 
 // Interface icons: 24 x 24 outlines drawn with strokes, made for this project (docs/ICONS.md).
 // A button names its icon in data-icon; the SVG is built here with the DOM, never from a string.
@@ -23,6 +27,7 @@ const UI_ICONS = {
   plus: "M12 5v14M5 12h14",
   back: "M19 12H5M11 6l-6 6 6 6",
   chevron: "M15 6l-6 6 6 6",
+  sliders: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4",
 };
 
 function icon(name) {
@@ -69,7 +74,6 @@ const folded = new Set(); // services (lower case) whose group is closed; forgot
 let entry = null; // the entry being viewed (without its password)
 let mode = "add"; // "add" or "edit"
 let revealed = false;
-let generated = "";
 let hideTimer = 0;
 let idleTimer = 0;
 let idleMs = 0; // told by the server when the vault is unlocked
@@ -224,10 +228,7 @@ function showPage(id, detail = false) {
   for (const page of PAGES) $(page).hidden = page !== id;
   $("detail").hidden = !detail;
   hideSecrets();
-  generated = "";
-  $("g-result").textContent = "";
-  $("g-info").textContent = "";
-  $("g-copy").hidden = true;
+  clearGenerated();
   for (const field of ["p-current", "p-new", "p-repeat", "b-password", "b-file", "i-target"]) $(field).value = "";
   $("i-result").textContent = "";
   const current = id === "form" ? "entries" : id; // adding or editing is part of "Entries"
@@ -359,9 +360,10 @@ async function copySecret(body) {
   say("Copied; cleared automatically in " + clear_seconds + " seconds if you have not replaced it.");
 }
 
-function openForm(editing) {
+function openForm(editing, withSettings = false) {
   mode = editing ? "edit" : "add";
   showPage("form");
+  showSettings(withSettings);
   $("f-title").textContent = editing ? "Edit entry" : "Add entry";
   $("f-name").value = editing ? entry.name : "";
   $("f-service").value = editing ? entry.service : "";
@@ -671,42 +673,82 @@ $("f-show").addEventListener("click", () => {
   const field = $("f-password");
   setMasked(field, !isMasked(field));
 });
-$("f-generate").addEventListener("click", () =>
-  guarded(async () => {
-    const result = await api("/api/generate", {
-      length: 20, lower: true, upper: true, digits: true, symbols: true, no_ambiguous: false,
-    });
-    $("f-password").value = result.password;
-    setMasked($("f-password"), false);
-  }),
-);
 
-$("generator").addEventListener("submit", (ev) => {
-  ev.preventDefault();
-  guarded(async () => {
-    const typing = $("g-typing").checked;
-    const result = await api("/api/generate", {
-      pin: $("g-kind").value === "pin",
-      length: Number($("g-length").value),
-      lower: $("g-lower").checked,
-      upper: $("g-upper").checked,
-      digits: $("g-digits").checked,
-      symbols: $("g-symbols").checked,
-      hiragana: $("g-hiragana").checked,
-      katakana: $("g-katakana").checked,
-      kanji: $("g-kanji").checked,
-      no_ambiguous: typing,
-      group: typing ? 4 : 0,
-    });
-    generated = result.password;
-    $("g-result").textContent = result.display;
-    $("g-info").textContent =
-      "Strength: about " + result.bits + " bits (" + result.label + ")." +
-      (typing ? " Spaces are only a display separator, not part of the password." : "");
-    $("g-copy").hidden = false;
-  });
+// The generator lives in the entry form: a dice button fills the password field using the
+// settings of the panel that the sliders button opens. The options are kept only while the
+// page is open (they are not saved).
+const chip = (name) => document.querySelector('[data-chip="' + name + '"]');
+const chipOn = (name) => chip(name).getAttribute("aria-pressed") === "true";
+
+function showSettings(open) {
+  $("gen-panel").hidden = !open;
+  $("f-options").setAttribute("aria-expanded", String(open));
+}
+
+// What the generator shows besides the password field; cleared whenever the password changes.
+function clearGenerated() {
+  $("g-preview").textContent = "";
+  $("g-preview").hidden = true;
+  $("g-info").textContent = "";
+}
+
+function generatorRequest() {
+  const pin = $("g-type").value === "pin";
+  const typing = !pin && chipOn("typing");
+  return {
+    pin,
+    length: Number($("g-length").value),
+    lower: chipOn("lower"),
+    upper: chipOn("upper"),
+    digits: chipOn("digits"),
+    symbols: chipOn("symbols"),
+    hiragana: chipOn("hiragana"),
+    katakana: chipOn("katakana"),
+    kanji: chipOn("kanji"),
+    no_ambiguous: typing,
+    group: typing ? GROUP : 0,
+  };
+}
+
+async function fillGeneratedPassword() {
+  const request = generatorRequest();
+  const result = await api("/api/generate", request);
+  $("f-password").value = result.password;
+  setMasked($("f-password"), false);
+  $("g-preview").textContent = result.display;
+  $("g-preview").hidden = request.group === 0;
+  $("g-info").textContent =
+    "Strength: about " + result.bits + " bits (" + result.label + ")." +
+    (request.group > 0 ? " The spaces above are only for reading; they are not part of the password." : "");
+}
+
+$("f-random").addEventListener("click", () => guarded(fillGeneratedPassword));
+$("f-options").addEventListener("click", () => showSettings($("gen-panel").hidden));
+$("f-password").addEventListener("input", clearGenerated);
+
+$("g-chips").addEventListener("click", (ev) => {
+  const target = ev.target.closest("[data-chip]");
+  if (!target) return;
+  target.setAttribute("aria-pressed", String(!chipOn(target.dataset.chip)));
+  if (!CHAR_CHIPS.some(chipOn)) {
+    target.setAttribute("aria-pressed", "true");
+    say("At least one character type must stay on.");
+  }
 });
-$("g-copy").addEventListener("click", () => guarded(() => copySecret({ text: generated })));
+
+$("g-type").addEventListener("change", () => {
+  const pin = $("g-type").value === "pin";
+  $("g-chips").hidden = pin; // a PIN is digits only
+  $("g-length").max = pin ? 32 : 256;
+  $("g-length").value = pin ? PIN_LENGTH : PASSWORD_LENGTH;
+});
+
+// Enter in the length box generates; it must not save the entry.
+$("g-length").addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter") return;
+  ev.preventDefault();
+  guarded(fillGeneratedPassword);
+});
 
 $("theme").addEventListener("change", () =>
   guarded(async () => {
@@ -730,7 +772,10 @@ const SHORTCUTS = {
     $("search").focus();
   },
   n: () => openForm(false),
-  g: () => showPage("generator"),
+  g: () => {
+    if ($("form").hidden) openForm(false, true);
+    else showSettings(true);
+  },
   c: () => {
     if (!$("detail").hidden) guarded(() => copySecret({ name: entry.name }));
   },

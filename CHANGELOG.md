@@ -4,6 +4,9 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 2.2.0 - CP16 - 2026-12-14
+- Generator pindah ke form Add/Edit: tombol dadu di samping kolom password mengisinya, tombol penyetel membuka panel (Type, Length, chip `a-z`, `A-Z`, `0-9`, `!@#`, `ひらがな`, `カタカナ`, `漢字`, `Easy to type`); `Kind` menjadi `Type`; perkiraan kekuatan tampil di bawah kolom; menu Generator dihapus dan `g` membuka form Add dengan panel terbuka. Opsi tidak disimpan.
+
 ## 2.1.0 - CP15 - 2026-12-13
 - Tata letak baru: tiap menu (Entries, Generator, Change master password, Backup and restore, Install to a drive, form Add/Edit) adalah halaman penuh; kolom cari dan tombol `+` hanya di Entries; sidebar bisa diciutkan ke rel ikon; tampilan lebih padat dengan skala jarak, sudut, dan huruf; keadaan kosong yang ramah. Opsi "Large text" dihapus.
 - `actions/checkout` di `ci.yml` dan `audit.yml` naik ke v6 (runtime Node 24; menghilangkan peringatan deprecation Node.js 20).
