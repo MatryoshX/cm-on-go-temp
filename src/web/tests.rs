@@ -314,6 +314,30 @@ fn the_generator_lives_in_the_entry_form_with_one_chip_per_option() {
 }
 
 #[test]
+fn the_secret_key_has_its_own_masked_field_and_rows() {
+    let (html, script) = (text("/"), text("/app.js"));
+    let form = html.find("id=\"form\"").unwrap();
+    let key = html.find("id=\"f-key\"").unwrap();
+    let next_page = html.find("id=\"passwd\"").unwrap();
+    assert!(
+        form < key && key < next_page,
+        "the key field is not in the form"
+    );
+
+    // Masked like the password field, and not offered to a browser's password saving.
+    let tag = html[key..].split('>').next().unwrap();
+    for needed in ["class=\"secret\"", "autocomplete=\"off\"", "data-1p-ignore"] {
+        assert!(tag.contains(needed), "{tag}");
+    }
+    for id in ["d-key-row", "d-key-reveal", "d-key-copy", "f-key-clear"] {
+        assert!(html.contains(&format!("id=\"{id}\"")), "{id}");
+    }
+    // The key is fetched only when asked for, and a key-only entry can be saved without a password.
+    assert!(script.contains("/api/secret-key"));
+    assert!(!script.contains("required = !editing"));
+}
+
+#[test]
 fn the_large_text_view_is_gone_with_its_code_and_colours() {
     // CP15 removed it (ROADMAP-V3, request 9); the password is still shown in the detail panel.
     for (path, body) in page_assets() {

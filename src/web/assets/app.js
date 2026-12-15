@@ -73,7 +73,8 @@ let listed = []; // the entries of the last search, in the order the server sent
 const folded = new Set(); // services (lower case) whose group is closed; forgotten on reload
 let entry = null; // the entry being viewed (without its password)
 let mode = "add"; // "add" or "edit"
-let revealed = false;
+let revealed = false; // the password is shown
+let keyRevealed = false; // the secret key is shown
 let hideTimer = 0;
 let idleTimer = 0;
 let idleMs = 0; // told by the server when the vault is unlocked
@@ -137,12 +138,15 @@ function endSession(text) {
   document.body.replaceChildren(message);
 }
 
-// Hides everything that shows the entry's password: the text and the QR.
+// Hides everything that shows the entry's secrets: the password, the secret key, and the QR.
 function hideSecrets() {
   clearTimeout(hideTimer);
   revealed = false;
+  keyRevealed = false;
   $("d-password").textContent = MASK;
   $("d-reveal").textContent = "Show";
+  $("d-key").textContent = MASK;
+  $("d-key-reveal").textContent = "Show";
   $("d-qr").hidden = true;
 }
 
@@ -150,7 +154,7 @@ function hideLater(ms) {
   clearTimeout(hideTimer);
   hideTimer = setTimeout(() => {
     hideSecrets();
-    say("Password hidden automatically.");
+    say("Hidden automatically.");
   }, ms);
 }
 
@@ -229,7 +233,7 @@ function showPage(id, detail = false) {
   $("detail").hidden = !detail;
   hideSecrets();
   clearGenerated();
-  for (const field of ["p-current", "p-new", "p-repeat", "b-password", "b-file", "i-target"]) $(field).value = "";
+  for (const field of ["p-current", "p-new", "p-repeat", "b-password", "b-file", "i-target", "f-key"]) $(field).value = "";
   $("i-result").textContent = "";
   const current = id === "form" ? "entries" : id; // adding or editing is part of "Entries"
   for (const button of document.querySelectorAll("#sidebar [data-page]")) {
@@ -351,6 +355,24 @@ async function openDetail(name) {
   for (const field of ["service", "username", "url", "notes", "created", "updated"]) {
     $("d-" + field).textContent = entry[field] || "-";
   }
+  // An entry has a password, a secret key, or both; only the rows that exist are shown.
+  $("d-pw-label").hidden = $("d-pw-row").hidden = !entry.has_password;
+  $("d-key-label").hidden = $("d-key-row").hidden = !entry.has_key;
+}
+
+// A secret key is read in groups of GROUP characters; what is copied and saved has no spaces.
+function spaced(key) {
+  return key.match(new RegExp(".{1," + GROUP + "}", "g")).join(" ");
+}
+
+// Under the secret key field: how many characters it has once spaces and hyphens are dropped, and
+// a note when it is not the 64 hexadecimal characters that many services use.
+function keyHint() {
+  const key = $("f-key").value.replace(/[\s-]/g, "");
+  const hex64 = key.length === 64 && /^[0-9a-fA-F]+$/.test(key);
+  $("f-key-hint").textContent = key
+    ? key.length + " characters" + (hex64 ? "" : " (not 64 hexadecimal characters; fine if the service made it that way)")
+    : "";
 }
 
 // Copied by the server (not by the browser) so it can be excluded from the Windows clipboard
@@ -372,8 +394,13 @@ function openForm(editing, withSettings = false) {
   $("f-notes").value = editing ? entry.notes : "";
   $("f-password").value = "";
   setMasked($("f-password"), true);
-  $("f-password").required = !editing;
-  $("f-password").placeholder = editing ? "empty = unchanged" : "";
+  $("f-password").placeholder = editing && entry.has_password ? "empty = unchanged" : "";
+  $("f-key").value = "";
+  setMasked($("f-key"), true);
+  $("f-key").placeholder = editing && entry.has_key ? "empty = unchanged" : "";
+  $("f-key-clear").checked = false;
+  $("f-key-clear-row").hidden = !(editing && entry.has_key);
+  keyHint();
   $("f-name").focus();
 }
 
@@ -618,6 +645,22 @@ $("d-reveal").addEventListener("click", () =>
   }),
 );
 
+$("d-key-reveal").addEventListener("click", () =>
+  guarded(async () => {
+    if (keyRevealed) return hideSecrets();
+    const { secret_key } = await api("/api/secret-key", { name: entry.name });
+    hideSecrets();
+    $("d-key").textContent = spaced(secret_key);
+    keyRevealed = true;
+    $("d-key-reveal").textContent = "Hide";
+    hideLater(REVEAL_MS);
+  }),
+);
+
+$("d-key-copy").addEventListener("click", () =>
+  guarded(() => copySecret({ name: entry.name, field: "secret_key" })),
+);
+
 $("d-qr-btn").addEventListener("click", () =>
   guarded(async () => {
     const qr = await api("/api/qr", { name: entry.name });
@@ -651,12 +694,15 @@ $("form").addEventListener("submit", (ev) => {
       url: $("f-url").value,
       notes: $("f-notes").value,
       password: $("f-password").value,
+      secret_key: $("f-key").value,
     };
+    if (mode === "edit") fields.clear_secret_key = $("f-key-clear").checked;
     const saved =
       mode === "add"
         ? await api("/api/add", { name: $("f-name").value, ...fields })
         : await api("/api/edit", { name: entry.name, rename: $("f-name").value, ...fields });
     $("f-password").value = "";
+    $("f-key").value = "";
     await loadList();
     await openDetail(saved.name);
     say("Saved.");
@@ -673,6 +719,11 @@ $("f-show").addEventListener("click", () => {
   const field = $("f-password");
   setMasked(field, !isMasked(field));
 });
+$("f-key-show").addEventListener("click", () => {
+  const field = $("f-key");
+  setMasked(field, !isMasked(field));
+});
+$("f-key").addEventListener("input", keyHint);
 
 // The generator lives in the entry form: a dice button fills the password field using the
 // settings of the panel that the sliders button opens. The options are kept only while the
@@ -777,7 +828,10 @@ const SHORTCUTS = {
     else showSettings(true);
   },
   c: () => {
-    if (!$("detail").hidden) guarded(() => copySecret({ name: entry.name }));
+    if (!$("detail").hidden) {
+      const field = entry.has_password ? "password" : "secret_key";
+      guarded(() => copySecret({ name: entry.name, field }));
+    }
   },
 };
 

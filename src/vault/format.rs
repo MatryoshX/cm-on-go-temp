@@ -1,6 +1,6 @@
-// Vault file formats. The program writes version 2 and can still read version 1.
+// Vault file formats. The program writes version 3 and can still read versions 1 and 2.
 //
-// Version 2 = fixed 134-byte header + encrypted data. The data is encrypted with a random data
+// Version 3 = fixed 134-byte header + encrypted data. The data is encrypted with a random data
 // key (DEK); the DEK is stored in the header, wrapped (encrypted) with a key derived from the
 // master password (KEK, Argon2id):
 //
@@ -15,6 +15,12 @@
 //   byte 110..134  nonce used to encrypt the data (24 random bytes)
 //   byte 134..     encrypted JSON + 16-byte authentication tag
 //
+// Version 2 (read only) has exactly the same layout; what version 3 adds is inside the encrypted
+// JSON (the entry fields `secret_key` and `icon`). The version number is part of what the
+// wrapped DEK authenticates, so a version 2 file cannot simply be relabelled: opening it makes
+// a new wrapped DEK (see `unseal` in mod.rs). A program that only knows version 2 rejects a
+// version 3 file instead of silently dropping the new fields when it saves.
+//
 // Version 1 (read only) has the first 62 bytes in the same places, but byte 38..62 is the data
 // nonce, there is no wrapped DEK, and the encrypted JSON starts at byte 62: the key derived
 // from the master password encrypted the data directly.
@@ -25,7 +31,8 @@
 
 use super::VaultError;
 
-pub const VERSION: u16 = 2;
+pub const VERSION: u16 = 3;
+pub const PREVIOUS_VERSION: u16 = 2;
 pub const KEY_LEN: usize = 32;
 pub const SALT_LEN: usize = 16;
 pub const NONCE_LEN: usize = 24;
@@ -76,7 +83,7 @@ impl KdfParams {
     }
 }
 
-/// The header of a version 2 file.
+/// The header of a version 3 file (also used to read a version 2 file, which looks the same).
 pub struct Header {
     pub params: KdfParams,
     pub salt: [u8; SALT_LEN],
@@ -94,20 +101,24 @@ pub struct LegacyHeader {
 
 pub enum Parsed {
     Current(Header),
+    Previous(Header),
     Legacy(LegacyHeader),
 }
 
 impl Header {
     /// The header bytes before the wrapped DEK: what authenticates the wrapped DEK. It is a
     /// separate function because the DEK has to be wrapped before the whole header exists.
+    /// `version` is the version written in those bytes (a file of an older version has to be
+    /// unwrapped with its own).
     pub fn wrap_aad(
+        version: u16,
         params: &KdfParams,
         salt: &[u8; SALT_LEN],
         wrap_nonce: &[u8; NONCE_LEN],
     ) -> [u8; AT_WRAPPED_KEY] {
         let mut out = [0u8; AT_WRAPPED_KEY];
         out[..MAGIC.len()].copy_from_slice(MAGIC);
-        out[AT_VERSION..AT_MEMORY].copy_from_slice(&VERSION.to_le_bytes());
+        out[AT_VERSION..AT_MEMORY].copy_from_slice(&version.to_le_bytes());
         out[AT_MEMORY..AT_ITERATIONS].copy_from_slice(&params.memory_kib.to_le_bytes());
         out[AT_ITERATIONS..AT_PARALLELISM].copy_from_slice(&params.iterations.to_le_bytes());
         out[AT_PARALLELISM..AT_SALT].copy_from_slice(&params.parallelism.to_le_bytes());
@@ -119,6 +130,7 @@ impl Header {
     pub fn to_bytes(&self) -> [u8; HEADER_LEN] {
         let mut out = [0u8; HEADER_LEN];
         out[..AT_WRAPPED_KEY].copy_from_slice(&Self::wrap_aad(
+            VERSION,
             &self.params,
             &self.salt,
             &self.wrap_nonce,
@@ -129,7 +141,7 @@ impl Header {
     }
 }
 
-/// Reads and checks the header (of either version) from the whole file contents.
+/// Reads and checks the header (of any known version) from the whole file contents.
 pub fn parse(file: &[u8]) -> Result<Parsed, VaultError> {
     if !file.starts_with(MAGIC) {
         return Err(VaultError::InvalidFormat("not a cm vault file"));
@@ -140,7 +152,7 @@ pub fn parse(file: &[u8]) -> Result<Parsed, VaultError> {
     }
     let version = u16::from_le_bytes(array_at(file, AT_VERSION));
     let header_len = match version {
-        VERSION => HEADER_LEN,
+        VERSION | PREVIOUS_VERSION => HEADER_LEN,
         LEGACY_VERSION => LEGACY_HEADER_LEN,
         other => return Err(VaultError::UnsupportedVersion(other)),
     };
@@ -155,26 +167,35 @@ pub fn parse(file: &[u8]) -> Result<Parsed, VaultError> {
     params.validate()?;
     let salt = array_at(file, AT_SALT);
     let nonce = array_at(file, AT_NONCE);
-    Ok(if version == VERSION {
-        Parsed::Current(Header {
-            params,
-            salt,
-            wrap_nonce: nonce,
-            wrapped_key: array_at(file, AT_WRAPPED_KEY),
-            data_nonce: array_at(file, AT_DATA_NONCE),
-        })
-    } else {
-        Parsed::Legacy(LegacyHeader {
+    if version == LEGACY_VERSION {
+        return Ok(Parsed::Legacy(LegacyHeader {
             params,
             salt,
             nonce,
-        })
+        }));
+    }
+    let header = Header {
+        params,
+        salt,
+        wrap_nonce: nonce,
+        wrapped_key: array_at(file, AT_WRAPPED_KEY),
+        data_nonce: array_at(file, AT_DATA_NONCE),
+    };
+    Ok(if version == VERSION {
+        Parsed::Current(header)
+    } else {
+        Parsed::Previous(header)
     })
 }
 
-/// True if `file` is a version 1 vault (used to keep a copy before the first migrating save).
-pub fn is_legacy(file: &[u8]) -> bool {
-    matches!(parse(file), Ok(Parsed::Legacy(_)))
+/// The version of `file` if it is a valid vault of an older version than this program writes
+/// (used to keep a copy before the first migrating save).
+pub fn older_version(file: &[u8]) -> Option<u16> {
+    match parse(file) {
+        Ok(Parsed::Legacy(_)) => Some(LEGACY_VERSION),
+        Ok(Parsed::Previous(_)) => Some(PREVIOUS_VERSION),
+        _ => None,
+    }
 }
 
 /// `N` bytes starting at `at`; the caller has already checked that the file is long enough.

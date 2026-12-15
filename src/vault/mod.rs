@@ -8,7 +8,7 @@
 //          (storage.rs). No master password and no Argon2id run are needed.
 // Opening: read header -> derive the KEK from the master password -> unwrap the DEK ->
 //          decrypt + check authenticity -> JSON.
-// Version 1 files (no DEK) still open; the first save writes version 2 (see `save`).
+// Version 1 and 2 files still open; the first save writes version 3 (see `save`).
 //
 // Rust concepts that appear here: `enum` for errors, `?` for passing errors along,
 // `Zeroizing<...>` for overwriting secrets with zeros when the variable is dropped,
@@ -25,7 +25,7 @@ mod throttle;
 
 pub use backup::{backup, backup_to_file, open_backup, restore, BACKUP_MAGIC};
 pub use crypto::calibrate;
-pub use entry::{Changes, Entry};
+pub use entry::{clean_secret_key, Changes, Entry};
 pub use format::{KdfParams, VERSION as FORMAT_VERSION};
 pub use throttle::check_delay;
 
@@ -77,7 +77,7 @@ impl fmt::Display for VaultError {
             Self::InvalidFormat(reason) => write!(f, "invalid vault file: {reason}"),
             Self::UnsupportedVersion(v) => write!(
                 f,
-                "vault format version {v} is not supported (this program understands versions 1 and {FORMAT_VERSION})"
+                "vault format version {v} is not supported (this program understands versions 1 to {FORMAT_VERSION})"
             ),
             Self::NotABackup => write!(
                 f,
@@ -138,7 +138,7 @@ impl Protection {
         let dek = crypto::random_key();
         let mut wrap_nonce = [0u8; NONCE_LEN];
         OsRng.fill_bytes(&mut wrap_nonce);
-        let aad = Header::wrap_aad(params, &salt, &wrap_nonce);
+        let aad = Header::wrap_aad(format::VERSION, params, &salt, &wrap_nonce);
         let wrapped_key = crypto::wrap_key(kek, &wrap_nonce, &aad, &dek)?;
         Ok(Self {
             dek,
@@ -207,9 +207,9 @@ pub fn open_throttled(path: &Path, password: &str) -> Result<Vault, VaultError> 
     result
 }
 
-/// Saves the changed vault contents. Version 2 is always written; if the file being replaced is
-/// a version 1 vault, it is first kept as `<vault>.v1` (never overwritten) and that path is
-/// returned, so the caller can tell the user.
+/// Saves the changed vault contents. Version 3 is always written; if the file being replaced is
+/// an older vault, it is first kept as `<vault>.v1` or `<vault>.v2` (never overwritten) and that
+/// path is returned, so the caller can tell the user.
 pub fn save(path: &Path, vault: &Vault) -> Result<Option<PathBuf>, VaultError> {
     replace(path, &vault.data, &vault.params, &vault.protection)
 }
@@ -230,7 +230,7 @@ pub fn change_password(
     Ok(legacy_copy)
 }
 
-/// The message shown when a save has just upgraded a version 1 vault.
+/// The message shown when a save has just upgraded an older vault.
 pub fn upgrade_notice(legacy_copy: &Path) -> String {
     format!(
         "Vault upgraded to format version {FORMAT_VERSION}; the previous version is kept as {} (it still uses the old master password).",
@@ -252,7 +252,7 @@ fn write_new(
     storage::write_atomic(path, &seal(data, params, &protection)?)
 }
 
-/// Replaces an existing vault file; see `save` for the version 1 copy.
+/// Replaces an existing vault file; see `save` for the copy of an older version.
 fn replace(
     path: &Path,
     data: &VaultData,
@@ -260,22 +260,22 @@ fn replace(
     protection: &Protection,
 ) -> Result<Option<PathBuf>, VaultError> {
     let sealed = seal(data, params, protection)?;
-    let legacy_copy = keep_legacy_copy(path)?;
+    let legacy_copy = keep_older_copy(path)?;
     storage::write_atomic(path, &sealed)?;
     Ok(legacy_copy)
 }
 
-/// If `path` holds a version 1 vault, keeps it as `<path>.v1` and returns that path. An existing
-/// `.v1` is never overwritten, so it stays the original. A missing or unreadable `path` is not
-/// an error here: the write that follows reports real problems.
-fn keep_legacy_copy(path: &Path) -> Result<Option<PathBuf>, VaultError> {
+/// If `path` holds a vault of an older version, keeps it as `<path>.v<N>` and returns that path.
+/// An existing copy is never overwritten, so it stays the original. A missing or unreadable
+/// `path` is not an error here: the write that follows reports real problems.
+fn keep_older_copy(path: &Path) -> Result<Option<PathBuf>, VaultError> {
     let Ok(bytes) = std::fs::read(path) else {
         return Ok(None);
     };
-    if !format::is_legacy(&bytes) {
+    let Some(version) = format::older_version(&bytes) else {
         return Ok(None);
-    }
-    let copy = storage::with_suffix(path, "v1");
+    };
+    let copy = storage::with_suffix(path, &format!("v{version}"));
     storage::write_once(&copy, &bytes)?;
     Ok(Some(copy))
 }
@@ -311,17 +311,16 @@ fn unseal(bytes: &[u8], password: &str) -> Result<Vault, VaultError> {
     match format::parse(bytes)? {
         Parsed::Current(header) => {
             let kek = crypto::derive_key(password, &header.salt, &header.params)?;
-            let aad = Header::wrap_aad(&header.params, &header.salt, &header.wrap_nonce);
-            let dek = crypto::unwrap_key(&kek, &header.wrap_nonce, &aad, &header.wrapped_key)?;
-            let (header_bytes, ciphertext) = bytes.split_at(HEADER_LEN);
-            let json = crypto::decrypt(&dek, &header.data_nonce, header_bytes, ciphertext)?;
-            let protection = Protection {
-                dek,
-                salt: header.salt,
-                wrap_nonce: header.wrap_nonce,
-                wrapped_key: header.wrapped_key,
-            };
+            let (json, protection) = open_sealed(bytes, &header, &kek, format::VERSION)?;
             vault_from(&json, header.params, protection, format::VERSION)
+        }
+        Parsed::Previous(header) => {
+            // Version 2: same layout, but the wrapped key authenticates version 2. The same KEK
+            // wraps a new data key for version 3, so the next save needs no password.
+            let kek = crypto::derive_key(password, &header.salt, &header.params)?;
+            let (json, _) = open_sealed(bytes, &header, &kek, format::PREVIOUS_VERSION)?;
+            let protection = Protection::wrap_new_key(&kek, &header.params, header.salt)?;
+            vault_from(&json, header.params, protection, format::PREVIOUS_VERSION)
         }
         Parsed::Legacy(header) => {
             // Version 1: the derived key encrypted the data directly. It becomes the KEK of a
@@ -333,6 +332,26 @@ fn unseal(bytes: &[u8], password: &str) -> Result<Vault, VaultError> {
             vault_from(&json, header.params, protection, 1)
         }
     }
+}
+
+/// Unwraps the data key of a file whose header says `version` and decrypts its contents.
+fn open_sealed(
+    bytes: &[u8],
+    header: &Header,
+    kek: &Key,
+    version: u16,
+) -> Result<(Zeroizing<Vec<u8>>, Protection), VaultError> {
+    let aad = Header::wrap_aad(version, &header.params, &header.salt, &header.wrap_nonce);
+    let dek = crypto::unwrap_key(kek, &header.wrap_nonce, &aad, &header.wrapped_key)?;
+    let (header_bytes, ciphertext) = bytes.split_at(HEADER_LEN);
+    let json = crypto::decrypt(&dek, &header.data_nonce, header_bytes, ciphertext)?;
+    let protection = Protection {
+        dek,
+        salt: header.salt,
+        wrap_nonce: header.wrap_nonce,
+        wrapped_key: header.wrapped_key,
+    };
+    Ok((json, protection))
 }
 
 fn vault_from(

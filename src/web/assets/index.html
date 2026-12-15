@@ -54,7 +54,7 @@
         <option value="dark">Dark</option>
       </select>
     </label>
-    <p class="hint extra">Keys: / search, n add, g add with generator, c copy password, Esc close</p>
+    <p class="hint extra">Keys: / search, n add, g add with generator, c copy, Esc close</p>
     <a class="extra" href="/fonts/OFL.txt" target="_blank" rel="noopener">Font licenses</a>
     <button class="nav" id="btn-quit" data-icon="power" title="Lock and quit"><span class="label">Lock and quit</span></button>
   </nav>
@@ -79,11 +79,15 @@
           <dl>
             <dt>Service</dt><dd id="d-service"></dd>
             <dt>Username</dt><dd id="d-username"></dd>
-            <dt>Password</dt>
-            <dd><span id="d-password"></span>
+            <dt id="d-pw-label">Password</dt>
+            <dd id="d-pw-row"><span id="d-password"></span>
               <button id="d-reveal">Show</button>
               <button id="d-copy">Copy</button>
               <button id="d-qr-btn">QR</button></dd>
+            <dt id="d-key-label" hidden>Secret key</dt>
+            <dd id="d-key-row" hidden><span id="d-key"></span>
+              <button id="d-key-reveal">Show</button>
+              <button id="d-key-copy">Copy</button></dd>
             <dt>URL</dt><dd id="d-url"></dd>
             <dt>Notes</dt><dd id="d-notes"></dd>
             <dt>Created</dt><dd id="d-created"></dd>
@@ -137,6 +141,15 @@
       </div>
       <output id="g-preview" hidden></output>
       <p id="g-info" role="status"></p>
+      <div class="field">
+        <label for="f-key">Secret key (optional, made by the service; kept as typed without spaces and hyphens)</label>
+        <div class="inline">
+          <input id="f-key" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
+          <button type="button" id="f-key-show">Show</button>
+        </div>
+        <p id="f-key-hint" class="hint"></p>
+        <label id="f-key-clear-row" hidden><input type="checkbox" id="f-key-clear"> Remove the secret key</label>
+      </div>
       <label>URL <input id="f-url" autocomplete="off"></label>
       <label>Notes (do not put secrets here) <textarea id="f-notes" rows="3"></textarea></label>
       <button type="submit" class="primary">Save</button>

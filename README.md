@@ -6,8 +6,8 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP16, versi 2.2.0** (generator di form entri: tombol dadu, panel penyetel, chip jenis karakter). Berikutnya: CP17-CP19 (`docs/ROADMAP-V3.md`).
-Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 2, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
+**Status saat ini: CP17, versi 2.3.0** (kunci rahasia dan format vault versi 3). Berikutnya: CP18-CP19 (`docs/ROADMAP-V3.md`).
+Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 3, kunci rahasia, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
 Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md`, `docs/ROADMAP-V2.md`, dan `docs/ROADMAP-V3.md`.
 
 ## Konvensi bahasa
@@ -57,6 +57,7 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `scripts/verify-cp14-1.ps1` | Skrip pengecekan CP14.1 (versi, `Cargo.lock` tanpa paket rentan atau yanked, `audit.yml`, `cargo audit` bila terpasang; tanpa mengetik, tanpa vault) |
 | `scripts/verify-cp15.ps1` | Skrip pengecekan CP15 (versi, `check.ps1`, workflow memakai checkout v6, halaman dan CSP dari server tanpa mengetik; langkah manual tata letak, ciut sidebar, pintasan, tema di jendela asli; vault uji) |
 | `scripts/verify-cp16.ps1` | Skrip pengecekan CP16 (versi, `check.ps1`, halaman, skrip, dan gaya dari server, pembuatan password lewat API tanpa mengetik; langkah manual generator di form entri di jendela asli; vault uji) |
+| `scripts/verify-cp17.ps1` | Skrip pengecekan CP17 (versi, `check.ps1`, peningkatan salinan fixture versi 2 ke versi 3 lewat server, kunci rahasia lewat API tanpa mengetik; langkah manual kolom dan baris kunci di jendela asli; salinan fixture) |
 | `scripts/check.ps1` | Satu perintah "lulus": format, lint, tes, versi (Cargo.toml = CHANGELOG = `cm --version`), pohon proyek tidak berubah; dipakai komputer dan CI |
 | `scripts/verify-cp14.ps1` | Skrip pengecekan CP14 (`check.ps1`, berkas baru, ikon dan CSP dari server, jendela Brave dan `--clean-profile`; vault uji) |
 | `docs/PANDUAN-HARIAN.md` | Pemakaian sehari-hari dan batasan keamanan yang harus dipahami |
@@ -208,9 +209,9 @@ Di aplikasi: **Install to a drive** di sidebar. Tujuan diketik (huruf drive atau
 - Drive yang berisi Windows (`%SystemDrive%`) ditolak. Tidak ada pemeriksaan ruang kosong di depan (butuh `unsafe` atau dependensi baru; flashdisk penuh ketahuan saat menulis).
 - Tujuan berupa subfolder memakai vault di folder induknya (aturan `location.rs`); hasil pemasangan menyebut vault yang akan dipakai.
 
-## Format vault (CP8)
+## Format vault (CP8, CP17)
 
-File vault versi 2 berisi header 134 byte (marker, versi, parameter Argon2id, salt, DEK terbungkus,
+File vault versi 3 (dan 2) berisi header 134 byte (marker, versi, parameter Argon2id, salt, DEK terbungkus,
 nonce) lalu data terenkripsi. Data dienkripsi dengan kunci data acak (DEK); DEK dibungkus dengan kunci
 yang diturunkan dari master password lewat Argon2id. Akibatnya menyimpan perubahan tidak menjalankan
 Argon2id dan tidak butuh master password; `cm passwd` membuat DEK baru dan membungkusnya dengan kunci
@@ -218,7 +219,33 @@ dari password baru. Tata letak lengkap ada di komentar kepala `src/vault/format.
 
 Vault versi 1 (CP2 sampai CP7) tetap terbuka. Membukanya tidak mengubah berkas; penyimpanan pertama
 menulis versi 2 dan menyimpan berkas asli sebagai `vault.cmv.v1` (tidak pernah ditimpa; salinan itu
-tetap memakai master password lama). Program lama tidak bisa membuka vault versi 2.
+tetap memakai master password lama). Program lama tidak bisa membuka vault versi 2 atau 3.
+
+Versi 3 (CP17) memakai tata letak berkas yang sama dengan versi 2; yang bertambah ada di dalam data
+terenkripsi: kolom `secret_key` dan `icon` pada tiap entri. Versi dinaikkan (bukan kolom opsional)
+supaya program versi 2 menolak membuka vault ini; bila membukanya, ia akan membuang kolom baru itu
+diam-diam saat menyimpan, dan kunci yang hilang tanpa kabar lebih berbahaya daripada program lama
+yang menolak. Nomor versi ikut disahkan oleh DEK terbungkus, jadi berkas versi 3 tidak bisa
+diberi label versi 2. Vault versi 2 terbuka tanpa berubah; penyimpanan pertama menulis versi 3 dan
+menyimpan berkas asli sebagai `vault.cmv.v2` (tidak pernah ditimpa, tetap memakai master password lama).
+Cadangan `.cmb` buatan versi 2 tetap bisa dipulihkan; cadangan baru (versi 3) tidak bisa dibuka program lama.
+
+## Kunci rahasia (CP17)
+
+Untuk kunci yang **dibuat oleh layanan**, misalnya kunci cadangan terenkripsi WhatsApp (64 karakter
+heksadesimal); bukan hasil generator. Entri boleh punya password, kunci rahasia, atau keduanya.
+Kunci disimpan tanpa spasi dan tanda hubung (batas 256 karakter), tertutup secara bawaan, tidak
+muncul di daftar dan pencarian, dan hanya diminta server saat ditampilkan atau disalin.
+
+```powershell
+.\cm.exe add whatsapp --username +62... --secret-key --no-password   # kunci diketik di prompt tersembunyi
+.\cm.exe show whatsapp --secret-key --copy                           # salin kunci (dibersihkan otomatis)
+.\cm.exe show whatsapp --secret-key --reveal                         # tampil per 4 karakter, lalu layar dibersihkan
+.\cm.exe edit whatsapp --secret-key                                  # ganti kunci (--clear-secret-key menghapus)
+```
+
+Di aplikasi: kolom **Secret key** di form Add/Edit (dengan penghitung karakter) dan baris **Secret key**
+di rincian entri (Show, Copy; tampil per 4 karakter).
 
 ## Struktur tes
 

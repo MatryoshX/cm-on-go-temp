@@ -11,6 +11,7 @@ Folder `vault\` di flashdisk:
 |---|---|---|
 | `vault.cmv` | vault terenkripsi (data utama) | ya |
 | `vault.cmv.bak` | vault satu penyimpanan sebelumnya | ya (ikut disalin) |
+| `vault.cmv.v1`, `vault.cmv.v2` | berkas asli sebelum peningkatan format (satu kali, tidak pernah ditimpa); masih memakai master password lama | tidak perlu; hapus bila yakin tidak dibutuhkan, karena memuat semua password lama |
 | `vault.cmv.tmp` | sisa penulisan yang terputus | tidak; aman dihapus |
 | `vault.cmv.fail` | catatan master password salah | tidak; aman dihapus |
 
@@ -98,6 +99,8 @@ master password yang berlaku saat cadangan dibuat (itu yang diminta aplikasi).
   passwordnya, klik **Restore...** lalu **Replace vault**.
 - **Dari terminal:** `.\cm.exe restore D:\cadangan\2026-12-01.cmb` (menanyakan password
   cadangan dan konfirmasi `yes`).
+
+Cadangan buatan versi program yang lama (vault versi 2) tetap bisa dipulihkan; hasilnya menjadi vault versi 3. Cadangan yang dibuat sekarang berformat versi 3 dan tidak bisa dibuka oleh `cm` versi lama.
 
 Vault yang digantikan tidak dibuang: ia disimpan di sebelahnya sebagai
 `vault.cmv.before-restore-ANGKA` (ANGKA = waktu pembuatan salinan itu, dalam detik sejak 1970;

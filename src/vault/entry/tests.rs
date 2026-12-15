@@ -239,3 +239,102 @@ fn an_entry_saved_before_services_existed_still_loads() {
     assert_eq!(e.service, "");
     assert_eq!(e.password, "p");
 }
+
+#[test]
+fn a_secret_key_is_cleaned_of_spaces_and_hyphens() {
+    assert_eq!(*clean_secret_key(" ab12\tcd34\r\n-EF56 "), "ab12cd34EF56");
+    let mut e = entry("wa", "");
+    e.set_secret_key("ab 12");
+    assert_eq!(e.secret_key, "ab12");
+    e.set_secret_key("   ");
+    assert_eq!(e.secret_key, "");
+}
+
+#[test]
+fn secret_keys_are_checked_for_length_and_control_characters() {
+    assert!(VaultData::check_secret_key("").is_ok());
+    assert!(VaultData::check_secret_key(&"k".repeat(MAX_SECRET_KEY_CHARS)).is_ok());
+    assert!(VaultData::check_secret_key(&"k".repeat(MAX_SECRET_KEY_CHARS + 1)).is_err());
+    assert!(VaultData::check_secret_key("ab\u{0}cd").is_err());
+}
+
+#[test]
+fn icons_are_lower_case_names() {
+    for good in ["", "github", "bank-2", &"a".repeat(MAX_ICON_CHARS)] {
+        assert!(VaultData::check_icon(good).is_ok(), "{good}");
+    }
+    for bad in ["GitHub", "a b", "a_b", "é", &"a".repeat(MAX_ICON_CHARS + 1)] {
+        assert!(VaultData::check_icon(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn an_entry_needs_a_password_or_a_secret_key() {
+    let mut d = data(Vec::new());
+    let mut nothing = entry("none", "u");
+    nothing.set_password(Zeroizing::new(String::new()));
+    assert!(d.add(nothing).is_err());
+    let mut key_only = entry("key-only", "u");
+    key_only.set_password(Zeroizing::new(String::new()));
+    key_only.set_secret_key("abcd");
+    assert!(d.add(key_only).is_ok());
+    assert!(d.add(entry("password-only", "u")).is_ok());
+}
+
+#[test]
+fn update_sets_replaces_and_removes_the_secret_key() {
+    let mut d = data(vec![entry("wa", "u")]);
+    let set = |text: &str| Changes {
+        secret_key: Some(Zeroizing::new(text.to_string())),
+        ..Changes::default()
+    };
+    assert_eq!(d.update("wa", set("ab cd"), 5).unwrap().secret_key, "abcd");
+    assert_eq!(
+        d.update("wa", Changes::default(), 6).unwrap().secret_key,
+        "abcd"
+    );
+    assert_eq!(d.update("wa", set("ef-gh"), 7).unwrap().secret_key, "efgh");
+    assert_eq!(d.update("wa", set(""), 8).unwrap().secret_key, "");
+}
+
+#[test]
+fn a_failed_update_leaves_secret_key_and_icon_as_they_were() {
+    let mut d = data(vec![entry("wa", "u")]);
+    d.update(
+        "wa",
+        Changes {
+            secret_key: Some(Zeroizing::new("abcd".to_string())),
+            icon: Some("whatsapp".to_string()),
+            ..Changes::default()
+        },
+        5,
+    )
+    .unwrap();
+    // A bad icon next to a good key: nothing is applied.
+    let bad = Changes {
+        secret_key: Some(Zeroizing::new("zzzz".to_string())),
+        icon: Some("Not Valid".to_string()),
+        ..Changes::default()
+    };
+    assert!(d.update("wa", bad, 6).is_err());
+    let e = &d.entries[0];
+    assert_eq!(
+        (e.secret_key.as_str(), e.icon.as_str(), e.updated_at),
+        ("abcd", "whatsapp", 5)
+    );
+}
+
+#[test]
+fn search_does_not_look_at_secret_keys() {
+    let mut e = entry("wa", "u");
+    e.set_secret_key("needle1234");
+    let d = data(vec![e]);
+    assert!(d.search("needle").is_empty());
+}
+
+#[test]
+fn an_entry_saved_before_format_3_loads_with_empty_new_fields() {
+    let old = r#"{"name":"bank","username":"u","password":"p","url":"","notes":"","created_at":1,"updated_at":2}"#;
+    let e: Entry = serde_json::from_str(old).unwrap();
+    assert_eq!((e.secret_key.as_str(), e.icon.as_str()), ("", ""));
+}

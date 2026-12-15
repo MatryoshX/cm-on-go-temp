@@ -190,8 +190,8 @@ ditetapkan bila dikerjakan setelah CP19.
 | CP14 | Selesai (diverifikasi pemilik di Windows 11 dengan Brave) | cp14 (ringan), v2.0.1 dan v2.0.0 (beranotasi) | 2026-12-13 (commit `7b9adbb`) |
 | CP14.1 | Selesai (diverifikasi pemilik di Windows 11 dan GitHub) | cp14.1 (ringan) dan v2.0.2 (beranotasi) | 2026-12-13 (commit `a678fd4`) |
 | CP15 | Selesai (diverifikasi pemilik di Windows 11 dan GitHub) | cp15 (ringan) dan v2.1.0 (beranotasi) | 2026-12-13 (commit `4041c99`) |
-| CP16 | Paket dikirim, menunggu verifikasi pemilik | cp16 (ringan) dan v2.2.0 (beranotasi) | - |
-| CP17 | Belum dimulai | - | - |
+| CP16 | Selesai (diverifikasi pemilik: T1-T9 dan G1 sesuai) | cp16 (ringan) dan v2.2.0 (beranotasi) | 2026-12-14 (commit `8ad76eb`) |
+| CP17 | Paket dikirim, menunggu verifikasi pemilik | cp17 (ringan) dan v2.3.0 (beranotasi) | - |
 | CP18 | Belum dimulai | - | - |
 | CP19 | Belum dimulai | - | - |
 | CP-W | Ditunda | - | - |
@@ -389,3 +389,38 @@ menyimpan bukan dari Argon2id; jeda 1 detik hanya saat membuka vault.
   tampilan kanji dengan font di jendela asli, `verify-cp16.ps1` di PowerShell 5.1 (Bagian 1 dan 3 hanya diperiksa
   sintaksnya), cincin fokus dengan Tab dan pembaca layar pada chip, workflow CI untuk commit ini; itulah yang
   diverifikasi pemilik.
+- 2026-12-14, verifikasi CP16: pemilik melapor seluruh T1-T9 dan G1 dari `APPLY.md` paket `cm-cp16.zip` sesuai;
+  commit `8ad76eb`, tag `cp16` dan `v2.2.0`, sudah di-push.
+- 2026-12-15, CP17 (versi 2.3.0; cakupan CP tidak berubah): (1) Keputusan format sudah ada (bagian 6.3): v3, bukan
+  kolom opsional di v2. Alasannya diuji: program v2.2.0 yang dibangun dari commit CP16 menolak vault v3 dengan
+  "vault format version 3 is not supported" dan berkasnya tidak berubah; dengan kolom opsional di v2 program lama
+  akan membukanya dan membuang kunci diam-diam saat menyimpan. (2) Tata letak berkas v3 sama dengan v2 (header 134
+  byte); yang bertambah ada di dalam JSON terenkripsi (`secret_key`, `icon`, keduanya `#[serde(default)]`). Nomor
+  versi ikut AAD pembungkus DEK, jadi v2 tidak bisa sekadar diberi label v3: membuka v2 membungkus DEK baru dengan
+  KEK yang sama (seperti jalur v1) dan penyimpanan pertama menulis v3, menyimpan berkas asli sebagai `vault.cmv.v2`
+  (`create_new`, tidak pernah ditimpa); satu byte diubah di berkas v2 mana pun ditolak (tes semua 665 posisi).
+  (3) Kunci rahasia: spasi dan tanda hubung dibuang saat disimpan, batas 256 karakter, tanpa karakter kontrol;
+  tidak dicari, tidak ada di daftar dan rincian (hanya `has_password` dan `has_key`), keluar lewat `/api/secret-key`
+  atau `/api/copy` dengan `field`; entri butuh password atau kunci, dan menghapus satu-satunya rahasia ditolak.
+  (4) Pilihan saya (belum diminta pemilik, tercatat di sini): kolom `icon` hanya data di CP17 (diterima dan
+  dikembalikan API, divalidasi huruf kecil, angka, tanda hubung, maksimal 40); tidak ada kolom di form dan tidak ada
+  opsi CLI sampai pemilihnya dibuat di CP18, supaya format hanya berubah sekali. (5) CLI: `add --secret-key
+  [--no-password]`, `edit --secret-key` dan `--clear-secret-key`, `show --secret-key` bersama `--reveal`, `--copy`,
+  atau `--qr`; kunci hanya lewat prompt tersembunyi (dua kali), tidak pernah argumen; label `print_field` melebar
+  satu karakter ("Secret key"). (6) Form: kolom `required` pada Password dihapus (server yang memutuskan: butuh
+  password atau kunci); catatan penghitung karakter di bawah kolom kunci.
+  Tidak ada perubahan dependensi atau profil release. Satu perubahan kontrak API: `password` di `/api/add` tidak
+  lagi wajib (boleh kosong bila ada kunci); pesan galat entri tanpa rahasia kini "an entry needs a password or a
+  secret key". Pembersihan: `is_legacy` diganti `older_version`.
+  Ukuran: sekitar 355 baris Rust efektif (perkiraan 250; selisih dari CLI `show`/`add`/`edit` sekitar 90 baris dan
+  komentar dokumentasi) ditambah sekitar 78 baris halaman (HTML, JS, CSS); perkiraan total 400, sebenarnya sekitar 433
+  baris tambahan dan 92 dihapus. Tes bertambah dari 183 menjadi 199 tes unit dan dari 31 menjadi 40 tes integrasi.
+  Diuji di sandbox Linux (rustc 1.100.0): `cargo fmt --check` dan `clippy --all-targets -D warnings` bersih,
+  seluruh tes lulus, `check.ps1` di PowerShell 7 kecuali baris CHANGELOG sebelum entri ditulis, server sungguhan
+  diuji dari luar dengan curl (vault v2 terbuka, penyimpanan pertama menulis v3 dan `.v2` identik dengan fixture,
+  kunci 64 karakter dibersihkan, tidak ada di rincian dan pencarian), program v2.2.0 menolak vault v3, dan
+  `app.js` lolos `node --check`.
+  BELUM diuji: halaman di browser sungguhan (kolom dan baris kunci, penghitung, tampil per 4, Copy), cabang
+  Windows, `verify-cp17.ps1` di PowerShell 5.1 (sintaksnya diperiksa di PowerShell 7), prompt tersembunyi CLI
+  untuk `--secret-key` (rpassword butuh terminal; hanya penolakan sebelum prompt dan penguraian opsi yang dites),
+  workflow CI untuk commit ini; itulah yang diverifikasi pemilik.

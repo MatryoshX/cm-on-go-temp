@@ -48,6 +48,7 @@ fn locked_vault_rejects_every_vault_command() {
         "/api/entries",
         "/api/entry",
         "/api/password",
+        "/api/secret-key",
         "/api/add",
         "/api/edit",
         "/api/delete",
@@ -577,5 +578,157 @@ fn install_rejects_a_missing_folder_and_an_empty_target() {
         assert_eq!(reply.status, 400, "{target:?}: {}", reply.body);
     }
     assert_eq!(call(&mut session, "/api/install", json!({})).status, 400);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+fn add_with_key(session: &mut Session, name: &str, password: &str, key: &str) -> Reply {
+    call(
+        session,
+        "/api/add",
+        json!({ "name": name, "password": password, "secret_key": key }),
+    )
+}
+
+#[test]
+fn a_secret_key_is_cleaned_kept_apart_and_never_listed() {
+    let (mut session, dir) = unlocked_session("api-key");
+    // Pasted in groups, with a trailing line break: stored as one run.
+    assert_eq!(
+        add_with_key(&mut session, "wa", "", "AB12 cd34-EF56\n").status,
+        200
+    );
+
+    let detail = call(&mut session, "/api/entry", json!({ "name": "wa" }));
+    assert_eq!(
+        (
+            detail.body["has_password"].clone(),
+            detail.body["has_key"].clone()
+        ),
+        (json!(false), json!(true))
+    );
+    let list = call(&mut session, "/api/entries", json!({ "query": "" }));
+    for body in [&detail.body, &list.body] {
+        assert!(!body.to_string().to_lowercase().contains("ab12"));
+    }
+    // The key is not searched.
+    let found = call(&mut session, "/api/entries", json!({ "query": "cd34" }));
+    assert_eq!(found.body["entries"].as_array().unwrap().len(), 0);
+
+    let key = call(&mut session, "/api/secret-key", json!({ "name": "WA" }));
+    assert_eq!(key.body["secret_key"], "AB12cd34EF56");
+    let on_disk = vault::open(&dir.join("vault.cmv"), MASTER).unwrap();
+    assert_eq!(on_disk.data.entries[0].secret_key, "AB12cd34EF56");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_entry_needs_a_password_or_a_secret_key_and_the_key_is_checked() {
+    let (mut session, dir) = unlocked_session("api-key-rules");
+    assert_eq!(add_with_key(&mut session, "none", "", "").status, 400);
+    assert_eq!(
+        add_with_key(&mut session, "long", "", &"a".repeat(257)).status,
+        400
+    );
+    assert_eq!(
+        add_with_key(&mut session, "ctl", "", "ab\u{1}cd").status,
+        400
+    );
+    assert_eq!(
+        add_with_key(&mut session, "max", "", &"a".repeat(256)).status,
+        200
+    );
+    let too_long = add_with_key(&mut session, "long", "", &"b".repeat(300));
+    assert!(!too_long.body.to_string().contains("bbbb"));
+
+    // Removing the only secret fails and changes nothing; with a password it works.
+    let clear = json!({ "name": "max", "clear_secret_key": true });
+    assert_eq!(call(&mut session, "/api/edit", clear.clone()).status, 400);
+    let kept = call(&mut session, "/api/secret-key", json!({ "name": "max" }));
+    assert_eq!(kept.body["secret_key"].as_str().unwrap().len(), 256);
+    let both = json!({ "name": "max", "secret_key": "x", "clear_secret_key": true });
+    assert_eq!(call(&mut session, "/api/edit", both).status, 400);
+    call(
+        &mut session,
+        "/api/edit",
+        json!({ "name": "max", "password": "pw" }),
+    );
+    assert_eq!(call(&mut session, "/api/edit", clear).status, 200);
+    let detail = call(&mut session, "/api/entry", json!({ "name": "max" }));
+    assert_eq!(detail.body["has_key"], false);
+
+    // An empty key in an edit means "unchanged", a new one replaces the old.
+    add_with_key(&mut session, "two", "pw", "1111");
+    call(
+        &mut session,
+        "/api/edit",
+        json!({ "name": "two", "secret_key": "" }),
+    );
+    let key = |session: &mut Session| {
+        call(session, "/api/secret-key", json!({ "name": "two" })).body["secret_key"].clone()
+    };
+    assert_eq!(key(&mut session), "1111");
+    call(
+        &mut session,
+        "/api/edit",
+        json!({ "name": "two", "secret_key": "22 22" }),
+    );
+    assert_eq!(key(&mut session), "2222");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn copy_can_target_the_secret_key() {
+    let dir = scratch_dir("api-copy-key");
+    let path = dir.join("vault.cmv");
+    vault::create(&path, MASTER, FAST).unwrap();
+    let (mut session, board) = new_session(path);
+    call(&mut session, "/api/unlock", json!({ "password": MASTER }));
+    add_with_key(&mut session, "both", "the-password", "thekey");
+    add_with_key(&mut session, "key-only", "", "onlykey");
+
+    let copy = |session: &mut Session, name: &str, field: Value| {
+        call(
+            session,
+            "/api/copy",
+            json!({ "name": name, "field": field }),
+        )
+    };
+    assert_eq!(copy(&mut session, "both", json!("secret_key")).status, 200);
+    assert_eq!(board.0.borrow().as_deref(), Some("thekey"));
+    assert_eq!(copy(&mut session, "both", json!("password")).status, 200);
+    assert_eq!(board.0.borrow().as_deref(), Some("the-password"));
+    // Nothing to copy, or an unknown field: refused, and the clipboard keeps what it had.
+    assert_eq!(
+        copy(&mut session, "key-only", json!("password")).status,
+        400
+    );
+    assert_eq!(copy(&mut session, "both", json!("notes")).status, 400);
+    assert_eq!(board.0.borrow().as_deref(), Some("the-password"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_icon_is_stored_checked_and_listed() {
+    let (mut session, dir) = unlocked_session("api-icon");
+    let with_icon = |session: &mut Session, name: &str, icon: &str| {
+        call(
+            session,
+            "/api/add",
+            json!({ "name": name, "password": "pw", "icon": icon }),
+        )
+    };
+    assert_eq!(with_icon(&mut session, "gh", "github").status, 200);
+    for bad in ["GitHub", "git hub", "a/b", &"a".repeat(41)] {
+        assert_eq!(with_icon(&mut session, "bad", bad).status, 400, "{bad}");
+    }
+    let list = call(&mut session, "/api/entries", json!({}));
+    assert_eq!(list.body["entries"][0]["icon"], "github");
+    call(
+        &mut session,
+        "/api/edit",
+        json!({ "name": "gh", "icon": "" }),
+    );
+    let detail = call(&mut session, "/api/entry", json!({ "name": "gh" }));
+    assert_eq!(detail.body["icon"], "");
     std::fs::remove_dir_all(&dir).unwrap();
 }

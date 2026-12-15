@@ -77,7 +77,7 @@ label input:not([type="checkbox"]), textarea, select { display: block; width: 10
 label.check { margin-bottom: var(--space-1); }
 .error { color: var(--danger); }
 .secret { -webkit-text-security: disc; }
-.secret, #d-password, output { font-family: var(--mono); }
+.secret, #d-password, #d-key, output { font-family: var(--mono); }
 
 #unlock-view { max-width: 24rem; margin: 15vh auto 0; padding: 0 var(--space-4); }
 #unlock-form { display: flex; gap: var(--space-2); }

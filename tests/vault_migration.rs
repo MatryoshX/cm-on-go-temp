@@ -77,7 +77,7 @@ fn a_changed_byte_anywhere_in_a_version_1_file_is_rejected() {
 }
 
 #[test]
-fn the_first_save_upgrades_to_version_2_and_keeps_the_original() {
+fn the_first_save_upgrades_to_the_current_version_and_keeps_the_original() {
     let scratch = Scratch::new("mig-save");
     let path = fixture_copy(&scratch);
     let mut opened = vault::open(&path, MASTER).unwrap();
@@ -156,7 +156,7 @@ fn changing_the_password_of_a_version_1_vault_upgrades_it_and_leaves_the_old_pas
 }
 
 #[test]
-fn a_backup_of_a_version_1_vault_is_a_version_2_file() {
+fn a_backup_of_a_version_1_vault_is_a_current_version_file() {
     let scratch = Scratch::new("mig-backup");
     let path = fixture_copy(&scratch);
     let opened = vault::open(&path, MASTER).unwrap();

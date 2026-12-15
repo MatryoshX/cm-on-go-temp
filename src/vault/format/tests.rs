@@ -24,15 +24,15 @@ fn file_with(header: &Header) -> Vec<u8> {
 fn current(file: &[u8]) -> Header {
     match parse(file) {
         Ok(Parsed::Current(header)) => header,
-        _ => panic!("expected a version 2 header"),
+        _ => panic!("expected a version 3 header"),
     }
 }
 
 #[test]
 fn header_round_trip() {
     let file = file_with(&header());
-    // The version 2 file layout must not change: marker + version 2, 134-byte header.
-    assert_eq!(file[..AT_MEMORY], *b"CMVAULT\0\x02\0");
+    // The file layout is the same as in version 2: marker + version 3, 134-byte header.
+    assert_eq!(file[..AT_MEMORY], *b"CMVAULT\0\x03\0");
     assert_eq!(HEADER_LEN, 134);
     let parsed = current(&file);
     assert_eq!(parsed.params.memory_kib, 64);
@@ -47,13 +47,13 @@ fn header_round_trip() {
 #[test]
 fn wrap_aad_is_the_start_of_the_header() {
     let h = header();
-    let aad = Header::wrap_aad(&h.params, &h.salt, &h.wrap_nonce);
+    let aad = Header::wrap_aad(VERSION, &h.params, &h.salt, &h.wrap_nonce);
     assert_eq!(aad[..], h.to_bytes()[..AT_WRAPPED_KEY]);
 }
 
 #[test]
 fn version_1_header_is_recognized() {
-    // Same first 62 bytes as version 2, then straight to the data.
+    // Same first 62 bytes as the later versions, then straight to the data.
     let mut file = file_with(&header())[..LEGACY_HEADER_LEN + TAG_LEN].to_vec();
     file[AT_VERSION] = 1;
     let Ok(Parsed::Legacy(legacy)) = parse(&file) else {
@@ -61,8 +61,25 @@ fn version_1_header_is_recognized() {
     };
     assert_eq!(legacy.salt, [7; SALT_LEN]);
     assert_eq!(legacy.nonce, [8; NONCE_LEN]);
-    assert!(is_legacy(&file));
-    assert!(!is_legacy(&file_with(&header())));
+    assert_eq!(older_version(&file), Some(1));
+    assert_eq!(older_version(&file_with(&header())), None);
+}
+
+#[test]
+fn version_2_has_the_same_layout_and_is_told_apart() {
+    let mut file = file_with(&header());
+    file[AT_VERSION] = 2;
+    let Ok(Parsed::Previous(previous)) = parse(&file) else {
+        panic!("expected a version 2 header");
+    };
+    assert_eq!(previous.wrapped_key, [6; WRAPPED_KEY_LEN]);
+    assert_eq!(older_version(&file), Some(2));
+    // What the wrapped key authenticates includes the version, so the two differ.
+    let h = header();
+    assert_ne!(
+        Header::wrap_aad(2, &h.params, &h.salt, &h.wrap_nonce),
+        Header::wrap_aad(VERSION, &h.params, &h.salt, &h.wrap_nonce)
+    );
 }
 
 #[test]
@@ -78,7 +95,7 @@ fn wrong_marker_and_short_file_are_rejected() {
 
 #[test]
 fn unknown_version_is_rejected() {
-    for version in [0, 3] {
+    for version in [0, 4] {
         let mut file = file_with(&header());
         file[AT_VERSION] = version;
         assert!(matches!(

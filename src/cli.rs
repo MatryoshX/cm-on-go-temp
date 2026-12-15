@@ -44,6 +44,8 @@ use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
 const MASTER_PROMPT: &str = "Master password: ";
+// A secret key shown with --reveal is grouped by this many characters unless --group says otherwise.
+const KEY_GROUP: usize = 4;
 
 // Default time (seconds) before a password disappears from the screen or clipboard;
 // `show --timeout` changes it.
@@ -233,6 +235,12 @@ struct AddArgs {
     /// Notes. Arguments are kept in the shell history, so do not put secrets here
     #[arg(long, default_value = "")]
     notes: String,
+    /// Also store a secret key (typed at a hidden prompt), for example a 64-character backup key
+    #[arg(long)]
+    secret_key: bool,
+    /// Store no password, only the secret key
+    #[arg(long, requires = "secret_key", conflicts_with = "generate")]
+    no_password: bool,
     #[command(flatten)]
     generate: GenerateArgs,
 }
@@ -250,9 +258,12 @@ struct ShowArgs {
     /// Show the password as a QR code (for a phone camera), then clear the screen
     #[arg(long)]
     qr: bool,
-    /// With --reveal: display in groups of N characters separated by spaces (spaces are not part of the password)
+    /// With --reveal: display in groups of N characters separated by spaces (spaces are not part of the password; the secret key is grouped by 4 unless told otherwise)
     #[arg(long, value_name = "N", requires = "reveal")]
     group: Option<usize>,
+    /// Let --reveal, --copy, or --qr act on the secret key instead of the password
+    #[arg(long)]
+    secret_key: bool,
     /// Time (seconds) before the screen or clipboard is cleared
     #[arg(long, value_name = "SECONDS", value_parser = clap::value_parser!(u64).range(5..=300))]
     timeout: Option<u64>,
@@ -286,6 +297,12 @@ struct EditArgs {
     /// Replace the password with one typed at a hidden prompt
     #[arg(long, conflicts_with = "generate")]
     password: bool,
+    /// Replace the secret key with one typed at a hidden prompt
+    #[arg(long)]
+    secret_key: bool,
+    /// Remove the secret key (the entry must keep a password)
+    #[arg(long, conflicts_with = "secret_key")]
+    clear_secret_key: bool,
     #[command(flatten)]
     generate: GenerateArgs,
 }
@@ -547,6 +564,18 @@ fn modify_vault(
     Ok(())
 }
 
+/// A secret key typed twice at a hidden prompt, cleaned as it will be stored.
+fn read_secret_key() -> Result<Zeroizing<String>, String> {
+    let key = vault::clean_secret_key(&read_password("Secret key: ")?);
+    if key.is_empty() {
+        return Err("the secret key is empty".to_string());
+    }
+    if *key != *vault::clean_secret_key(&read_password("Repeat secret key: ")?) {
+        return Err("the two secret keys do not match".to_string());
+    }
+    Ok(key)
+}
+
 /// An entry's password: random if requested, otherwise typed at a hidden prompt.
 fn choose_password(args: &GenerateArgs) -> Result<Zeroizing<String>, String> {
     if args.generate {
@@ -565,8 +594,12 @@ fn run_add(vault_path: &Path, args: AddArgs) -> Result<(), String> {
         // Checked before the prompt so we do not ask for a password for a name that is certain
         // to be refused; `add` checks again.
         data.check_name(&name, None)?;
-        let password = choose_password(&args.generate)?;
-        let entry = Entry::new(
+        let password = if args.no_password {
+            Zeroizing::new(String::new())
+        } else {
+            choose_password(&args.generate)?
+        };
+        let mut entry = Entry::new(
             name.clone(),
             &args.service,
             args.username,
@@ -575,6 +608,9 @@ fn run_add(vault_path: &Path, args: AddArgs) -> Result<(), String> {
             args.notes,
             clock::now_unix(),
         );
+        if args.secret_key {
+            entry.set_secret_key(&read_secret_key()?);
+        }
         data.add(entry)?;
         let mut message = format!("Entry added: {name}");
         if args.generate.generate {
@@ -590,6 +626,8 @@ fn run_add(vault_path: &Path, args: AddArgs) -> Result<(), String> {
 fn run_edit(vault_path: &Path, args: EditArgs) -> Result<(), String> {
     let changes_password = args.password || args.generate.generate;
     let changes_requested = changes_password
+        || args.secret_key
+        || args.clear_secret_key
         || args.rename.is_some()
         || args.service.is_some()
         || args.username.is_some()
@@ -597,7 +635,7 @@ fn run_edit(vault_path: &Path, args: EditArgs) -> Result<(), String> {
         || args.notes.is_some();
     if !changes_requested {
         return Err(
-            "nothing to change; use --rename, --service, --username, --url, --notes, --password, or --generate"
+            "nothing to change; use --rename, --service, --username, --url, --notes, --password, --generate, --secret-key, or --clear-secret-key"
                 .to_string(),
         );
     }
@@ -612,6 +650,13 @@ fn run_edit(vault_path: &Path, args: EditArgs) -> Result<(), String> {
         } else {
             None
         };
+        let secret_key = if args.secret_key {
+            Some(read_secret_key()?)
+        } else if args.clear_secret_key {
+            Some(Zeroizing::new(String::new()))
+        } else {
+            None
+        };
         let changes = Changes {
             rename: args.rename,
             service: args.service,
@@ -619,6 +664,8 @@ fn run_edit(vault_path: &Path, args: EditArgs) -> Result<(), String> {
             url: args.url,
             notes: args.notes,
             password,
+            secret_key,
+            icon: None,
         };
         let entry = data.update(&args.name, changes, clock::now_unix())?;
         Ok(format!("Entry updated: {}", entry.name))
@@ -648,7 +695,7 @@ fn run_delete(vault_path: &Path, args: &DeleteArgs) -> Result<(), String> {
 
 fn print_field(label: &str, value: &str) {
     let value = if value.is_empty() { "-" } else { value };
-    println!("{label:<9}: {value}");
+    println!("{label:<10}: {value}");
 }
 
 fn run_show(vault_path: &Path, args: &ShowArgs) -> Result<(), String> {
@@ -658,17 +705,44 @@ fn run_show(vault_path: &Path, args: &ShowArgs) -> Result<(), String> {
     if args.group == Some(0) {
         return Err("--group must be 1 or more".to_string());
     }
+    if args.secret_key && !(args.reveal || args.copy || args.qr) {
+        return Err("--secret-key only works with --reveal, --copy, or --qr".to_string());
+    }
     let (vault, _) = open_vault(vault_path, MASTER_PROMPT)?;
     let entry = &vault.data.entries[vault.data.position(&args.name)?];
-    let password_line = Zeroizing::new(if args.reveal {
-        generator::group(&entry.password, args.group.unwrap_or(0))
+    let (chosen, default_group) = if args.secret_key {
+        (&entry.secret_key, KEY_GROUP)
     } else {
-        "******** (show with --reveal, --copy, or --qr)".to_string()
-    });
+        (&entry.password, 0)
+    };
+    if chosen.is_empty() && (args.reveal || args.copy || args.qr) {
+        return Err(if args.secret_key {
+            "this entry has no secret key"
+        } else {
+            "this entry has no password (use --secret-key for its secret key)"
+        }
+        .to_string());
+    }
+    let what = if args.secret_key {
+        "Secret key"
+    } else {
+        "Password"
+    };
+    // An empty value prints as "-"; otherwise only the secret that was asked for is shown.
+    let line = |value: &str, selected: bool| {
+        Zeroizing::new(if value.is_empty() {
+            String::new()
+        } else if args.reveal && selected {
+            generator::group(value, args.group.unwrap_or(default_group))
+        } else {
+            "******** (show with --reveal, --copy, or --qr)".to_string()
+        })
+    };
     print_field("Name", &entry.name);
     print_field("Service", &entry.service);
     print_field("Username", &entry.username);
-    print_field("Password", &password_line);
+    print_field("Password", &line(&entry.password, !args.secret_key));
+    print_field("Secret key", &line(&entry.secret_key, args.secret_key));
     print_field("URL", &entry.url);
     print_field("Notes", &entry.notes);
     print_field("Created", &clock::format_utc(entry.created_at));
@@ -676,18 +750,21 @@ fn run_show(vault_path: &Path, args: &ShowArgs) -> Result<(), String> {
 
     // The rest of the command waits a few seconds; there is no need to hold the whole vault in
     // memory.
-    let secret = Zeroizing::new(entry.password.clone());
+    let secret = Zeroizing::new(chosen.clone());
     drop(vault);
     let seconds = |default| args.timeout.unwrap_or(default);
     if args.reveal {
         clear_screen_after(seconds(REVEAL_SECONDS));
     }
     if args.copy {
-        copy_for_a_while(&secret, seconds(COPY_SECONDS))?;
+        copy_for_a_while(what, &secret, seconds(COPY_SECONDS))?;
     }
     if args.qr {
         println!("{}", qr::terminal(&secret)?.as_str());
-        eprintln!("Scan with a phone camera (image drawn for a dark terminal; the result is the password only).");
+        eprintln!(
+            "Scan with a phone camera (image drawn for a dark terminal; the result is the {} only).",
+            what.to_lowercase()
+        );
         clear_screen_after(seconds(QR_SECONDS));
     }
     Ok(())
@@ -718,11 +795,11 @@ fn clear_screen_after(seconds: u64) {
 
 /// Copies to the clipboard and then waits here, because the clipboard can only be cleared while
 /// the program is still running. The content is left alone if the user has replaced it.
-fn copy_for_a_while(password: &str, seconds: u64) -> Result<(), String> {
+fn copy_for_a_while(what: &str, secret: &str, seconds: u64) -> Result<(), String> {
     let mut clipboard = Clipboard::system(Duration::from_secs(seconds));
-    clipboard.copy(password, Instant::now())?;
+    clipboard.copy(secret, Instant::now())?;
     eprintln!(
-        "Password copied. Do not close this window: the clipboard is cleared in {seconds} seconds (Ctrl+C cancels the clearing)."
+        "{what} copied. Do not close this window: the clipboard is cleared in {seconds} seconds (Ctrl+C cancels the clearing)."
     );
     thread::sleep(Duration::from_secs(seconds));
     if clipboard.clear_now()? {

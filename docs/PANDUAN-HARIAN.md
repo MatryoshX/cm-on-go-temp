@@ -80,6 +80,9 @@ Di aplikasi: **Install to a drive** di sidebar, ketik huruf drive tujuan (misaln
 | Lihat daftar (tanpa password) | `.\cm.exe list` |
 | Lihat entri satu layanan | `.\cm.exe list --service GitHub` |
 | Ubah atau hapus layanan sebuah entri | `.\cm.exe edit kerja --service Gmail` (`--service=` tanpa nilai menghapusnya; jangan tulis `--service ""`, PowerShell membuang argumen kosong) |
+| Tambah entri yang hanya punya kunci rahasia (mis. kunci cadangan WhatsApp) | `.\cm.exe add whatsapp --username +62... --secret-key --no-password` (kunci diketik di prompt tersembunyi, dua kali) |
+| Salin atau lihat kunci rahasia | `.\cm.exe show whatsapp --secret-key --copy` atau `--reveal` (dikelompokkan per 4 karakter) |
+| Ganti atau hapus kunci rahasia | `.\cm.exe edit whatsapp --secret-key` atau `--clear-secret-key` |
 | Cari | `.\cm.exe search bank` |
 | Salin password ke clipboard (dibersihkan 20 detik) | `.\cm.exe show bank --copy` |
 | Lihat password 15 detik | `.\cm.exe show bank --reveal` |
@@ -96,6 +99,10 @@ dalam satu baris grup di aplikasi, yang bisa dibuka dan ditutup dengan satu klik
 kembali dengan sendirinya saat kamu mencari. Ikon layanan ikut dengan program (tanpa unduhan);
 layanan yang tidak punya ikon memakai kotak berisi huruf pertamanya. Penutupan grup tidak diingat
 setelah halaman dimuat ulang.
+
+**Kunci rahasia.** Beberapa layanan membuat sendiri sebuah kunci panjang (WhatsApp: 64 karakter heksadesimal untuk cadangan terenkripsi). Kunci itu bukan password dan bukan hasil generator; simpan di kolom **Secret key** pada form Add/Edit. Spasi dan tanda hubung dibuang saat disimpan, jadi kunci yang kamu salin dalam kelompok empat tetap utuh. Di bawah kolom tertulis jumlah karakternya; bila bukan 64 karakter heksadesimal, itu hanya catatan (layanan lain bisa berbeda). Kunci tertutup secara bawaan, tidak ada di daftar dan pencarian, dan **Copy** membersihkan clipboard otomatis seperti password. Sebuah entri boleh hanya punya kunci tanpa password. Untuk menghapus kunci dari sebuah entri, centang **Remove the secret key** saat Edit; entri harus tetap punya password atau kunci.
+
+Entri yang punya kunci rahasia disimpan dalam **format vault versi 3**. Program `cm` versi lama menolak membuka vault ini, dan itu disengaja. Saat penyimpanan pertama setelah peningkatan, berkas versi lama disimpan sebagai `vault.cmv.v2` di sebelah vault; salinan itu masih memakai master password lama dan memuat semua password lama, jadi hapus bila sudah yakin tidak membutuhkannya.
 
 **Generator password.** Generator ada di form Add/Edit: tombol dadu di samping kolom Password mengisinya
 dengan password acak, dan tombol penyetel di sebelahnya membuka panel berisi Type (Password atau PIN), Length,

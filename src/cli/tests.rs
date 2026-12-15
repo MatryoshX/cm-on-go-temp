@@ -165,3 +165,31 @@ fn service_options_are_accepted() {
     assert!(parse(&["list", "--service", "GitHub"]).is_ok());
     assert!(parse(&["list"]).is_ok());
 }
+
+#[test]
+fn the_secret_key_options_combine_only_in_sensible_ways() {
+    // No password at all needs a secret key to take its place, and is not a generated one.
+    assert!(parse(&["add", "wa", "--secret-key", "--no-password"]).is_ok());
+    assert!(parse(&["add", "wa", "--no-password"]).is_err());
+    assert!(parse(&["add", "wa", "--secret-key", "--no-password", "--generate"]).is_err());
+    // Replacing and removing the key at once makes no sense.
+    assert!(parse(&["edit", "wa", "--secret-key"]).is_ok());
+    assert!(parse(&["edit", "wa", "--clear-secret-key"]).is_ok());
+    assert!(parse(&["edit", "wa", "--secret-key", "--clear-secret-key"]).is_err());
+    // A secret key is never an argument, only a prompt.
+    assert!(parse(&["add", "wa", "--secret-key", "abcd"]).is_err());
+}
+
+#[test]
+fn show_secret_key_needs_a_display_mode_and_is_refused_before_the_prompt() {
+    let Ok(Cli {
+        command: Command::Show(args),
+        ..
+    }) = parse(&["show", "wa", "--secret-key"])
+    else {
+        panic!("the show command could not be parsed");
+    };
+    let message = run_show(Path::new("missing.cmv"), &args).unwrap_err();
+    assert!(message.contains("--secret-key only works with"));
+    assert!(parse(&["show", "wa", "--secret-key", "--reveal", "--group", "4"]).is_ok());
+}

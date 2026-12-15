@@ -6,10 +6,12 @@ use zeroize::{Zeroize, Zeroizing};
 
 const MAX_NAME_CHARS: usize = 100;
 const MAX_SERVICE_CHARS: usize = 100;
+const MAX_SECRET_KEY_CHARS: usize = 256;
+const MAX_ICON_CHARS: usize = 40;
 
 /// One credential. Times are seconds since 1970 (UTC), see the `clock` module.
-/// Only the password is overwritten with zeros when an entry is dropped; the other fields are
-/// not the main secret (the whole vault stays encrypted on disk anyway).
+/// The password and the secret key are overwritten with zeros when an entry is dropped; the
+/// other fields are not the main secret (the whole vault stays encrypted on disk anyway).
 #[derive(Serialize, Deserialize)]
 pub struct Entry {
     pub name: String,
@@ -19,6 +21,15 @@ pub struct Entry {
     pub service: String,
     pub username: String,
     pub password: String,
+    /// A key that a service made for the user (for example the 64-character backup key of a
+    /// messaging app); empty when there is none. An entry has a password, a secret key, or both.
+    /// Vaults saved before format version 3 have no such field.
+    #[serde(default)]
+    pub secret_key: String,
+    /// Which icon to show for the entry (a name such as "github"); empty means "choose from the
+    /// service, name, and URL". Vaults saved before format version 3 have no such field.
+    #[serde(default)]
+    pub icon: String,
     pub url: String,
     pub notes: String,
     pub created_at: u64,
@@ -40,6 +51,8 @@ impl Entry {
             service: service.trim().to_string(),
             username,
             password: take_secret(password),
+            secret_key: String::new(),
+            icon: String::new(),
             url,
             notes,
             created_at: now,
@@ -51,6 +64,13 @@ impl Entry {
     pub fn set_password(&mut self, password: Zeroizing<String>) {
         self.password.zeroize();
         self.password = take_secret(password);
+    }
+
+    /// Replaces the secret key with `key` after cleaning it (see `clean_secret_key`); the old one
+    /// is overwritten with zeros first. An empty `key` removes it.
+    pub fn set_secret_key(&mut self, key: &str) {
+        self.secret_key.zeroize();
+        self.secret_key = take_secret(clean_secret_key(key));
     }
 
     /// Entries of one service sort together, under the service's name; an entry without a
@@ -68,7 +88,18 @@ impl Entry {
 impl Drop for Entry {
     fn drop(&mut self) {
         self.password.zeroize();
+        self.secret_key.zeroize();
     }
+}
+
+/// A secret key as it is stored: spaces, tabs, line breaks, and hyphens are dropped, so a key
+/// pasted in groups ("ab12 cd34" or "ab12-cd34") is saved as one run of characters.
+pub fn clean_secret_key(raw: &str) -> Zeroizing<String> {
+    Zeroizing::new(
+        raw.chars()
+            .filter(|c| !c.is_whitespace() && *c != '-')
+            .collect(),
+    )
 }
 
 /// Moves the contents of a `String` out of `Zeroizing` without making a new copy in memory.
@@ -85,6 +116,10 @@ pub struct Changes {
     pub url: Option<String>,
     pub notes: Option<String>,
     pub password: Option<Zeroizing<String>>,
+    /// The new secret key as typed (it is cleaned when applied); an empty one removes the key.
+    pub secret_key: Option<Zeroizing<String>>,
+    /// The new icon name; an empty one means "choose automatically".
+    pub icon: Option<String>,
 }
 
 impl VaultData {
@@ -128,8 +163,40 @@ impl VaultData {
         Ok(())
     }
 
-    /// Entries whose name, service, username, URL, or notes contain `query` (passwords are not
-    /// searched), with the entries of one service together (see `Entry::sort_key`). An empty
+    /// Checks a cleaned secret key: not too long and without control characters (an empty one
+    /// means "no key").
+    pub fn check_secret_key(key: &str) -> Result<(), VaultError> {
+        if key.chars().count() > MAX_SECRET_KEY_CHARS {
+            return Err(VaultError::InvalidEntry(
+                "secret key is too long (at most 256 characters)",
+            ));
+        }
+        if key.chars().any(char::is_control) {
+            return Err(VaultError::InvalidEntry(
+                "secret key must not contain control characters",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Checks an icon name: lower-case letters, digits, and hyphens only (an empty one means
+    /// "choose automatically").
+    pub fn check_icon(icon: &str) -> Result<(), VaultError> {
+        let valid = icon.chars().count() <= MAX_ICON_CHARS
+            && icon
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+        if valid {
+            Ok(())
+        } else {
+            Err(VaultError::InvalidEntry(
+                "icon must be lower-case letters, digits, and hyphens (at most 40 characters)",
+            ))
+        }
+    }
+
+    /// Entries whose name, service, username, URL, or notes contain `query` (passwords and
+    /// secret keys are not searched), with the entries of one service together (see `Entry::sort_key`). An empty
     /// `query` means all entries.
     pub fn search(&self, query: &str) -> Vec<&Entry> {
         let query = query.to_lowercase();
@@ -157,12 +224,26 @@ impl VaultData {
         found
     }
 
-    /// Adds a new entry; its name and service are checked like `check_name` and `check_service`.
+    /// Adds a new entry; its fields are checked like `check_name`, `check_service`,
+    /// `check_secret_key`, and `check_icon`, and it needs a password or a secret key.
     pub fn add(&mut self, entry: Entry) -> Result<(), VaultError> {
         self.check_name(&entry.name, None)?;
         Self::check_service(&entry.service)?;
+        Self::check_secret_key(&entry.secret_key)?;
+        Self::check_icon(&entry.icon)?;
+        Self::check_has_secret(!entry.password.is_empty(), !entry.secret_key.is_empty())?;
         self.entries.push(entry);
         Ok(())
+    }
+
+    fn check_has_secret(has_password: bool, has_key: bool) -> Result<(), VaultError> {
+        if has_password || has_key {
+            Ok(())
+        } else {
+            Err(VaultError::InvalidEntry(
+                "an entry needs a password or a secret key",
+            ))
+        }
     }
 
     /// Applies `changes` to the entry called `name`. All checks finish before anything is
@@ -175,7 +256,19 @@ impl VaultData {
         if let Some(service) = &changes.service {
             Self::check_service(service)?;
         }
+        if let Some(icon) = &changes.icon {
+            Self::check_icon(icon)?;
+        }
+        let new_key = changes.secret_key.as_deref().map(|k| clean_secret_key(k));
+        if let Some(key) = &new_key {
+            Self::check_secret_key(key)?;
+        }
         let entry = &mut self.entries[index];
+        let has_password = changes.password.is_some() || !entry.password.is_empty();
+        let has_key = new_key
+            .as_ref()
+            .map_or(!entry.secret_key.is_empty(), |k| !k.is_empty());
+        Self::check_has_secret(has_password, has_key)?;
         if let Some(new_name) = changes.rename {
             entry.name = new_name.trim().to_string();
         }
@@ -194,11 +287,18 @@ impl VaultData {
         if let Some(password) = changes.password {
             entry.set_password(password);
         }
+        if let Some(key) = new_key {
+            entry.set_secret_key(&key);
+        }
+        if let Some(icon) = changes.icon {
+            entry.icon = icon;
+        }
         entry.updated_at = now;
         Ok(entry)
     }
 
-    /// Removes the entry called `name`; its password is overwritten with zeros when dropped.
+    /// Removes the entry called `name`; its password and secret key are overwritten with zeros
+    /// when dropped.
     pub fn remove(&mut self, name: &str) -> Result<Entry, VaultError> {
         Ok(self.entries.remove(self.position(name)?))
     }

@@ -9,8 +9,9 @@
 // - The master password is only used to open or create the vault (and to check it again before
 //   changing it); it is not kept. The open vault holds the random data key, so saving needs
 //   neither the password nor a new Argon2id run (vault format version 2).
-// - Entry lists and details never contain the password; the password only leaves through
-//   `/api/password`, on explicit request.
+// - Entry lists and details never contain the password or the secret key; they only say whether
+//   there is one. Each leaves through its own endpoint (`/api/password`, `/api/secret-key`) or
+//   through `/api/copy`, on explicit request.
 // - Error messages never contain the request content (serde messages can include the value).
 
 use crate::base64;
@@ -123,11 +124,23 @@ struct NameRequest {
     name: String,
 }
 
-/// Exactly one of `name` (an entry's password) or `text` (for example a generator result).
+/// Which secret of an entry is meant.
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum Field {
+    #[default]
+    Password,
+    SecretKey,
+}
+
+/// Exactly one of `name` (a secret of that entry, the password unless `field` says otherwise) or
+/// `text` (for example a generator result).
 #[derive(Deserialize)]
 struct CopyRequest {
     name: Option<String>,
     text: Option<String>,
+    #[serde(default)]
+    field: Field,
 }
 
 #[derive(Deserialize)]
@@ -141,10 +154,17 @@ struct AddRequest {
     url: String,
     #[serde(default)]
     notes: String,
+    /// An entry needs a password, a secret key, or both (checked by `VaultData::add`).
+    #[serde(default)]
     password: String,
+    #[serde(default)]
+    secret_key: String,
+    #[serde(default)]
+    icon: String,
 }
 
-/// Fields that are not sent stay unchanged; an empty password means it is not replaced.
+/// Fields that are not sent stay unchanged; an empty password or secret key means it is not
+/// replaced, and `clear_secret_key` removes the secret key.
 #[derive(Deserialize)]
 struct EditRequest {
     name: String,
@@ -154,6 +174,10 @@ struct EditRequest {
     url: Option<String>,
     notes: Option<String>,
     password: Option<String>,
+    secret_key: Option<String>,
+    #[serde(default)]
+    clear_secret_key: bool,
+    icon: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -287,6 +311,11 @@ impl Session {
                 let data = &self.open()?.data;
                 Ok(json!({ "password": data.entries[data.position(&request.name)?].password }))
             }
+            "/api/secret-key" => {
+                let request: NameRequest = parse(body)?;
+                let data = &self.open()?.data;
+                Ok(json!({ "secret_key": data.entries[data.position(&request.name)?].secret_key }))
+            }
             "/api/passwd" => self.change_password(parse(body)?),
             "/api/backup" => self.backup(),
             "/api/restore" => self.restore(parse(body)?),
@@ -352,7 +381,18 @@ impl Session {
         let secret = match (request.name, request.text) {
             (Some(name), None) => {
                 let data = &vault.data;
-                Zeroizing::new(data.entries[data.position(&name)?].password.clone())
+                let entry = &data.entries[data.position(&name)?];
+                let secret = match request.field {
+                    Field::Password => &entry.password,
+                    Field::SecretKey => &entry.secret_key,
+                };
+                if secret.is_empty() {
+                    return Err(ApiError::new(
+                        400,
+                        "this entry has nothing of that kind to copy",
+                    ));
+                }
+                Zeroizing::new(secret.clone())
             }
             (None, Some(text)) => Zeroizing::new(text),
             _ => return Err(ApiError::new(400, "invalid request")),
@@ -492,7 +532,7 @@ fn list_entries(data: &VaultData, query: &str) -> Value {
     let entries: Vec<Value> = data
         .search(query)
         .into_iter()
-        .map(|e| json!({ "name": e.name, "service": e.service, "username": e.username, "url": e.url }))
+        .map(|e| json!({ "name": e.name, "service": e.service, "username": e.username, "url": e.url, "icon": e.icon }))
         .collect();
     json!({ "entries": entries })
 }
@@ -505,17 +545,18 @@ fn entry_details(data: &VaultData, name: &str) -> Result<Value, VaultError> {
         "username": e.username,
         "url": e.url,
         "notes": e.notes,
+        "icon": e.icon,
+        "has_password": !e.password.is_empty(),
+        "has_key": !e.secret_key.is_empty(),
         "created": clock::format_utc(e.created_at),
         "updated": clock::format_utc(e.updated_at),
     }))
 }
 
 fn add_entry(data: &mut VaultData, request: AddRequest) -> Result<Value, VaultError> {
-    if request.password.is_empty() {
-        return Err(VaultError::InvalidEntry("password must not be empty"));
-    }
     let name = request.name.trim().to_string();
-    data.add(Entry::new(
+    let secret_key = Zeroizing::new(request.secret_key);
+    let mut entry = Entry::new(
         name.clone(),
         &request.service,
         request.username,
@@ -523,11 +564,25 @@ fn add_entry(data: &mut VaultData, request: AddRequest) -> Result<Value, VaultEr
         request.url,
         request.notes,
         clock::now_unix(),
-    ))?;
+    );
+    entry.set_secret_key(&secret_key);
+    entry.icon = request.icon;
+    data.add(entry)?;
     Ok(json!({ "name": name }))
 }
 
 fn edit_entry(data: &mut VaultData, request: EditRequest) -> Result<Value, VaultError> {
+    let new_key = request.secret_key.filter(|k| !k.is_empty());
+    if request.clear_secret_key && new_key.is_some() {
+        return Err(VaultError::InvalidEntry(
+            "give a new secret key or ask to remove it, not both",
+        ));
+    }
+    let secret_key = if request.clear_secret_key {
+        Some(Zeroizing::new(String::new()))
+    } else {
+        new_key.map(Zeroizing::new)
+    };
     let changes = Changes {
         rename: request.rename,
         service: request.service,
@@ -538,6 +593,8 @@ fn edit_entry(data: &mut VaultData, request: EditRequest) -> Result<Value, Vault
             .password
             .filter(|p| !p.is_empty())
             .map(Zeroizing::new),
+        secret_key,
+        icon: request.icon,
     };
     let entry = data.update(&request.name, changes, clock::now_unix())?;
     Ok(json!({ "name": entry.name }))
