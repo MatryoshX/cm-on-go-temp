@@ -81,21 +81,21 @@
             <dt>Username</dt><dd id="d-username"></dd>
             <dt id="d-pw-label">Password</dt>
             <dd id="d-pw-row"><span id="d-password"></span>
-              <button id="d-reveal">Show</button>
-              <button id="d-copy">Copy</button>
-              <button id="d-qr-btn">QR</button></dd>
+              <button type="button" id="d-reveal" class="icon" data-icon="eye" aria-label="Show password" title="Show password"></button>
+              <button type="button" id="d-copy" class="icon" data-icon="copy" aria-label="Copy password" title="Copy password (c)"></button>
+              <button type="button" id="d-qr-btn" class="icon" data-icon="qr" aria-label="Show password as a QR code" title="Show password as a QR code"></button></dd>
             <dt id="d-key-label" hidden>Secret key</dt>
             <dd id="d-key-row" hidden><span id="d-key"></span>
-              <button id="d-key-reveal">Show</button>
-              <button id="d-key-copy">Copy</button></dd>
+              <button type="button" id="d-key-reveal" class="icon" data-icon="eye" aria-label="Show secret key" title="Show secret key"></button>
+              <button type="button" id="d-key-copy" class="icon" data-icon="copy" aria-label="Copy secret key" title="Copy secret key"></button></dd>
             <dt>URL</dt><dd id="d-url"></dd>
             <dt>Notes</dt><dd id="d-notes"></dd>
             <dt>Created</dt><dd id="d-created"></dd>
             <dt>Updated</dt><dd id="d-updated"></dd>
           </dl>
           <canvas id="d-qr" hidden></canvas>
-          <button id="d-edit">Edit</button>
-          <button id="d-delete" class="danger">Delete</button>
+          <button type="button" id="d-edit" class="icon" data-icon="edit" aria-label="Edit entry" title="Edit entry"></button>
+          <button type="button" id="d-delete" class="icon danger" data-icon="trash" aria-label="Delete entry" title="Delete entry"></button>
         </div>
       </div>
     </section>
@@ -107,6 +107,21 @@
       </div>
       <label>Name <input id="f-name" required maxlength="100" autocomplete="off"></label>
       <label>Service (optional, groups entries) <input id="f-service" maxlength="100" autocomplete="off"></label>
+      <div class="field">
+        <label for="f-icon-choose">Icon</label>
+        <div class="inline icon-row">
+          <span id="f-icon-preview"></span>
+          <button type="button" id="f-icon-choose" aria-expanded="false" aria-controls="icon-panel">Choose icon...</button>
+          <button type="button" id="f-icon-auto">Automatic</button>
+        </div>
+        <p id="f-icon-note" class="hint"></p>
+      </div>
+      <div id="icon-panel" class="panel" hidden>
+        <!-- Not part of the entry form (form names no form): Enter in the search box must not save the entry. -->
+        <input id="icon-search" form="no-form" type="search" placeholder="Search icons" aria-label="Search icons" autocomplete="off">
+        <div id="icon-grid" class="icon-grid" role="group" aria-label="Icons"></div>
+        <p id="icon-empty" class="hint" hidden>No icon has this name.</p>
+      </div>
       <label>Username <input id="f-username" autocomplete="off"></label>
       <div class="field">
         <label for="f-password">Password</label>
@@ -114,7 +129,7 @@
           <input id="f-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
           <button type="button" id="f-random" class="icon" data-icon="dice" aria-label="Generate a password" title="Generate a password (g opens the settings)"></button>
           <button type="button" id="f-options" class="icon" data-icon="sliders" aria-label="Generator settings" title="Generator settings" aria-expanded="false" aria-controls="gen-panel"></button>
-          <button type="button" id="f-show">Show</button>
+          <button type="button" id="f-show" class="icon" data-icon="eye" aria-label="Show password" title="Show password"></button>
         </div>
       </div>
       <div id="gen-panel" class="panel" hidden>
@@ -145,7 +160,7 @@
         <label for="f-key">Secret key (optional, made by the service; kept as typed without spaces and hyphens)</label>
         <div class="inline">
           <input id="f-key" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
-          <button type="button" id="f-key-show">Show</button>
+          <button type="button" id="f-key-show" class="icon" data-icon="eye" aria-label="Show secret key" title="Show secret key"></button>
         </div>
         <p id="f-key-hint" class="hint"></p>
         <label id="f-key-clear-row" hidden><input type="checkbox" id="f-key-clear"> Remove the secret key</label>

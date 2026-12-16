@@ -215,6 +215,12 @@ fn text_and_controls_have_enough_contrast_in_both_themes() {
         ("danger", "surface", 4.5),
         ("control", "bg", 3.0),
         ("control", "surface", 3.0),
+        // The colours of the letter that stands in for a missing icon (CP18).
+        ("tone-1", "surface", 4.5),
+        ("tone-2", "surface", 4.5),
+        ("tone-3", "surface", 4.5),
+        ("tone-4", "surface", 4.5),
+        ("tone-5", "surface", 4.5),
     ];
     for (theme, name) in ["light", "dark"].iter().enumerate() {
         for (front, back, minimum) in pairs {
@@ -253,7 +259,7 @@ fn every_icon_exists_and_every_button_with_one_has_a_tooltip_and_a_name() {
             "no icon named {name}"
         );
     }
-    assert!(with_icon >= 8, "{with_icon} icon buttons");
+    assert!(with_icon >= 18, "{with_icon} icon buttons");
 }
 
 #[test]
@@ -376,9 +382,9 @@ fn colours_are_only_defined_in_the_palette_block() {
 fn service_icons_are_embedded_and_well_formed() {
     let (_, content_type, body) = find("/icons.json");
     assert_eq!(*content_type, JSON);
-    assert!(body.len() < 120 * 1024, "{} bytes", body.len());
+    assert!(body.len() < 280 * 1024, "{} bytes", body.len());
     let icons: std::collections::BTreeMap<String, String> = serde_json::from_slice(body).unwrap();
-    assert!(icons.len() >= 80 && icons.contains_key("github"));
+    assert!(icons.len() >= 280 && icons.contains_key("github"));
     for (slug, path) in &icons {
         // The page looks a service up by its name without spaces and punctuation, in lower case.
         assert!(
@@ -400,4 +406,74 @@ fn service_icons_are_embedded_and_well_formed() {
 fn the_page_draws_icons_through_the_dom_and_never_by_prototype_lookup() {
     // `icons["constructor"]` would find a function; only the icons' own names may match.
     assert!(text("/app.js").contains("Object.hasOwn(icons"));
+}
+
+/// The `name: "icon"` pairs of the `ALIASES` table in the script.
+fn aliases() -> Vec<(&'static str, &'static str)> {
+    let script = text("/app.js");
+    let start = script.find("const ALIASES = {\n").unwrap() + "const ALIASES = {\n".len();
+    let table = &script[start..start + script[start..].find("\n};").unwrap()];
+    table
+        .lines()
+        .map(|line| {
+            let (name, target) = line.trim().trim_end_matches(',').split_once(": ").unwrap();
+            (name, target.trim_matches('"'))
+        })
+        .collect()
+}
+
+#[test]
+fn every_alias_names_an_icon_and_is_not_an_icon_itself() {
+    let (_, _, body) = find("/icons.json");
+    let icons: std::collections::BTreeMap<String, String> = serde_json::from_slice(body).unwrap();
+    let aliases = aliases();
+    assert!(aliases.len() >= 30);
+    for (name, target) in aliases {
+        assert!(icons.contains_key(target), "{name} points at {target}");
+        // An alias that is also an icon would never be used: the icon wins.
+        assert!(!icons.contains_key(name), "{name} is an icon of its own");
+        assert!(
+            name.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn secrets_and_edit_buttons_are_icons_and_the_form_has_an_icon_picker() {
+    let (html, script) = (text("/"), text("/app.js"));
+    // CP18 (ROADMAP-V3, request 5): these buttons no longer carry words; their names are
+    // aria-labels and tooltips, which the test above checks.
+    for id in [
+        "d-reveal",
+        "d-copy",
+        "d-qr-btn",
+        "d-key-reveal",
+        "d-key-copy",
+        "d-edit",
+        "d-delete",
+        "f-show",
+        "f-key-show",
+    ] {
+        let at = html.find(&format!("id=\"{id}\"")).unwrap();
+        let tag = html[at..].split("</button>").next().unwrap();
+        assert!(tag.contains("data-icon=\""), "{id} has no icon");
+        assert!(tag.ends_with('>'), "{id} still has text: {tag}");
+    }
+    // A button that toggles must change its name with its icon, never its text.
+    assert!(
+        !script.contains("textContent = \"Show\"") && !script.contains("textContent = \"Hide\"")
+    );
+
+    // The picker is in the entry form, and its search box is outside the form's own fields so
+    // that Enter in it cannot save the entry.
+    let form = html.find("id=\"form\"").unwrap();
+    let panel = html.find("id=\"icon-panel\"").unwrap();
+    let next_page = html.find("id=\"passwd\"").unwrap();
+    assert!(form < panel && panel < next_page);
+    assert!(html.contains("id=\"icon-search\" form=\"no-form\""));
+    // What the page sends is what the server stores, and "Automatic" is the empty icon.
+    assert!(script.contains("icon: chosenIcon"));
+    assert!(script.contains("chosenIcon = \"\""));
 }

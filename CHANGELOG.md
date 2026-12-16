@@ -4,6 +4,10 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 2.4.0 - CP18 - 2026-12-16
+- Tombol Show/Hide, Copy, QR, Edit, dan Delete (juga Show di form) kini berupa ikon dengan nama dan tooltip; ikon mata berganti saat password atau kunci ditampilkan. Save, Cancel, Change, Restore, dan Install tetap berteks.
+- Ikon layanan: 290 (tambah 200, +174 KB) dengan tabel alias (mis. `Twitter` ke `x`); bila nama layanan tidak cocok, ikon dicari dari alamat di kolom URL; pemilih ikon manual di form Add/Edit (kolom cari, "Automatic" mengembalikan ke otomatis); tanpa ikon, kotak huruf berwarna dari palet.
+
 ## 2.3.0 - CP17 - 2026-12-15
 - Kunci rahasia: kolom `secret_key` pada entri (untuk kunci yang dibuat layanannya, misalnya 64 karakter heksadesimal; spasi dan tanda hubung dibuang), tertutup seperti password, tidak masuk daftar atau pencarian; entri boleh punya password, kunci, atau keduanya. Di terminal: `add --secret-key [--no-password]`, `edit --secret-key` / `--clear-secret-key`, `show --secret-key --reveal|--copy|--qr`.
 - Format vault versi 3 (tata letak berkas sama, isi bertambah `secret_key` dan `icon`): vault versi 2 terbuka dan baru berubah saat penyimpanan pertama, dengan salinan `vault.cmv.v2`; cadangan `.cmb` versi 2 tetap bisa dipulihkan; program lama menolak vault versi 3. Kolom `icon` disimpan dan diterima API, pemilihnya menyusul di CP18.

@@ -1,6 +1,6 @@
 [package]
 name = "cm"
-version = "2.3.0"
+version = "2.4.0"
 edition = "2021"
 description = "Portable credential manager: password/PIN generator + encrypted vault"
 license = "MIT"

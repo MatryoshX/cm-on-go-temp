@@ -96,9 +96,21 @@ Di aplikasi: **Install to a drive** di sidebar, ketik huruf drive tujuan (misaln
 
 Isian **layanan** bersifat opsional. Entri yang layanannya sama (huruf besar/kecil diabaikan) muncul
 dalam satu baris grup di aplikasi, yang bisa dibuka dan ditutup dengan satu klik; grup terbuka
-kembali dengan sendirinya saat kamu mencari. Ikon layanan ikut dengan program (tanpa unduhan);
-layanan yang tidak punya ikon memakai kotak berisi huruf pertamanya. Penutupan grup tidak diingat
-setelah halaman dimuat ulang.
+kembali dengan sendirinya saat kamu mencari. Penutupan grup tidak diingat setelah halaman dimuat
+ulang.
+
+**Ikon.** Ikon layanan (290 buah) ikut dengan program, tanpa unduhan. Entri memakai ikon yang kamu
+pilih sendiri; bila tidak ada, ikon yang cocok dengan nama layanan (huruf besar/kecil, spasi, dan
+tanda baca diabaikan; `Twitter` menjadi ikon X); bila tidak cocok juga, ikon yang cocok dengan situs
+di kolom URL (`mail.proton.me` menjadi Proton). Tanpa kecocokan, entri memakai kotak berisi huruf
+pertamanya dengan warna yang tetap untuk nama itu. Beberapa merek besar (Microsoft, Amazon,
+LinkedIn, Slack, Adobe) tidak ada di paket ikon yang dipakai, jadi layanan itu memakai kotak huruf.
+Untuk memilih ikon sendiri, klik **Choose icon...** di form Add/Edit, cari namanya, lalu klik ikonnya;
+**Automatic** mengembalikan ke pencocokan otomatis. Tidak ada unggah gambar sendiri.
+
+**Tombol berikon.** Di rincian entri: mata = tampilkan atau sembunyikan (mata dicoret berarti sedang
+tampil), dua lembar = salin, kotak berpola = QR, pensil = ubah, tempat sampah = hapus (selalu
+bertanya dulu). Arahkan mouse ke tombolnya untuk melihat namanya; tombol juga bisa dicapai dengan Tab.
 
 **Kunci rahasia.** Beberapa layanan membuat sendiri sebuah kunci panjang (WhatsApp: 64 karakter heksadesimal untuk cadangan terenkripsi). Kunci itu bukan password dan bukan hasil generator; simpan di kolom **Secret key** pada form Add/Edit. Spasi dan tanda hubung dibuang saat disimpan, jadi kunci yang kamu salin dalam kelompok empat tetap utuh. Di bawah kolom tertulis jumlah karakternya; bila bukan 64 karakter heksadesimal, itu hanya catatan (layanan lain bisa berbeda). Kunci tertutup secara bawaan, tidak ada di daftar dan pencarian, dan **Copy** membersihkan clipboard otomatis seperti password. Sebuah entri boleh hanya punya kunci tanpa password. Untuk menghapus kunci dari sebuah entri, centang **Remove the secret key** saat Edit; entri harus tetap punya password atau kunci.
 

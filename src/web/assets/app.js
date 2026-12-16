@@ -28,6 +28,12 @@ const UI_ICONS = {
   back: "M19 12H5M11 6l-6 6 6 6",
   chevron: "M15 6l-6 6 6 6",
   sliders: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4",
+  eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  eyeoff: "M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A16.6 16.6 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 4.2-.9M9.9 9.9a3 3 0 0 0 4.2 4.2",
+  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  qr: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h2M20 14h1M14 17v4M17 18h4M17 21h4",
+  edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
+  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
 };
 
 function icon(name) {
@@ -43,6 +49,15 @@ function icon(name) {
 
 for (const button of document.querySelectorAll("[data-icon]")) button.prepend(icon(button.dataset.icon));
 
+// A button that shows a secret: an open eye while it is hidden, a crossed-out eye while it is shown.
+// The icon, the name read by screen readers, and the tooltip change together.
+function setReveal(button, shown, what) {
+  const label = (shown ? "Hide " : "Show ") + what;
+  button.querySelector(".ui-icon").replaceWith(icon(shown ? "eyeoff" : "eye"));
+  button.setAttribute("aria-label", label);
+  button.title = label;
+}
+
 // Secret fields are text inputs masked by CSS (-webkit-text-security), not type="password":
 // browsers only offer to save a password from a field of type password. A browser cannot be
 // forced; if that CSS is not supported we fall back to type="password" so the contents are
@@ -54,9 +69,13 @@ function isMasked(field) {
   return MASKS_TEXT ? field.classList.contains("secret") : field.type === "password";
 }
 
+const SHOW_BUTTONS = { "f-password": ["f-show", "password"], "f-key": ["f-key-show", "secret key"] };
+
 function setMasked(field, masked) {
   if (MASKS_TEXT) field.classList.toggle("secret", masked);
   else field.type = masked ? "password" : "text";
+  const [button, what] = SHOW_BUTTONS[field.id];
+  setReveal($(button), !masked, what);
 }
 
 // The session token arrives in the "#..." part of the address (never sent to the server), is
@@ -75,6 +94,7 @@ let entry = null; // the entry being viewed (without its password)
 let mode = "add"; // "add" or "edit"
 let revealed = false; // the password is shown
 let keyRevealed = false; // the secret key is shown
+let chosenIcon = ""; // the icon picked by hand for the entry in the form; "" = automatic
 let hideTimer = 0;
 let idleTimer = 0;
 let idleMs = 0; // told by the server when the vault is unlocked
@@ -144,9 +164,9 @@ function hideSecrets() {
   revealed = false;
   keyRevealed = false;
   $("d-password").textContent = MASK;
-  $("d-reveal").textContent = "Show";
+  setReveal($("d-reveal"), false, "password");
   $("d-key").textContent = MASK;
-  $("d-key-reveal").textContent = "Show";
+  setReveal($("d-key-reveal"), false, "secret key");
   $("d-qr").hidden = true;
 }
 
@@ -261,24 +281,98 @@ async function loadIcons() {
     return;
   }
   if (listed.length > 0) renderList();
+  if (!$("form").hidden) refreshIconPreview();
 }
 
-// The icon of a service (matched on its name, ignoring case, spaces, and punctuation), or the
-// first letter of the service (of the entry name when there is no service) when there is none.
-function badge(service, name) {
+// Names people use for a service that differ from the icon's name. Both sides are lower case
+// without spaces or punctuation; every target is an icon of icons.json (a test checks it).
+const ALIASES = {
+  fb: "facebook",
+  ig: "instagram",
+  insta: "instagram",
+  twitter: "x",
+  yt: "youtube",
+  youtu: "youtube",
+  googlemail: "gmail",
+  gdrive: "googledrive",
+  gcp: "googlecloud",
+  chrome: "googlechrome",
+  gmaps: "googlemaps",
+  appleid: "apple",
+  itunes: "apple",
+  wa: "whatsapp",
+  t: "telegram",
+  tg: "telegram",
+  epic: "epicgames",
+  psn: "playstation",
+  playstationnetwork: "playstation",
+  battlenet: "battledotnet",
+  blizzard: "battledotnet",
+  itchio: "itchdotio",
+  devto: "devdotto",
+  mozillafirefox: "firefox",
+  steamcommunity: "steam",
+  steampowered: "steam",
+  discordapp: "discord",
+  transferwise: "wise",
+  uplay: "ubisoft",
+  riot: "riotgames",
+  leagueoflegends: "riotgames",
+  cash: "cashapp",
+  duck: "duckduckgo",
+};
+// Labels that come before the top-level domain without naming the site (shopee.co.id).
+const SECOND_LEVEL = new Set(["co", "com", "net", "org", "gov", "edu", "ac", "or", "go", "ne"]);
+const TONES = 6; // colours for the letter that stands in for a missing icon: the accent and --tone-1..5
+
+// Lower case without spaces and punctuation: "Google Drive" and "git hub" become "googledrive" and "github".
+const slugOf = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// The icon called `slug` or its alias, or "" when there is none. Only icons.json's own names count:
+// icons["constructor"] would find a function.
+function iconNamed(slug) {
+  const name = Object.hasOwn(ALIASES, slug) ? ALIASES[slug] : slug;
+  return Object.hasOwn(icons, name) ? name : "";
+}
+
+// The name of the site in an address: "github.com" and "gist.github.com/x" both give "github".
+function siteSlug(url) {
+  const host = url
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "") // the scheme
+    .split(/[/?#]/)[0] // the path
+    .split("@").pop() // a user name in front of the host
+    .split(":")[0]; // a port
+  const labels = host.split(".");
+  labels.pop(); // the top-level domain
+  while (labels.length > 1 && SECOND_LEVEL.has(labels[labels.length - 1])) labels.pop();
+  return slugOf(labels[labels.length - 1] || "");
+}
+
+// Which icon an entry shows: the one chosen by hand, else the one the service's name matches, else
+// the one the website in the URL matches. "" means none: the badge then shows a letter.
+function resolveIcon({ icon = "", service = "", url = "" }) {
+  if (Object.hasOwn(icons, icon)) return icon;
+  return iconNamed(slugOf(service)) || iconNamed(siteSlug(url));
+}
+
+// The square in front of a name: the icon of `source` (see resolveIcon), or else the first letter
+// of `label` in a colour that depends on the label, so the same name always looks the same.
+function badge(source, label) {
   const span = document.createElement("span");
   span.className = "badge";
   span.setAttribute("aria-hidden", "true");
-  const slug = service.toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (Object.hasOwn(icons, slug)) {
+  const name = resolveIcon(source);
+  if (name) {
     const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     const path = document.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", icons[slug]);
+    path.setAttribute("d", icons[name]);
     svg.append(path);
     span.append(svg);
   } else {
-    span.textContent = [...(service || name)][0].toUpperCase();
+    const tone = [...label.toLowerCase()].reduce((sum, ch) => (sum * 31 + ch.codePointAt(0)) >>> 0, 7) % TONES;
+    if (tone > 0) span.classList.add("tone-" + tone);
+    span.textContent = ([...label][0] || "?").toUpperCase();
   }
   return span;
 }
@@ -301,7 +395,7 @@ function addEntryRow(body, e, grouped) {
   const open = document.createElement("button");
   open.textContent = e.name;
   open.addEventListener("click", () => guarded(() => openDetail(e.name)));
-  row.insertCell().append(...(grouped ? [] : [badge("", e.name)]), open);
+  row.insertCell().append(...(grouped ? [] : [badge(e, e.name)]), open);
   row.insertCell().textContent = e.username;
   row.insertCell().textContent = e.url;
 }
@@ -312,7 +406,8 @@ function addGroupRow(body, group, open) {
   cell.className = "group";
   const toggle = document.createElement("button");
   toggle.setAttribute("aria-expanded", String(open));
-  toggle.append(badge(group.service, ""), group.service + " (" + group.entries.length + ")");
+  const [first] = group.entries;
+  toggle.append(badge({ ...first, service: group.service }, group.service), group.service + " (" + group.entries.length + ")");
   toggle.addEventListener("click", () => {
     const key = group.service.toLowerCase();
     if (!folded.delete(key)) folded.add(key);
@@ -351,7 +446,7 @@ async function loadList() {
 async function openDetail(name) {
   entry = await api("/api/entry", { name });
   showPage("entries", true);
-  $("d-name").replaceChildren(badge(entry.service, entry.name), entry.name);
+  $("d-name").replaceChildren(badge(entry, entry.service || entry.name), entry.name);
   for (const field of ["service", "username", "url", "notes", "created", "updated"]) {
     $("d-" + field).textContent = entry[field] || "-";
   }
@@ -401,6 +496,9 @@ function openForm(editing, withSettings = false) {
   $("f-key-clear").checked = false;
   $("f-key-clear-row").hidden = !(editing && entry.has_key);
   keyHint();
+  chosenIcon = editing ? entry.icon : "";
+  showIconPanel(false);
+  refreshIconPreview();
   $("f-name").focus();
 }
 
@@ -640,7 +738,7 @@ $("d-reveal").addEventListener("click", () =>
     hideSecrets();
     $("d-password").textContent = password;
     revealed = true;
-    $("d-reveal").textContent = "Hide";
+    setReveal($("d-reveal"), true, "password");
     hideLater(REVEAL_MS);
   }),
 );
@@ -652,7 +750,7 @@ $("d-key-reveal").addEventListener("click", () =>
     hideSecrets();
     $("d-key").textContent = spaced(secret_key);
     keyRevealed = true;
-    $("d-key-reveal").textContent = "Hide";
+    setReveal($("d-key-reveal"), true, "secret key");
     hideLater(REVEAL_MS);
   }),
 );
@@ -695,6 +793,7 @@ $("form").addEventListener("submit", (ev) => {
       notes: $("f-notes").value,
       password: $("f-password").value,
       secret_key: $("f-key").value,
+      icon: chosenIcon,
     };
     if (mode === "edit") fields.clear_secret_key = $("f-key-clear").checked;
     const saved =
@@ -801,6 +900,73 @@ $("g-length").addEventListener("keydown", (ev) => {
   guarded(fillGeneratedPassword);
 });
 
+// The icon field of the form: a preview of the icon the entry will show, a picker with every icon
+// of icons.json, and "Automatic" to let the service or the URL decide.
+function refreshIconPreview() {
+  const source = { icon: chosenIcon, service: $("f-service").value, url: $("f-url").value };
+  const label = $("f-service").value || $("f-name").value;
+  $("f-icon-preview").replaceChildren(badge(source, label));
+  const found = resolveIcon(source);
+  $("f-icon-note").textContent = chosenIcon
+    ? "Chosen by hand: " + found + "."
+    : found
+      ? "Automatic: " + found + ", matched from the service or the URL."
+      : "Automatic: no icon matches the service or the URL, so a letter is shown.";
+}
+
+function buildIconGrid() {
+  const grid = $("icon-grid");
+  if (grid.childElementCount > 0) return; // built once, when the picker is first opened
+  for (const name of Object.keys(icons).sort()) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "icon-choice";
+    button.dataset.name = name;
+    button.setAttribute("aria-label", name);
+    button.title = name;
+    button.append(badge({ icon: name }, name));
+    grid.append(button);
+  }
+}
+
+function filterIcons() {
+  const wanted = slugOf($("icon-search").value);
+  let shown = 0;
+  for (const button of $("icon-grid").children) {
+    button.hidden = !button.dataset.name.includes(wanted);
+    if (!button.hidden) shown++;
+  }
+  $("icon-empty").hidden = shown > 0;
+}
+
+function showIconPanel(open) {
+  $("icon-panel").hidden = !open;
+  $("f-icon-choose").setAttribute("aria-expanded", String(open));
+  if (!open) return;
+  buildIconGrid();
+  for (const button of $("icon-grid").children) button.setAttribute("aria-pressed", String(button.dataset.name === chosenIcon));
+  $("icon-search").value = "";
+  filterIcons();
+  $("icon-search").focus();
+}
+
+$("f-icon-choose").addEventListener("click", () => showIconPanel($("icon-panel").hidden));
+$("f-icon-auto").addEventListener("click", () => {
+  chosenIcon = "";
+  showIconPanel(false);
+  refreshIconPreview();
+});
+$("icon-search").addEventListener("input", filterIcons);
+$("icon-grid").addEventListener("click", (ev) => {
+  const target = ev.target.closest("[data-name]");
+  if (!target) return;
+  chosenIcon = target.dataset.name;
+  showIconPanel(false);
+  refreshIconPreview();
+  $("f-icon-choose").focus();
+});
+for (const field of ["f-name", "f-service", "f-url"]) $(field).addEventListener("input", refreshIconPreview);
+
 $("theme").addEventListener("change", () =>
   guarded(async () => {
     applyTheme($("theme").value);
@@ -812,7 +978,8 @@ $("confirm-no").addEventListener("click", () => $("confirm").close("no"));
 
 // Esc leaves the open page or the open details (the form counts as Cancel).
 function closePage() {
-  if (!$("form").hidden) leaveForm();
+  if (!$("icon-panel").hidden) showIconPanel(false);
+  else if (!$("form").hidden) leaveForm();
   else if ($("entries").hidden || !$("detail").hidden) showPage("entries");
 }
 
