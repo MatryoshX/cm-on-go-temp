@@ -489,3 +489,11 @@ fn secrets_and_edit_buttons_are_icons_and_the_form_has_an_icon_picker() {
     assert!(script.contains("icon: chosenIcon"));
     assert!(script.contains("chosenIcon = \"\""));
 }
+
+#[test]
+fn motion_stops_when_the_system_asks_for_less() {
+    let css = text("/style.css");
+    let reduced = css.split("prefers-reduced-motion: reduce").nth(1).unwrap();
+    assert!(reduced.contains("animation: none !important"));
+    assert!(reduced.contains("transition: none !important"));
+}

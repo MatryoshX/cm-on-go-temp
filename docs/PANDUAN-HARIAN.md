@@ -207,3 +207,5 @@ tetap bisa dipakai.
 - **PIN hanya aman bila aplikasi yang memakainya membatasi percobaan salah.**
 - `cm.exe` tidak ditandatangani digital; Windows SmartScreen bisa memperingatkan. Cocokkan
   checksum (lihat `README.txt` di flashdisk) sebelum memilih "Run anyway".
+
+Tombol **Help** di sidebar menampilkan daftar pintasan keyboard dan lisensi font.

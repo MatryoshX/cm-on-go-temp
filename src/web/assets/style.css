@@ -99,7 +99,6 @@ label.check { margin-bottom: var(--space-1); }
 .nav { text-align: left; border-color: transparent; background: none; }
 .nav[aria-current="page"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 #sidebar .spacer { flex: 1; }
-#sidebar .hint { margin: 0; font-size: var(--text-sm); color: var(--muted); }
 #sidebar label { margin: 0; font-size: var(--text-sm); color: var(--muted); }
 #content { padding: var(--space-3) var(--space-4); min-width: 0; }
 .narrow { max-width: 38rem; }
@@ -163,6 +162,19 @@ dialog { max-width: 26rem; padding: var(--space-4); color: var(--text); backgrou
 dialog::backdrop { background: #0008; }
 dialog .actions { display: flex; gap: var(--space-2); justify-content: flex-end; }
 
+/* Motion (CP19): short, CSS only. A page, panel, dialog or notice fades in when it appears. */
+@keyframes enter { from { opacity: 0; translate: 0 0.25rem; } }
+@keyframes spin { to { rotate: 1turn; } }
+.page, .panel, #unlock-view, dialog[open], .toast { animation: enter 160ms ease-out; }
+dialog[open]::backdrop { animation: enter 160ms ease-out; }
+button { transition: background-color 120ms, border-color 120ms, color 120ms; }
+#app-view { transition: grid-template-columns 160ms ease-out; }
+button.busy::after { content: ""; display: inline-block; width: 0.75em; height: 0.75em; margin-left: var(--space-2); border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 800ms linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; }
+}
+kbd { font-family: var(--mono); }
+
 /* Wide windows only: a sticky sidebar that can collapse. In a narrow window it is a row on top. */
 @media (width > 48rem) {
   /* The sidebar and the open entry stay in view while a long list scrolls. */
@@ -183,5 +195,5 @@ dialog .actions { display: flex; gap: var(--space-2); justify-content: flex-end;
   .columns, .columns:has(#detail:not([hidden])) { grid-template-columns: 1fr; }
   #sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); }
   #sidebar .brand { margin: 0 var(--space-2) 0 0; }
-  #sidebar .spacer, #sidebar .hint, #btn-rail { display: none; }
+  #sidebar .spacer, #btn-rail { display: none; }
 }

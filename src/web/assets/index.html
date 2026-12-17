@@ -20,14 +20,14 @@
     </form>
   </div>
   <form id="create-form" hidden>
-    <p>No vault was found next to this program. Choose a master password of at least 12 characters. If it is forgotten, the vault cannot be recovered.</p>
+    <p>No vault was found next to this program. Choose a master password of at least 12 characters; if you forget it, the vault cannot be recovered.</p>
     <label>Master password <input id="c-master" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
     <label>Repeat the master password <input id="c-repeat" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
     <button id="create-button">Create vault</button>
     <button type="button" id="show-restore">Restore from a backup instead</button>
   </form>
   <form id="restore-form" hidden>
-    <p>Choose a backup file made by cm (.cmb) and type the master password the vault had when the backup was made. That password becomes the master password of the restored vault.</p>
+    <p>Choose a backup made by cm (.cmb) and type the master password it had then. That becomes the master password of the vault.</p>
     <label>Backup file <input id="r-file" type="file" accept=".cmb" required></label>
     <label>Master password of the backup <input id="r-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
     <button id="restore-button">Restore vault</button>
@@ -54,8 +54,7 @@
         <option value="dark">Dark</option>
       </select>
     </label>
-    <p class="hint extra">Keys: / search, n add, g add with generator, c copy, Esc close</p>
-    <a class="extra" href="/fonts/OFL.txt" target="_blank" rel="noopener">Font licenses</a>
+    <button class="nav" id="btn-help" data-icon="help" title="Help"><span class="label">Help</span></button>
     <button class="nav" id="btn-quit" data-icon="power" title="Lock and quit"><span class="label">Lock and quit</span></button>
   </nav>
 
@@ -182,11 +181,11 @@
 
     <div id="backup" class="page narrow" hidden>
       <h2>Backup and restore</h2>
-      <p>A backup is an encrypted copy of the vault that you save wherever you choose, for example on another drive. It opens only with the master password the vault has now, even if you change that password later. It contains all your passwords, so keep it apart from the vault.</p>
+      <p>An encrypted copy of all your passwords, so keep it apart from the vault. It opens with the master password you have now, even if you change it later.</p>
       <button type="button" id="b-create">Save backup...</button>
       <form id="b-restore-form">
         <h3>Restore a backup</h3>
-        <p>This replaces the whole vault with the backup. The vault it replaces is kept next to it, in a file whose name contains "before-restore".</p>
+        <p>This replaces the whole vault. The old one is kept beside it in a "before-restore" file.</p>
         <label>Backup file <input id="b-file" type="file" accept=".cmb" required></label>
         <label>Master password of the backup <input id="b-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
         <button type="submit" class="danger">Restore...</button>
@@ -195,8 +194,8 @@
 
     <div id="install" class="page narrow" hidden>
       <h2>Install to a drive</h2>
-      <p>Copies this program to a USB drive so that you can open it from there on any Windows computer. Type the drive letter, for example E:, or a folder. A drive that holds Windows is refused.</p>
-      <p>Your vault is not copied. To bring your passwords along, save a backup on the Backup page, then open the program on the drive and restore the backup from its start screen.</p>
+      <p>Copies this program to a USB drive for any Windows computer. Type a drive letter such as E: or a folder; the Windows drive is refused.</p>
+      <p>Your vault is not copied. To bring it, save a backup, then restore it from the start screen of the program on the drive.</p>
       <form id="i-form">
         <label>Drive or folder <input id="i-target" type="text" autocomplete="off" spellcheck="false" placeholder="E:" required></label>
         <button id="i-button" type="submit">Install...</button>
@@ -214,6 +213,19 @@
     <button type="button" id="confirm-no">Cancel</button>
     <button type="button" id="confirm-yes" class="danger"></button>
   </div>
+</dialog>
+
+<dialog id="help" aria-labelledby="help-title">
+  <h2 id="help-title">Help</h2>
+  <dl>
+    <dt><kbd>/</kbd></dt><dd>Search</dd>
+    <dt><kbd>n</kbd></dt><dd>Add an entry</dd>
+    <dt><kbd>g</kbd></dt><dd>Add with the generator</dd>
+    <dt><kbd>c</kbd></dt><dd>Copy the password or key</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Close</dd>
+  </dl>
+  <p><a href="/fonts/OFL.txt" target="_blank" rel="noopener">Font licenses</a></p>
+  <form method="dialog" class="actions"><button>Close</button></form>
 </dialog>
 
 </body>

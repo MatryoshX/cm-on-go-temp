@@ -18,6 +18,7 @@ const PASSWORD_LENGTH = 20; // and for a password
 // Interface icons: 24 x 24 outlines drawn with strokes, made for this project (docs/ICONS.md).
 // A button names its icon in data-icon; the SVG is built here with the DOM, never from a string.
 const UI_ICONS = {
+  help: "M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7v.5M12 17h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
   entries: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
   dice: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01",
   key: "M11 12.2 20 3.2M16 7.5 18.5 10M13.5 10 15.5 12M12 15a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
@@ -208,6 +209,13 @@ function say(message, isError = false) {
   setTimeout(() => toast.remove(), isError ? 2 * TOAST_MS : TOAST_MS);
   box.append(toast);
   while (box.children.length > MAX_TOASTS) box.firstChild.remove();
+}
+
+// Marks a button while the server derives the key (about a second, on purpose).
+function setBusy(id, busy) {
+  $(id).disabled = busy;
+  $(id).classList.toggle("busy", busy);
+  $(id).setAttribute("aria-busy", String(busy));
 }
 
 // Asks a yes/no question in a dialog; Esc or Cancel answers no.
@@ -529,7 +537,7 @@ async function chooseStartScreen() {
 $("unlock-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   $("unlock-error").textContent = "";
-  $("unlock-button").disabled = true;
+  setBusy("unlock-button", true);
   try {
     const { idle_seconds } = await api("/api/unlock", { password: $("master").value });
     $("master").value = "";
@@ -537,7 +545,7 @@ $("unlock-form").addEventListener("submit", async (ev) => {
   } catch (e) {
     $("unlock-error").textContent = e.message;
   } finally {
-    $("unlock-button").disabled = false;
+    setBusy("unlock-button", false);
   }
 });
 
@@ -549,7 +557,7 @@ $("create-form").addEventListener("submit", async (ev) => {
     return;
   }
   // Measuring this computer's speed takes a few seconds.
-  $("create-button").disabled = true;
+  setBusy("create-button", true);
   $("create-button").textContent = "Creating...";
   try {
     const { idle_seconds } = await api("/api/create", { password: $("c-master").value });
@@ -559,7 +567,7 @@ $("create-form").addEventListener("submit", async (ev) => {
   } catch (e) {
     $("unlock-error").textContent = e.message;
   } finally {
-    $("create-button").disabled = false;
+    setBusy("create-button", false);
     $("create-button").textContent = "Create vault";
   }
 });
@@ -714,13 +722,13 @@ $("restore-back").addEventListener("click", () => {
 $("restore-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   $("unlock-error").textContent = "";
-  $("restore-button").disabled = true;
+  setBusy("restore-button", true);
   try {
     await restoreFrom("r-file", "r-password");
   } catch (e) {
     $("unlock-error").textContent = e.message;
   } finally {
-    $("restore-button").disabled = false;
+    setBusy("restore-button", false);
   }
 });
 
@@ -973,6 +981,7 @@ $("theme").addEventListener("change", () =>
     await api("/api/theme", { theme: $("theme").value });
   }),
 );
+$("btn-help").addEventListener("click", () => $("help").showModal());
 $("confirm-yes").addEventListener("click", () => $("confirm").close("yes"));
 $("confirm-no").addEventListener("click", () => $("confirm").close("no"));
 
@@ -1003,7 +1012,7 @@ const SHORTCUTS = {
 };
 
 document.addEventListener("keydown", (ev) => {
-  if ($("app-view").hidden || $("confirm").open || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+  if ($("app-view").hidden || document.querySelector("dialog[open]") || ev.ctrlKey || ev.altKey || ev.metaKey) return;
   if (ev.key === "Escape") return closePage();
   const shortcut = SHORTCUTS[ev.key];
   if (shortcut && !ev.target.closest("input, textarea, select")) {

@@ -194,8 +194,8 @@ ditetapkan bila dikerjakan setelah CP19.
 | CP16 | Selesai (diverifikasi pemilik: T1-T9 dan G1 sesuai) | cp16 (ringan) dan v2.2.0 (beranotasi) | 2026-12-14 (commit `8ad76eb`) |
 | CP17 | Selesai (diverifikasi pemilik: verifikasi otomatis semua `[OK]`, T1-T8 sesuai, CI hijau; di-commit langsung ke `main`, tanpa pull request) | cp17 (ringan) dan v2.3.0 (beranotasi) | 2026-12-15 (commit `c2fbdc5`) |
 | CP18 | Selesai (diverifikasi pemilik: otomatis semua `[OK]`, T1-T9 sesuai; CI merah, dikoreksi di CP18.1) | cp18 (ringan) dan v2.4.0 (beranotasi) | 2026-12-16 (commit `8b269c0`) |
-| CP18.1 | Paket dikirim, menunggu verifikasi pemilik | cp18.1 (ringan) dan v2.4.1 (beranotasi) | - |
-| CP19 | Belum dimulai | - | - |
+| CP18.1 | Selesai (diverifikasi pemilik: `check.ps1` [OK], CI hijau) | cp18.1 (ringan) dan v2.4.1 (beranotasi) | 2026-12-17 (commit `6565057`) |
+| CP19 | Paket dikirim, menunggu verifikasi pemilik | cp19 (ringan) dan v3.0.0 (beranotasi) | - |
 | CP-W | Ditunda | - | - |
 
 ### Usulan tambahan dan backlog [Saran]
@@ -433,3 +433,4 @@ menyimpan bukan dari Argon2id; jeda 1 detik hanya saat membuka vault.
   BELUM diuji: tampilan di Brave sungguhan (jsdom tidak menggambar: bentuk grid pemilih, tata letak baris Icon, keterbacaan tombol berikon, warna huruf di tema terang dan gelap), cincin fokus saat Tab pada tombol berikon, pembaca layar, `verify-cp18.ps1` di PowerShell 5.1 Windows (Bagian 1 dan 3 belum dijalankan di mana pun), workflow CI untuk commit ini, dan ukuran `cm.exe` yang sebenarnya; itulah yang diverifikasi pemilik.
 - 2026-12-17, verifikasi CP18 dan CP18.1 (versi 2.4.1): pemilik melapor otomatis semua `[OK]`, T1-T9 sesuai, G1 (CI) merah. Penyebab: `.gitattributes` tidak menetapkan akhir baris `.js`, jadi runner Windows mengambil `app.js` dengan CRLF dan tes alias, yang mencari `{` diikuti LF, gagal (`tests.rs:414`). Di komputer pemilik berkasnya LF, jadi lolos. Koreksi: `* text=auto eol=lf`, `.ps1` tetap CRLF, satu tes menolak CR pada aset teks. Verifikasi memakai `check.ps1` dan CI, tanpa skrip `verify-cp18-1.ps1` (penyimpangan dari kebiasaan satu skrip per CP, karena perubahannya kecil).
   A1: `cm.exe` 2.220.032 menjadi 2.450.432 byte (+230.400). Build di sandbox Linux: CP16 2.522.016, CP17 2.557.720, CP18 2.744.232 byte, jadi CP18 sendiri +186.512 (sesuai aset +187.657) dan CP16 ke CP18 +222.216. Perkiraan: berkas "sebelum" di komputer pemilik adalah hasil build release CP16 atau lebih lama (belum dipastikan).
+- 2026-12-17, CP19 (versi 3.0.0): animasi hanya mengikuti sistem (keputusan pemilik); daftar pintasan dan lisensi font pindah ke dialog Help; indikator pada Unlock, Create, dan Restore; teks menu diringkas. Tanpa dependensi, format, API, atau CSP baru. Ukuran cm.exe: CP17 2.262.016 byte, CP18 2.450.432 byte (+188.416, cocok dengan aset +187.657).
