@@ -405,12 +405,11 @@ function addEntryRow(body, e, grouped) {
   open.addEventListener("click", () => guarded(() => openDetail(e.name)));
   row.insertCell().append(...(grouped ? [] : [badge(e, e.name)]), open);
   row.insertCell().textContent = e.username;
-  row.insertCell().textContent = e.url;
 }
 
 function addGroupRow(body, group, open) {
   const cell = body.insertRow().insertCell();
-  cell.colSpan = 3;
+  cell.colSpan = 2;
   cell.className = "group";
   const toggle = document.createElement("button");
   toggle.setAttribute("aria-expanded", String(open));
@@ -489,6 +488,7 @@ function openForm(editing, withSettings = false) {
   mode = editing ? "edit" : "add";
   showPage("form");
   showSettings(withSettings);
+  resetGenerator();
   $("f-title").textContent = editing ? "Edit entry" : "Add entry";
   $("f-name").value = editing ? entry.name : "";
   $("f-service").value = editing ? entry.service : "";
@@ -843,6 +843,16 @@ function showSettings(open) {
   $("f-options").setAttribute("aria-expanded", String(open));
 }
 
+const CHIP_DEFAULTS = [...$("g-chips").children].map((button) => button.getAttribute("aria-pressed"));
+
+// Puts the panel back to what index.html declares, so choices never carry over to the next form.
+function resetGenerator() {
+  $("g-type").selectedIndex = 0;
+  applyType();
+  [...$("g-chips").children].forEach((button, i) => button.setAttribute("aria-pressed", CHIP_DEFAULTS[i]));
+  clearGenerated();
+}
+
 // What the generator shows besides the password field; cleared whenever the password changes.
 function clearGenerated() {
   $("g-preview").textContent = "";
@@ -894,12 +904,13 @@ $("g-chips").addEventListener("click", (ev) => {
   }
 });
 
-$("g-type").addEventListener("change", () => {
+function applyType() {
   const pin = $("g-type").value === "pin";
   $("g-chips").hidden = pin; // a PIN is digits only
   $("g-length").max = pin ? 32 : 256;
   $("g-length").value = pin ? PIN_LENGTH : PASSWORD_LENGTH;
-});
+}
+$("g-type").addEventListener("change", applyType);
 
 // Enter in the length box generates; it must not save the entry.
 $("g-length").addEventListener("keydown", (ev) => {

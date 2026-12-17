@@ -62,16 +62,16 @@
     <section id="entries" class="page">
       <header class="bar">
         <input id="search" type="search" placeholder="Search name, service, username, URL, notes" aria-label="Search entries" autocomplete="off">
+        <p id="count"></p>
         <button type="button" id="btn-add" class="primary icon" data-icon="plus" aria-label="Add entry" title="Add entry (n)"></button>
       </header>
       <div class="columns">
         <div>
           <p id="empty" class="empty" hidden></p>
           <table id="list">
-            <thead><tr><th>Name</th><th>Username</th><th>URL</th></tr></thead>
+            <thead><tr><th>Name</th><th>Username</th></tr></thead>
             <tbody></tbody>
           </table>
-          <p id="count"></p>
         </div>
         <div id="detail" class="panel" hidden>
           <h2 id="d-name"></h2>
@@ -110,7 +110,7 @@
         <label for="f-icon-choose">Icon</label>
         <div class="inline icon-row">
           <span id="f-icon-preview"></span>
-          <button type="button" id="f-icon-choose" aria-expanded="false" aria-controls="icon-panel">Choose icon...</button>
+          <button type="button" id="f-icon-choose" aria-expanded="false" aria-controls="icon-panel">Choose icon</button>
           <button type="button" id="f-icon-auto">Automatic</button>
         </div>
         <p id="f-icon-note" class="hint"></p>
@@ -182,13 +182,13 @@
     <div id="backup" class="page narrow" hidden>
       <h2>Backup and restore</h2>
       <p>An encrypted copy of all your passwords, so keep it apart from the vault. It opens with the master password you have now, even if you change it later.</p>
-      <button type="button" id="b-create">Save backup...</button>
+      <button type="button" id="b-create">Save backup</button>
       <form id="b-restore-form">
         <h3>Restore a backup</h3>
         <p>This replaces the whole vault. The old one is kept beside it in a "before-restore" file.</p>
         <label>Backup file <input id="b-file" type="file" accept=".cmb" required></label>
         <label>Master password of the backup <input id="b-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
-        <button type="submit" class="danger">Restore...</button>
+        <button type="submit" class="danger">Restore</button>
       </form>
     </div>
 
@@ -198,7 +198,7 @@
       <p>Your vault is not copied. To bring it, save a backup, then restore it from the start screen of the program on the drive.</p>
       <form id="i-form">
         <label>Drive or folder <input id="i-target" type="text" autocomplete="off" spellcheck="false" placeholder="E:" required></label>
-        <button id="i-button" type="submit">Install...</button>
+        <button id="i-button" type="submit">Install</button>
       </form>
       <p id="i-result" role="status"></p>
     </div>

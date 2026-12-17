@@ -102,7 +102,7 @@ label.check { margin-bottom: var(--space-1); }
 #sidebar label { margin: 0; font-size: var(--text-sm); color: var(--muted); }
 #content { padding: var(--space-3) var(--space-4); min-width: 0; }
 .narrow { max-width: 38rem; }
-.bar { display: flex; gap: var(--space-2); margin-bottom: var(--space-3); }
+.bar { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
 .bar input { flex: 1; }
 .page-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
 .page-head h2 { margin: 0; }
@@ -144,9 +144,11 @@ td button { border: 0; background: none; padding: 0; color: var(--accent); text-
 .icon-choice[aria-pressed="true"] { background: var(--bg); border-color: var(--accent); outline: 1px solid var(--accent); }
 td.group { background: var(--bg); }
 td.group button { color: var(--text); font-weight: 600; text-decoration: none; }
-td.group button::before { content: ""; display: inline-block; width: 0.4rem; height: 0.4rem; margin: 0 0.7rem 0.15rem 0.1rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
-td.group button[aria-expanded="true"]::before { transform: rotate(45deg); margin-bottom: 0.25rem; }
-tr.member td:first-child { padding-left: 2.25rem; }
+td.group button::after { content: ""; display: inline-block; width: 0.4rem; height: 0.4rem; margin: 0 0 0.15rem 0.7rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
+td.group button[aria-expanded="true"]::after { transform: rotate(45deg); margin-bottom: 0.25rem; }
+/* A member has no badge: its name starts where the names beside a badge start. */
+tr.member td:first-child { padding-left: calc(1.375rem + 2 * var(--space-2)); }
+#count { margin: 0; white-space: nowrap; font-size: var(--text-sm); color: var(--muted); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-3); }
 dt { font-weight: 600; color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }

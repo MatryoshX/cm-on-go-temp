@@ -4,6 +4,10 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 3.1.0 - CP20 - 2026-12-17
+- Daftar entri: kolom URL hilang, jumlah entri pindah ke samping kotak cari, entri dengan dan tanpa grup sejajar.
+- Tombol tanpa "..."; opsi generator kembali ke bawaan setiap form dibuka.
+
 ## 3.0.0 - CP19 - 2026-12-17
 - Animasi singkat saat halaman, panel, dialog, dan notifikasi muncul (mati bila sistem meminta animasi dikurangi); indikator saat vault dibuka.
 - Teks menu diringkas; pintasan dan lisensi font pindah ke dialog Help. Fase tampilan baru (CP14-CP19) selesai.
