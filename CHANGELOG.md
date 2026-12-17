@@ -4,6 +4,9 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 2.4.1 - CP18.1 - 2026-12-17
+- Perbaikan CI: semua berkas teks kini selalu diambil dengan akhir baris LF (`.ps1` tetap CRLF), sehingga isi yang ikut di `cm.exe` sama di komputer mana pun; satu tes menjaganya. Tidak ada perubahan fitur.
+
 ## 2.4.0 - CP18 - 2026-12-16
 - Tombol Show/Hide, Copy, QR, Edit, dan Delete (juga Show di form) kini berupa ikon dengan nama dan tooltip; ikon mata berganti saat password atau kunci ditampilkan. Save, Cancel, Change, Restore, dan Install tetap berteks.
 - Ikon layanan: 290 (tambah 200, +174 KB) dengan tabel alias (mis. `Twitter` ke `x`); bila nama layanan tidak cocok, ikon dicari dari alamat di kolom URL; pemilih ikon manual di form Add/Edit (kolom cari, "Automatic" mengembalikan ke otomatis); tanpa ikon, kotak huruf berwarna dari palet.

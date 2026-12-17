@@ -32,6 +32,18 @@ fn all_fixed_headers_are_valid() {
     }
 }
 
+/// The files are built into the program as they are on disk, so a CRLF checkout would ship (and
+/// test) other bytes than an LF one. `.gitattributes` prevents that.
+#[test]
+fn text_assets_have_unix_line_endings() {
+    for (path, content_type, body) in ASSETS {
+        assert!(
+            content_type == FONT || !body.contains(&b'\r'),
+            "{path} has CRLF line endings"
+        );
+    }
+}
+
 #[test]
 fn assets_load_no_external_sources() {
     for (path, body) in page_assets() {

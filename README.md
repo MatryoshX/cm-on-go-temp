@@ -6,7 +6,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP18, versi 2.4.0** (ikon: tombol berikon, 290 ikon layanan, pemilih ikon). Berikutnya: CP19 (`docs/ROADMAP-V3.md`).
+**Status saat ini: CP18.1, versi 2.4.1** (koreksi CI: akhir baris berkas teks). Berikutnya: CP19 (`docs/ROADMAP-V3.md`).
 Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 3, kunci rahasia, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
 Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md`, `docs/ROADMAP-V2.md`, dan `docs/ROADMAP-V3.md`.
 
