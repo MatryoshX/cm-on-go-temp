@@ -497,3 +497,44 @@ fn motion_stops_when_the_system_asks_for_less() {
     assert!(reduced.contains("animation: none !important"));
     assert!(reduced.contains("transition: none !important"));
 }
+
+#[test]
+fn the_logo_folds_the_sidebar() {
+    let html = text("/");
+    let tag = button_tags(html)
+        .find(|tag| tag.contains("id=\"btn-rail\""))
+        .unwrap();
+    for needed in ["aria-label=\"", "title=\"", "aria-expanded=\""] {
+        assert!(tag.contains(needed), "{tag}");
+    }
+    let button = html.split("id=\"btn-rail\"").nth(1).unwrap();
+    assert!(button.split("</button>").next().unwrap().contains("logo"));
+}
+
+#[test]
+fn folding_the_sidebar_fades_the_labels_without_moving_anything() {
+    let css = text("/style.css");
+    // A label that could wrap, or a row that turned into a column, would jump during the slide.
+    assert!(css.contains("#sidebar .label { white-space: nowrap;"));
+    assert!(css.contains(".rail #sidebar .label { opacity: 0; }"));
+    for moving in [".rail .nav", ".rail .brand", ".rail #sidebar {"] {
+        assert!(!css.contains(moving), "the rail still moves {moving}");
+    }
+}
+
+#[test]
+fn the_theme_is_picked_with_one_icon_button_per_choice() {
+    let html = text("/");
+    let choices: Vec<&str> = button_tags(html)
+        .filter_map(|tag| tag.split("data-choice=\"").nth(1))
+        .filter_map(|rest| rest.split('"').next())
+        .collect();
+    assert_eq!(choices, ["system", "light", "dark"]);
+    assert!(!html.contains("<select id=\"theme\""));
+}
+
+#[test]
+fn the_page_is_drawn_at_nine_tenths_of_the_browser_size() {
+    // Every size in the style sheet is in rem, so this one rule scales the whole page.
+    assert!(text("/style.css").contains("html { font-size: 90%; }"));
+}

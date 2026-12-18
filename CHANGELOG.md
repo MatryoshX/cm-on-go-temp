@@ -4,6 +4,10 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 3.2.0 - CP21 - 2026-12-18
+- Sidebar dilipat lewat logo; animasinya tidak lagi melipat teks. Tema dipilih dengan tiga ikon (sistem, terang, gelap), juga saat sidebar ciut. Ring fokus lebih halus; tampilan setara zoom 90%.
+- Rust dikunci ke 1.100.1.
+
 ## 3.1.0 - CP20 - 2026-12-17
 - Daftar entri: kolom URL hilang, jumlah entri pindah ke samping kotak cari, entri dengan dan tanpa grup sejajar.
 - Tombol tanpa "..."; opsi generator kembali ke bawaan setiap form dibuka.

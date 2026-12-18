@@ -27,7 +27,8 @@ dan bilah alamat; bila keduanya tidak ada, halaman terbuka sebagai tab di browse
   sekitar 5 detik kemudian, dan program mengunci sendiri setelah 5 menit tanpa aktivitas
   (membaca entri tanpa mengklik apa pun juga dihitung tidak aktif; atur dengan
   `.\cm.exe ui --idle-minutes N`, 1 sampai 120).
-- Tampilan: menu **Theme** di sidebar memilih System (mengikuti Windows), Light, atau Dark; pilihan
+- Tampilan: klik logo untuk melipat atau membuka sidebar. Tiga ikon di bagian bawahnya memilih
+  tema System (mengikuti Windows), Light, atau Dark; pilihan
   disimpan di `vault\vault.cmv.settings` (berkas kecil yang tidak rahasia, boleh ikut disalin).
   Pintasan keyboard di luar kolom ketik: `/` cari, `n` tambah, `g` tambah dengan panel generator terbuka, `c` salin password
   entri yang terbuka, `Esc` tutup panel. Notifikasi muncul di pojok kanan bawah dan hilang

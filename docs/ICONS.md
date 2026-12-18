@@ -89,8 +89,8 @@ di editor teks. Browser hanya mau memuatnya karena CSP punya `img-src 'self'`
 Tombol di sidebar dan tombol berikon di halaman memakai enam belas ikon garis 24 x 24 yang ditulis
 sendiri untuk proyek ini (bukan dari Simple Icons atau paket lain, tanpa merek) dan berlisensi sama
 dengan kodenya (MIT). Datanya ada di tabel `UI_ICONS` di `src/web/assets/app.js`: satu string data
-path SVG per ikon (`entries`, `dice`, `key`, `backup`, `drive`, `power`, `plus`, `back`, `chevron`,
-`sliders` dari CP15 dan CP16, lalu `eye`, `eyeoff`, `copy`, `qr`, `edit`, dan `trash` dari CP18 untuk
+path SVG per ikon (`entries`, `dice`, `key`, `backup`, `drive`, `power`, `plus`, `back`,
+`sliders` dari CP15 dan CP16, `monitor`, `sun`, dan `moon` dari CP21 untuk tema, lalu `eye`, `eyeoff`, `copy`, `qr`, `edit`, dan `trash` dari CP18 untuk
 tombol tampilkan/sembunyikan, salin, QR, ubah, dan hapus).
 Tombol menyebut ikonnya lewat atribut `data-icon`; halaman membuat elemen SVG dengan DOM
 (`icon()` di `app.js`), tanpa `innerHTML`, digambar dengan garis berwarna teks tombol sehingga ikut

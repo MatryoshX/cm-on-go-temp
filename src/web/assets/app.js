@@ -27,7 +27,9 @@ const UI_ICONS = {
   power: "M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0",
   plus: "M12 5v14M5 12h14",
   back: "M19 12H5M11 6l-6 6 6 6",
-  chevron: "M15 6l-6 6 6 6",
+  monitor: "M3 4h18v12H3zM9 20h6M12 16v4",
+  sun: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z",
   sliders: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4",
   eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   eyeoff: "M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A16.6 16.6 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 4.2-.9M9.9 9.9a3 3 0 0 0 4.2 4.2",
@@ -235,7 +237,7 @@ function ask(title, text, yesLabel) {
 function applyTheme(theme) {
   if (theme === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
-  $("theme").value = theme;
+  for (const button of $("theme").children) button.setAttribute("aria-pressed", String(button.dataset.choice === theme));
 }
 
 async function loadTheme() {
@@ -275,6 +277,7 @@ function setRail(collapsed) {
   $("app-view").classList.toggle("rail", collapsed);
   $("btn-rail").setAttribute("aria-label", label);
   $("btn-rail").title = label;
+  $("btn-rail").setAttribute("aria-expanded", String(!collapsed));
   sessionStorage.setItem(RAIL_KEY, collapsed ? "1" : "0");
 }
 
@@ -584,6 +587,12 @@ for (const button of document.querySelectorAll("#sidebar [data-page]")) {
 }
 $("btn-rail").addEventListener("click", () => setRail(!$("app-view").classList.contains("rail")));
 setRail(sessionStorage.getItem(RAIL_KEY) === "1");
+
+// A narrow window shows the sidebar as a row on top, where there is nothing to fold.
+const narrow = matchMedia("(width <= 48rem)");
+const followWidth = () => ($("btn-rail").disabled = narrow.matches);
+narrow.addEventListener("change", followWidth);
+followWidth();
 
 $("passwd").addEventListener("submit", (ev) => {
   ev.preventDefault();
@@ -986,12 +995,14 @@ $("icon-grid").addEventListener("click", (ev) => {
 });
 for (const field of ["f-name", "f-service", "f-url"]) $(field).addEventListener("input", refreshIconPreview);
 
-$("theme").addEventListener("change", () =>
+$("theme").addEventListener("click", (ev) => {
+  const theme = ev.target.closest("[data-choice]")?.dataset.choice;
+  if (!theme) return;
   guarded(async () => {
-    applyTheme($("theme").value);
-    await api("/api/theme", { theme: $("theme").value });
-  }),
-);
+    applyTheme(theme);
+    await api("/api/theme", { theme });
+  });
+});
 $("btn-help").addEventListener("click", () => $("help").showModal());
 $("confirm-yes").addEventListener("click", () => $("confirm").close("yes"));
 $("confirm-no").addEventListener("click", () => $("confirm").close("no"));

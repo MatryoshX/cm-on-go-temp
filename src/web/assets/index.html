@@ -39,21 +39,19 @@
 <div id="app-view" hidden>
   <nav id="sidebar" aria-label="Main">
     <div class="brand">
-      <h1><img class="logo" src="/favicon.svg" alt="" width="32" height="32"><span class="label">Credential Manager</span></h1>
-      <button type="button" id="btn-rail" class="icon" data-icon="chevron" aria-label="Collapse sidebar" title="Collapse sidebar"></button>
+      <button type="button" id="btn-rail" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true"><img class="logo" src="/favicon.svg" alt="" width="32" height="32"></button>
+      <h1 class="label">Credential Manager</h1>
     </div>
     <button class="nav" data-page="entries" data-icon="entries" title="Entries"><span class="label">Entries</span></button>
     <button class="nav" data-page="passwd" data-icon="key" title="Change master password"><span class="label">Change master password</span></button>
     <button class="nav" data-page="backup" data-icon="backup" title="Backup and restore"><span class="label">Backup and restore</span></button>
     <button class="nav" data-page="install" data-icon="drive" title="Install to a drive"><span class="label">Install to a drive</span></button>
     <div class="spacer"></div>
-    <label class="extra">Theme
-      <select id="theme">
-        <option value="system">System</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
-    </label>
+    <div id="theme" class="themes" role="group" aria-label="Theme">
+      <button type="button" class="icon" data-choice="system" data-icon="monitor" aria-label="System theme" title="System theme" aria-pressed="true"></button>
+      <button type="button" class="icon" data-choice="light" data-icon="sun" aria-label="Light theme" title="Light theme" aria-pressed="false"></button>
+      <button type="button" class="icon" data-choice="dark" data-icon="moon" aria-label="Dark theme" title="Dark theme" aria-pressed="false"></button>
+    </div>
     <button class="nav" id="btn-help" data-icon="help" title="Help"><span class="label">Help</span></button>
     <button class="nav" id="btn-quit" data-icon="power" title="Lock and quit"><span class="label">Lock and quit</span></button>
   </nav>
