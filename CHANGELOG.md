@@ -4,7 +4,11 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
-## 3.3.0 - CP22 - 2026-12-19
+## 3.4.0 - CP23 - 2026-12-20
+- Dropdown Type, scrollbar, tombol Choose File, dan kolom angka mengikuti palet di kedua tema; Length memakai tombol − dan + sendiri.
+- Panel rincian: Edit dan Hapus di sebelah nama; mata, salin, dan QR sejajar di baris Password (juga kunci rahasia), dengan label yang sejajar nilainya.
+
+## 3.3.0 - CP22 - 2026-12-20
 - Form Add/Edit: satu pilihan Type (Password, PIN, Secret key) menentukan kolom yang tampil; label dan nama tombol mengikuti PIN. Opsi generator berukuran seragam, empat per baris, dengan Length di barisnya sendiri.
 - "Easy to type" dihapus dari aplikasi web (perintah CLI `--no-ambiguous` dan `--group` tetap ada). Format vault tidak berubah: PIN disimpan sebagai password sampai CP24.
 

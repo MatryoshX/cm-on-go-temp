@@ -120,6 +120,7 @@ Entri yang punya kunci rahasia disimpan dalam **format vault versi 3**. Program 
 **Generator password.** Generator ada di form Add/Edit: tombol dadu di samping kolom Password mengisinya
 dengan password acak, dan tombol penyetel di sebelahnya membuka panel berisi Length dan chip jenis karakter
 (`a-z`, `A-Z`, `0-9`, `!@#`, dan tiga chip Jepang). Minimal satu jenis karakter harus aktif.
+Length diubah dengan tombol **−** dan **+** di kiri dan kanan kolomnya, atau dengan mengetik angkanya.
 Pilihan **Type** di atas kolom menentukan isinya: **Password**, **PIN** (label berubah, panel hanya berisi Length
 dan hasilnya angka), atau **Secret key** (kolom kunci, tanpa generator). Mengganti Type hanya mengganti kolom yang
 tampil; apa yang sudah kamu ketik di kolom lain tetap ikut tersimpan, dan form memberi tahu bila ada. Sampai

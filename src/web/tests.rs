@@ -595,3 +595,59 @@ fn the_page_is_drawn_at_nine_tenths_of_the_browser_size() {
     // Every size in the style sheet is in rem, so this one rule scales the whole page.
     assert!(text("/style.css").contains("html { font-size: 90%; }"));
 }
+
+#[test]
+fn controls_follow_the_palette_and_the_dropdown_falls_back_gracefully() {
+    let css = text("/style.css");
+    // CP23 (ROADMAP-V4): scrollbar, file button, and number box are drawn in palette tokens.
+    assert!(css.contains("scrollbar-color: var(--control)"));
+    assert!(css.contains("::file-selector-button"));
+    assert!(css.contains("input[type=\"number\"] { appearance: textfield;"));
+    // The styled dropdown sits inside @supports, so a browser without it keeps its own list.
+    let supported = css
+        .split("@supports (appearance: base-select)")
+        .nth(1)
+        .unwrap();
+    for needed in ["::picker(select)", "option:checked", "var(--accent)"] {
+        assert!(supported.contains(needed), "missing {needed}");
+    }
+    assert!(!css
+        .split("@supports (appearance: base-select)")
+        .next()
+        .unwrap()
+        .contains("::picker"));
+}
+
+#[test]
+fn length_has_a_minus_and_a_plus_that_step_the_box() {
+    let (html, script) = (text("/"), text("/app.js"));
+    for id in ["g-less", "g-more"] {
+        let at = html.find(&format!("id=\"{id}\"")).unwrap();
+        let tag = html[at..].split("</button>").next().unwrap();
+        assert!(tag.contains("data-icon=\""), "{id} has no icon");
+    }
+    // The buttons move the box by its own step, so min and max still hold.
+    assert!(script.contains("\"stepDown\"") && script.contains("\"stepUp\""));
+    let less = html.find("id=\"g-less\"").unwrap();
+    let input = html.find("id=\"g-length\"").unwrap();
+    let more = html.find("id=\"g-more\"").unwrap();
+    assert!(less < input && input < more);
+}
+
+#[test]
+fn detail_buttons_sit_in_the_head_and_beside_the_value_they_act_on() {
+    let (html, css) = (text("/"), text("/style.css"));
+    let head = html.find("class=\"panel-head\"").unwrap();
+    let list = html.find("id=\"d-pw-label\"").unwrap();
+    for id in ["d-name", "d-edit", "d-delete"] {
+        let at = html.find(&format!("id=\"{id}\"")).unwrap();
+        assert!(head < at && at < list, "{id} is not in the panel head");
+    }
+    // Each secret's buttons live in the same row as its value, and the label centres on it.
+    for row in ["d-pw-row", "d-key-row"] {
+        let at = html.find(&format!("id=\"{row}\"")).unwrap();
+        let block = html[at..].split("</dd>").next().unwrap();
+        assert!(block.contains("row-actions"), "{row} has no button group");
+    }
+    assert!(css.contains("#d-pw-label, #d-key-label { align-self: center; }"));
+}

@@ -72,27 +72,35 @@
           </table>
         </div>
         <div id="detail" class="panel" hidden>
-          <h2 id="d-name"></h2>
+          <div class="panel-head">
+            <h2 id="d-name"></h2>
+            <span class="row-actions">
+              <button type="button" id="d-edit" class="icon" data-icon="edit" aria-label="Edit entry" title="Edit entry"></button>
+              <button type="button" id="d-delete" class="icon danger" data-icon="trash" aria-label="Delete entry" title="Delete entry"></button>
+            </span>
+          </div>
           <dl>
             <dt>Service</dt><dd id="d-service"></dd>
             <dt>Username</dt><dd id="d-username"></dd>
             <dt id="d-pw-label">Password</dt>
-            <dd id="d-pw-row"><span id="d-password"></span>
-              <button type="button" id="d-reveal" class="icon" data-icon="eye" aria-label="Show password" title="Show password"></button>
-              <button type="button" id="d-copy" class="icon" data-icon="copy" aria-label="Copy password" title="Copy password (c)"></button>
-              <button type="button" id="d-qr-btn" class="icon" data-icon="qr" aria-label="Show password as a QR code" title="Show password as a QR code"></button></dd>
+            <dd id="d-pw-row" class="value-row"><span id="d-password"></span>
+              <span class="row-actions">
+                <button type="button" id="d-reveal" class="icon" data-icon="eye" aria-label="Show password" title="Show password"></button>
+                <button type="button" id="d-copy" class="icon" data-icon="copy" aria-label="Copy password" title="Copy password (c)"></button>
+                <button type="button" id="d-qr-btn" class="icon" data-icon="qr" aria-label="Show password as a QR code" title="Show password as a QR code"></button>
+              </span></dd>
             <dt id="d-key-label" hidden>Secret key</dt>
-            <dd id="d-key-row" hidden><span id="d-key"></span>
-              <button type="button" id="d-key-reveal" class="icon" data-icon="eye" aria-label="Show secret key" title="Show secret key"></button>
-              <button type="button" id="d-key-copy" class="icon" data-icon="copy" aria-label="Copy secret key" title="Copy secret key"></button></dd>
+            <dd id="d-key-row" class="value-row" hidden><span id="d-key"></span>
+              <span class="row-actions">
+                <button type="button" id="d-key-reveal" class="icon" data-icon="eye" aria-label="Show secret key" title="Show secret key"></button>
+                <button type="button" id="d-key-copy" class="icon" data-icon="copy" aria-label="Copy secret key" title="Copy secret key"></button>
+              </span></dd>
             <dt>URL</dt><dd id="d-url"></dd>
             <dt>Notes</dt><dd id="d-notes"></dd>
             <dt>Created</dt><dd id="d-created"></dd>
             <dt>Updated</dt><dd id="d-updated"></dd>
           </dl>
           <canvas id="d-qr" hidden></canvas>
-          <button type="button" id="d-edit" class="icon" data-icon="edit" aria-label="Edit entry" title="Edit entry"></button>
-          <button type="button" id="d-delete" class="icon danger" data-icon="trash" aria-label="Delete entry" title="Delete entry"></button>
         </div>
       </div>
     </section>
@@ -139,7 +147,14 @@
       </div>
       <div id="gen-panel" class="panel" hidden>
         <!-- Not part of the entry form (form names no form): a length outside min and max must not block Save. The server checks it. -->
-        <label class="gen-length">Length <input id="g-length" form="no-form" type="number" min="4" max="256" value="20"></label>
+        <div class="field gen-length">
+          <label for="g-length">Length</label>
+          <div class="stepper">
+            <button type="button" id="g-less" class="icon" data-icon="minus" aria-label="Shorter" title="Shorter"></button>
+            <input id="g-length" form="no-form" type="number" min="4" max="256" value="20">
+            <button type="button" id="g-more" class="icon" data-icon="plus" aria-label="Longer" title="Longer"></button>
+          </div>
+        </div>
         <div id="g-chips" class="chips" role="group" aria-label="Characters">
           <button type="button" class="chip" data-chip="lower" aria-pressed="true" title="Lowercase letters">a-z</button>
           <button type="button" class="chip" data-chip="upper" aria-pressed="true" title="Uppercase letters">A-Z</button>

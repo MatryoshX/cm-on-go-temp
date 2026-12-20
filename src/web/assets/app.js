@@ -26,6 +26,7 @@ const UI_ICONS = {
   drive: "M3 15 6 6h12l3 9v5H3zM3 15h18M17 18h.01",
   power: "M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0",
   plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
   back: "M19 12H5M11 6l-6 6 6 6",
   monitor: "M3 4h18v12H3zM9 20h6M12 16v4",
   sun: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
@@ -961,6 +962,11 @@ $("g-length").addEventListener("keydown", (ev) => {
   ev.preventDefault();
   guarded(fillGeneratedPassword);
 });
+
+// The - and + beside Length move it by one and stop at the min and max of the box.
+for (const [id, move] of [["g-less", "stepDown"], ["g-more", "stepUp"]]) {
+  $(id).addEventListener("click", () => $("g-length")[move]());
+}
 
 // The icon field of the form: a preview of the icon the entry will show, a picker with every icon
 // of icons.json, and "Automatic" to let the service or the URL decide.

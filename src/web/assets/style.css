@@ -82,6 +82,25 @@ button.danger { color: var(--danger); border-color: var(--danger); }
 button.icon, .nav { display: inline-flex; align-items: center; gap: var(--space-2); }
 button.icon { justify-content: center; padding: var(--space-1); }
 .ui-icon { flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Scrollbars, number boxes, the file button, and the dropdown follow the palette (CP23). */
+* { scrollbar-width: thin; scrollbar-color: var(--control) transparent; }
+input[type="number"] { appearance: textfield; text-align: center; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+input[type="file"] { padding: 0; border: 0; background: none; }
+input[type="file"]::file-selector-button { margin-right: var(--space-3); padding: var(--space-1) var(--space-3); font: inherit; color: inherit; cursor: pointer; background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius-sm); transition: border-color 120ms; }
+input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
+/* A dropdown whose open list is drawn by the page. Browsers without base-select keep their own. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  label select { display: flex; }
+  select::picker-icon { color: var(--control); transition: rotate 120ms; }
+  select:open::picker-icon { rotate: 180deg; }
+  ::picker(select) { box-sizing: border-box; padding: var(--space-1); background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius-sm); box-shadow: var(--shadow); }
+  option { padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); }
+  option::checkmark { display: none; }
+  option:hover, option:focus-visible { background: var(--bg); outline: 0; }
+  option:checked { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+}
 label { display: block; margin-bottom: var(--space-3); }
 label input:not([type="checkbox"]), textarea, select { display: block; width: 100%; box-sizing: border-box; margin-top: var(--space-1); }
 label.check { margin-bottom: var(--space-1); }
@@ -125,7 +144,9 @@ label.check { margin-bottom: var(--space-1); }
 .field > label { margin-bottom: var(--space-1); }
 .inline { display: flex; gap: var(--space-1); }
 .inline input { flex: 1; min-width: 0; }
-.gen-length { max-width: 8rem; }
+.gen-length { max-width: 10rem; }
+.stepper { display: flex; gap: var(--space-1); }
+.stepper input { flex: 1; min-width: 0; margin-top: 0; }
 /* Every option is the same size, four to a row (two on a very narrow window). */
 .chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); }
 .chip { padding-inline: var(--space-3); border-radius: 999px; }
@@ -164,6 +185,13 @@ tr.member td:first-child { padding-left: calc(1.375rem + 2 * var(--space-2)); }
 #count { margin: 0; white-space: nowrap; font-size: var(--text-sm); color: var(--muted); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-3); }
 dt { font-weight: 600; color: var(--muted); }
+/* A row with buttons is taller than its text: its label centres on it, so both read as one line. */
+#d-pw-label, #d-key-label { align-self: center; }
+.value-row { display: flex; align-items: center; gap: var(--space-2); }
+.value-row > span:first-child { flex: 1; min-width: 0; }
+.row-actions { display: flex; flex: none; gap: var(--space-1); margin-left: auto; }
+.panel-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+.panel-head h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 dd { margin: 0; overflow-wrap: anywhere; }
 #d-notes { white-space: pre-wrap; } /* keeps the line breaks of the notes; the buttons above sit side by side */
 output { display: block; margin: var(--space-3) 0 var(--space-1); font-size: var(--text-xl); overflow-wrap: anywhere; }
