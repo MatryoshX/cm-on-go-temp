@@ -318,10 +318,10 @@ fn the_generator_lives_in_the_entry_form_with_one_chip_per_option() {
         "the panel is not in the form"
     );
 
-    // One chip for each character type and one for "Easy to type"; each explains itself in a
+    // One chip for each character type (CP22 removed "Easy to type"); each explains itself in a
     // tooltip and says whether it starts on.
     let chips: Vec<&str> = html.split("data-chip=\"").skip(1).collect();
-    assert_eq!(chips.len(), 8);
+    assert_eq!(chips.len(), 7);
     for chip in chips {
         let tag = chip.split('>').next().unwrap();
         assert!(
@@ -329,6 +329,63 @@ fn the_generator_lives_in_the_entry_form_with_one_chip_per_option() {
             "{tag}"
         );
     }
+}
+
+#[test]
+fn one_type_chooses_between_password_pin_and_secret_key() {
+    let (html, script, css) = (text("/"), text("/app.js"), text("/style.css"));
+    // CP22 (ROADMAP-V4, requests 8 and 11): one select in the form replaces the generator's own
+    // Type box and the always-visible secret key field.
+    let select = html.find("id=\"f-type\"").unwrap();
+    let options = html[select..].split("</select>").next().unwrap();
+    for value in ["password", "pin", "key"] {
+        assert!(
+            options.contains(&format!("<option value=\"{value}\">")),
+            "{value}"
+        );
+    }
+    // The type comes before the field it chooses; the key field starts hidden because the form
+    // opens on a password.
+    let order: Vec<usize> = [
+        "id=\"f-type\"",
+        "id=\"f-password-field\"",
+        "id=\"gen-panel\"",
+        "id=\"f-key-field\"",
+    ]
+    .iter()
+    .map(|id| html.find(id).unwrap())
+    .collect();
+    assert!(order.windows(2).all(|pair| pair[0] < pair[1]), "{order:?}");
+    let key_field = &html[order[3]..];
+    assert!(key_field.split('>').next().unwrap().contains("hidden"));
+    // A PIN is the same field with another label, so the label has an id the script can change.
+    assert!(html.contains("id=\"f-password-label\""));
+
+    // "Easy to type" is gone from the page, the script, and the request it sends.
+    for gone in [
+        "g-type",
+        "g-preview",
+        "typing",
+        "Easy to type",
+        "no_ambiguous",
+        "request.group",
+    ] {
+        assert!(
+            !html.contains(gone) && !script.contains(gone),
+            "still there: {gone}"
+        );
+    }
+    assert!(!css.contains("gen-row"));
+
+    // The options are one grid of equal cells, four to a row.
+    let chips = css
+        .lines()
+        .find(|line| line.starts_with(".chips {"))
+        .unwrap();
+    assert!(
+        chips.contains("grid-template-columns: repeat(4, minmax(0, 1fr))"),
+        "{chips}"
+    );
 }
 
 #[test]

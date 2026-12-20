@@ -213,15 +213,12 @@ struct GenerateRequest {
     upper: bool,
     digits: bool,
     symbols: bool,
-    no_ambiguous: bool,
     #[serde(default)]
     hiragana: bool,
     #[serde(default)]
     katakana: bool,
     #[serde(default)]
     kanji: bool,
-    #[serde(default)]
-    group: usize,
 }
 
 fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, ApiError> {
@@ -611,7 +608,7 @@ fn generate(request: &GenerateRequest) -> Result<Value, ApiError> {
             upper: request.upper,
             digits: request.digits,
             symbols: request.symbols,
-            no_ambiguous: request.no_ambiguous,
+            no_ambiguous: false,
             hiragana: request.hiragana,
             katakana: request.katakana,
             kanji: request.kanji,
@@ -621,7 +618,6 @@ fn generate(request: &GenerateRequest) -> Result<Value, ApiError> {
     };
     Ok(json!({
         "password": password.as_str(),
-        "display": generator::group(&password, request.group),
         "bits": bits.round(),
         "label": generator::strength_label(bits),
     }))

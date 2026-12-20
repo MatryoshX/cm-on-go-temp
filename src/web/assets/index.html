@@ -120,8 +120,16 @@
         <p id="icon-empty" class="hint" hidden>No icon has this name.</p>
       </div>
       <label>Username <input id="f-username" autocomplete="off"></label>
-      <div class="field">
-        <label for="f-password">Password</label>
+      <label>Type
+        <select id="f-type">
+          <option value="password">Password</option>
+          <option value="pin">PIN</option>
+          <option value="key">Secret key</option>
+        </select>
+      </label>
+      <p id="f-type-hint" role="status"></p>
+      <div id="f-password-field" class="field">
+        <label for="f-password" id="f-password-label">Password</label>
         <div class="inline">
           <input id="f-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
           <button type="button" id="f-random" class="icon" data-icon="dice" aria-label="Generate a password" title="Generate a password (g opens the settings)"></button>
@@ -130,16 +138,8 @@
         </div>
       </div>
       <div id="gen-panel" class="panel" hidden>
-        <div class="gen-row">
-          <label>Type
-            <select id="g-type">
-              <option value="password">Password</option>
-              <option value="pin">PIN</option>
-            </select>
-          </label>
-          <!-- Not part of the entry form (form names no form): a length outside min and max must not block Save. The server checks it. -->
-          <label>Length <input id="g-length" form="no-form" type="number" min="4" max="256" value="20"></label>
-        </div>
+        <!-- Not part of the entry form (form names no form): a length outside min and max must not block Save. The server checks it. -->
+        <label class="gen-length">Length <input id="g-length" form="no-form" type="number" min="4" max="256" value="20"></label>
         <div id="g-chips" class="chips" role="group" aria-label="Characters">
           <button type="button" class="chip" data-chip="lower" aria-pressed="true" title="Lowercase letters">a-z</button>
           <button type="button" class="chip" data-chip="upper" aria-pressed="true" title="Uppercase letters">A-Z</button>
@@ -148,13 +148,11 @@
           <button type="button" class="chip" data-chip="hiragana" aria-pressed="false" title="Hiragana">ひらがな</button>
           <button type="button" class="chip" data-chip="katakana" aria-pressed="false" title="Katakana">カタカナ</button>
           <button type="button" class="chip" data-chip="kanji" aria-pressed="false" title="Kanji (jōyō, 2136)">漢字</button>
-          <button type="button" class="chip" data-chip="typing" aria-pressed="false" title="No 0 O 1 l I; shown in groups of 4 below the field">Easy to type</button>
         </div>
       </div>
-      <output id="g-preview" hidden></output>
       <p id="g-info" role="status"></p>
-      <div class="field">
-        <label for="f-key">Secret key (optional, made by the service; kept as typed without spaces and hyphens)</label>
+      <div id="f-key-field" class="field" hidden>
+        <label for="f-key">Secret key (made by the service; kept as typed without spaces and hyphens)</label>
         <div class="inline">
           <input id="f-key" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
           <button type="button" id="f-key-show" class="icon" data-icon="eye" aria-label="Show secret key" title="Show secret key"></button>

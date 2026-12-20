@@ -195,7 +195,7 @@ ditetapkan bila dikerjakan setelah CP19.
 | CP17 | Selesai (diverifikasi pemilik: verifikasi otomatis semua `[OK]`, T1-T8 sesuai, CI hijau; di-commit langsung ke `main`, tanpa pull request) | cp17 (ringan) dan v2.3.0 (beranotasi) | 2026-12-15 (commit `c2fbdc5`) |
 | CP18 | Selesai (diverifikasi pemilik: otomatis semua `[OK]`, T1-T9 sesuai; CI merah, dikoreksi di CP18.1) | cp18 (ringan) dan v2.4.0 (beranotasi) | 2026-12-16 (commit `8b269c0`) |
 | CP18.1 | Selesai (diverifikasi pemilik: `check.ps1` [OK], CI hijau) | cp18.1 (ringan) dan v2.4.1 (beranotasi) | 2026-12-17 (commit `6565057`) |
-| CP19 | Paket dikirim, menunggu verifikasi pemilik | cp19 (ringan) dan v3.0.0 (beranotasi) | - |
+| CP19 | Selesai (diverifikasi pemilik: audit dependensi dan CI hijau, otomatis `[OK]`, H1-H5 sesuai) | cp19 (ringan) dan v3.0.0 (beranotasi) | 2026-12-17 (commit `b0fc0fc`) |
 | CP-W | Ditunda | - | - |
 
 ### Usulan tambahan dan backlog [Saran]

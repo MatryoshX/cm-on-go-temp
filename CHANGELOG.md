@@ -4,6 +4,10 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 3.3.0 - CP22 - 2026-12-19
+- Form Add/Edit: satu pilihan Type (Password, PIN, Secret key) menentukan kolom yang tampil; label dan nama tombol mengikuti PIN. Opsi generator berukuran seragam, empat per baris, dengan Length di barisnya sendiri.
+- "Easy to type" dihapus dari aplikasi web (perintah CLI `--no-ambiguous` dan `--group` tetap ada). Format vault tidak berubah: PIN disimpan sebagai password sampai CP24.
+
 ## 3.2.0 - CP21 - 2026-12-18
 - Sidebar dilipat lewat logo; animasinya tidak lagi melipat teks. Tema dipilih dengan tiga ikon (sistem, terang, gelap), juga saat sidebar ciut. Ring fokus lebih halus; tampilan setara zoom 90%.
 - Rust dikunci ke 1.100.1.

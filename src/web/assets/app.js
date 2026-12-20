@@ -11,7 +11,7 @@ const MAX_TOASTS = 3;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const RAIL_KEY = "cm-rail"; // sessionStorage: whether the sidebar is collapsed (not a secret)
 const CHAR_CHIPS = ["lower", "upper", "digits", "symbols", "hiragana", "katakana", "kanji"]; // at least one stays on
-const GROUP = 4; // "Easy to type" shows the password in groups of this many characters
+const GROUP = 4; // a secret key is shown in groups of this many characters
 const PIN_LENGTH = 6; // the length the generator offers for a PIN
 const PASSWORD_LENGTH = 20; // and for a password
 
@@ -72,13 +72,15 @@ function isMasked(field) {
   return MASKS_TEXT ? field.classList.contains("secret") : field.type === "password";
 }
 
-const SHOW_BUTTONS = { "f-password": ["f-show", "password"], "f-key": ["f-key-show", "secret key"] };
+// The password field is also the PIN field, so its name follows the chosen type.
+const passwordName = () => ($("f-type").value === "pin" ? "PIN" : "password");
+const SHOW_BUTTONS = { "f-password": ["f-show", passwordName], "f-key": ["f-key-show", () => "secret key"] };
 
 function setMasked(field, masked) {
   if (MASKS_TEXT) field.classList.toggle("secret", masked);
   else field.type = masked ? "password" : "text";
   const [button, what] = SHOW_BUTTONS[field.id];
-  setReveal($(button), !masked, what);
+  setReveal($(button), !masked, what());
 }
 
 // The session token arrives in the "#..." part of the address (never sent to the server), is
@@ -490,8 +492,6 @@ async function copySecret(body) {
 function openForm(editing, withSettings = false) {
   mode = editing ? "edit" : "add";
   showPage("form");
-  showSettings(withSettings);
-  resetGenerator();
   $("f-title").textContent = editing ? "Edit entry" : "Add entry";
   $("f-name").value = editing ? entry.name : "";
   $("f-service").value = editing ? entry.service : "";
@@ -507,6 +507,8 @@ function openForm(editing, withSettings = false) {
   $("f-key-clear").checked = false;
   $("f-key-clear-row").hidden = !(editing && entry.has_key);
   keyHint();
+  // An entry opens on the secret it has: its password, else its secret key.
+  resetGenerator(editing && !entry.has_password && entry.has_key ? "key" : "password", withSettings);
   chosenIcon = editing ? entry.icon : "";
   showIconPanel(false);
   refreshIconPreview();
@@ -839,41 +841,83 @@ $("f-key-show").addEventListener("click", () => {
   const field = $("f-key");
   setMasked(field, !isMasked(field));
 });
-$("f-key").addEventListener("input", keyHint);
+$("f-key").addEventListener("input", () => {
+  keyHint();
+  showTypeHint();
+});
 
-// The generator lives in the entry form: a dice button fills the password field using the
+// The type of the entry form chooses which secret field is shown: a password, a PIN (the same
+// field, with a different label and generator), or a secret key. Switching only changes what is
+// shown; whatever was typed in the other field is kept and saved too (until CP24 gives a PIN a
+// field of its own, a PIN is stored as the password).
+//
+// The generator lives in the same form: a dice button fills the password field using the
 // settings of the panel that the sliders button opens. The options are kept only while the
 // page is open (they are not saved).
 const chip = (name) => document.querySelector('[data-chip="' + name + '"]');
 const chipOn = (name) => chip(name).getAttribute("aria-pressed") === "true";
 
+// Shows what the chosen type needs and hides the rest.
+function showType() {
+  const type = $("f-type").value;
+  const key = type === "key";
+  const name = passwordName();
+  $("f-password-field").hidden = key;
+  $("f-key-field").hidden = !key;
+  $("g-info").hidden = key;
+  $("gen-panel").hidden = key || $("f-options").getAttribute("aria-expanded") !== "true";
+  $("g-chips").hidden = type === "pin"; // a PIN is digits only
+  $("f-password-label").textContent = type === "pin" ? "PIN" : "Password";
+  $("f-random").setAttribute("aria-label", "Generate a " + name);
+  $("f-random").title = "Generate a " + name + " (g opens the settings)";
+  setMasked($("f-password"), isMasked($("f-password"))); // renames the eye button
+  showTypeHint();
+}
+
+// Said when the field that is not shown holds something that will be saved with the entry.
+function showTypeHint() {
+  const key = $("f-type").value === "key";
+  const other = key ? $("f-password").value : $("f-key").value;
+  $("f-type-hint").textContent = other
+    ? "The " + (key ? "password or PIN" : "secret key") + " you typed is kept and saved too."
+    : "";
+}
+
+function setLengthDefaults() {
+  const pin = $("f-type").value === "pin";
+  $("g-length").max = pin ? 32 : 256;
+  $("g-length").value = pin ? PIN_LENGTH : PASSWORD_LENGTH;
+}
+
+function chooseType(type) {
+  $("f-type").value = type;
+  if (type !== "key") setLengthDefaults(); // a secret key is not generated
+  showType();
+}
+
 function showSettings(open) {
-  $("gen-panel").hidden = !open;
   $("f-options").setAttribute("aria-expanded", String(open));
+  showType();
 }
 
 const CHIP_DEFAULTS = [...$("g-chips").children].map((button) => button.getAttribute("aria-pressed"));
 
-// Puts the panel back to what index.html declares, so choices never carry over to the next form.
-function resetGenerator() {
-  $("g-type").selectedIndex = 0;
-  applyType();
+// Puts the form back to what index.html declares, so choices never carry over to the next form.
+function resetGenerator(type, open) {
   [...$("g-chips").children].forEach((button, i) => button.setAttribute("aria-pressed", CHIP_DEFAULTS[i]));
   clearGenerated();
+  $("f-options").setAttribute("aria-expanded", String(open));
+  chooseType(type);
 }
 
 // What the generator shows besides the password field; cleared whenever the password changes.
 function clearGenerated() {
-  $("g-preview").textContent = "";
-  $("g-preview").hidden = true;
   $("g-info").textContent = "";
 }
 
 function generatorRequest() {
-  const pin = $("g-type").value === "pin";
-  const typing = !pin && chipOn("typing");
   return {
-    pin,
+    pin: $("f-type").value === "pin",
     length: Number($("g-length").value),
     lower: chipOn("lower"),
     upper: chipOn("upper"),
@@ -882,26 +926,24 @@ function generatorRequest() {
     hiragana: chipOn("hiragana"),
     katakana: chipOn("katakana"),
     kanji: chipOn("kanji"),
-    no_ambiguous: typing,
-    group: typing ? GROUP : 0,
   };
 }
 
 async function fillGeneratedPassword() {
-  const request = generatorRequest();
-  const result = await api("/api/generate", request);
+  const result = await api("/api/generate", generatorRequest());
   $("f-password").value = result.password;
   setMasked($("f-password"), false);
-  $("g-preview").textContent = result.display;
-  $("g-preview").hidden = request.group === 0;
-  $("g-info").textContent =
-    "Strength: about " + result.bits + " bits (" + result.label + ")." +
-    (request.group > 0 ? " The spaces above are only for reading; they are not part of the password." : "");
+  $("g-info").textContent = "Strength: about " + result.bits + " bits (" + result.label + ").";
+  showTypeHint();
 }
 
 $("f-random").addEventListener("click", () => guarded(fillGeneratedPassword));
-$("f-options").addEventListener("click", () => showSettings($("gen-panel").hidden));
-$("f-password").addEventListener("input", clearGenerated);
+$("f-options").addEventListener("click", () => showSettings($("f-options").getAttribute("aria-expanded") !== "true"));
+$("f-password").addEventListener("input", () => {
+  clearGenerated();
+  showTypeHint();
+});
+$("f-type").addEventListener("change", () => chooseType($("f-type").value));
 
 $("g-chips").addEventListener("click", (ev) => {
   const target = ev.target.closest("[data-chip]");
@@ -912,14 +954,6 @@ $("g-chips").addEventListener("click", (ev) => {
     say("At least one character type must stay on.");
   }
 });
-
-function applyType() {
-  const pin = $("g-type").value === "pin";
-  $("g-chips").hidden = pin; // a PIN is digits only
-  $("g-length").max = pin ? 32 : 256;
-  $("g-length").value = pin ? PIN_LENGTH : PASSWORD_LENGTH;
-}
-$("g-type").addEventListener("change", applyType);
 
 // Enter in the length box generates; it must not save the entry.
 $("g-length").addEventListener("keydown", (ev) => {
@@ -1022,8 +1056,9 @@ const SHORTCUTS = {
   },
   n: () => openForm(false),
   g: () => {
-    if ($("form").hidden) openForm(false, true);
-    else showSettings(true);
+    if ($("form").hidden) return openForm(false, true);
+    if ($("f-type").value === "key") chooseType("password"); // a secret key is not generated
+    showSettings(true);
   },
   c: () => {
     if (!$("detail").hidden) {

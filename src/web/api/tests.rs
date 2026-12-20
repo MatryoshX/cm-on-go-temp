@@ -159,26 +159,24 @@ fn malformed_requests_are_rejected_with_a_generic_message() {
 #[test]
 fn password_and_pin_generator() {
     let mut session = new_session(PathBuf::from("unused.cmv")).0;
-    let everything = json!({ "length": 16, "lower": true, "upper": true, "digits": true, "symbols": true, "no_ambiguous": true, "group": 4 });
+    let everything =
+        json!({ "length": 16, "lower": true, "upper": true, "digits": true, "symbols": true });
     let reply = call(&mut session, "/api/generate", everything);
     let password = reply.body["password"].as_str().unwrap();
     assert_eq!(password.chars().count(), 16);
-    assert!(!password.contains(['0', 'O', '1', 'l', 'I']));
-    assert_eq!(
-        reply.body["display"].as_str().unwrap().split(' ').count(),
-        4
-    );
+    // CP22 removed "Easy to type" from the page: the reply carries no spaced copy of the password.
+    assert!(reply.body.get("display").is_none());
 
     let pin = call(
         &mut session,
         "/api/generate",
-        json!({ "pin": true, "length": 6, "lower": false, "upper": false, "digits": true, "symbols": false, "no_ambiguous": false }),
+        json!({ "pin": true, "length": 6, "lower": false, "upper": false, "digits": true, "symbols": false }),
     );
     let pin = pin.body["password"].as_str().unwrap();
     assert!(pin.len() == 6 && pin.chars().all(|c| c.is_ascii_digit()));
 
     // The Japanese options are optional in the request: kanji alone gives only kanji.
-    let kanji = json!({ "length": 12, "lower": false, "upper": false, "digits": false, "symbols": false, "no_ambiguous": false, "kanji": true });
+    let kanji = json!({ "length": 12, "lower": false, "upper": false, "digits": false, "symbols": false, "kanji": true });
     let reply = call(&mut session, "/api/generate", kanji);
     let password = reply.body["password"].as_str().unwrap();
     assert_eq!(password.chars().count(), 12);
@@ -187,7 +185,8 @@ fn password_and_pin_generator() {
         .all(|c| ('\u{4E00}'..='\u{9FFF}').contains(&c)));
     assert_eq!(reply.body["bits"], 133.0);
 
-    let no_types = json!({ "length": 16, "lower": false, "upper": false, "digits": false, "symbols": false, "no_ambiguous": false });
+    let no_types =
+        json!({ "length": 16, "lower": false, "upper": false, "digits": false, "symbols": false });
     assert_eq!(call(&mut session, "/api/generate", no_types).status, 400);
 }
 
