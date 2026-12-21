@@ -8,8 +8,8 @@ Aturan di ROADMAP, ROADMAP-V2, dan ROADMAP-V3 tetap berlaku. Angka dalam kurung 
 | CP21 | 3.2.0 | Sidebar, tema berikon, glitch animasi, ring fokus, zoom bawaan (4, 5, 6, 10, 14) | tanpa glitch di Brave; fokus keyboard tetap terlihat | Selesai (2026-12-18) |
 | CP22 | 3.3.0 | Satu pilihan jenis rahasia (Password, PIN, Secret key) dan susunan opsi generator (8, 11) | label mengikuti jenis; opsi berukuran seragam | Selesai (2026-12-20) |
 | CP23 | 3.4.0 | Gaya dropdown, angka, scrollbar, Choose File; letak tombol rincian (12, 13) | sesuai palet di kedua tema; label sejajar dengan nilainya | Selesai (2026-12-20) |
-| CP24 | 3.5.0 | Bidang email, format vault v4 (15) | vault v3 terbuka; fixture v3 diuji | Menunggu verifikasi |
-| CP25 | - | Keamanan: model ancaman diperbarui dan perbandingan dengan 1Password/Bitwarden, dokumen saja (16) | pemilik memilih butir untuk CP26 dan seterusnya | Belum |
+| CP24 | 3.5.0 | Bidang email, format vault v4 (15) | vault v3 terbuka; fixture v3 diuji | Selesai (2026-12-21) |
+| CP25 | - | Keamanan: model ancaman diperbarui dan perbandingan dengan 1Password/Bitwarden, dokumen saja (16) | pemilik memilih butir untuk CP26 dan seterusnya | Menunggu pilihan pemilik |
 
 ## Catatan tentang butir 16
 
@@ -30,3 +30,5 @@ Tidak ada aplikasi yang bisa dijamin "aman dari serangan AI". CP25 menilai ancam
 - 2026-12-21, verifikasi CP23: `check.ps1` semua `[OK]`, L1-L7 sesuai, CI hijau; commit `852b3be`, tag `cp23` dan `v3.4.0`.
 - 2026-12-21, CP24 (3.5.0): (1) Keputusan pemilik: kolom Username di daftar tetap kosong bila entri hanya punya email; CLI mendukung email dan PIN lengkap; PIN lama dipindah lewat kotak "Remove the ..." di tiap rahasia (tidak ada pemindahan otomatis, karena di format lama PIN tidak bisa dibedakan dari password). (2) Jenis rahasia tidak disimpan terpisah: terlihat dari bidang yang terisi. (3) Format vault v4: bidang `email` dan `pin`. Tanpa dependensi atau perubahan profil release.
   Diuji di sandbox Linux dengan Rust 1.100.1: `cargo fmt --check`, `clippy -D warnings`, seluruh tes, fixture v3, Chromium terhadap server `cm ui`, dan CLI lewat terminal semu. BELUM diuji: `check.ps1` dan CI di Windows, Brave, dan vault asli (langkah M1-M6 di APPLY.md).
+- 2026-12-21, verifikasi CP24: `check.ps1` semua `[OK]`, M1-M6 sesuai, CI hijau; commit `4859079`.
+- 2026-12-21, CP25 (dokumen saja, versi tetap 3.5.0): `docs/KEAMANAN.md` berisi model ancaman, temuan T1-T11 dari pembacaan kode, perbandingan dengan 1Password dan Bitwarden, dan kandidat K1-K8. `SECURITY.md` dan README menunjuk ke sana. Tanpa perubahan kode. BELUM diuji: T5 di Brave dan Edge; dokumen ini bukan audit keamanan.

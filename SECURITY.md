@@ -22,7 +22,7 @@ vault uji dengan password karangan untuk mengulang masalahnya.
 
 ## Yang dilindungi dan yang tidak
 
-Ringkasan dari model ancaman (`docs/ROADMAP.md`, bagian 4):
+Ringkasan dari model ancaman (lengkapnya di `docs/KEAMANAN.md`):
 
 - Dilindungi: flashdisk hilang, dicuri, atau dibaca orang lain (isi vault terenkripsi), dan
   password yang tertinggal di clipboard (dibersihkan otomatis).

@@ -6,7 +6,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP24, versi 3.5.0** (bidang email, PIN terpisah, format vault v4). Fase berjalan: `docs/ROADMAP-V4.md`.
+**Status saat ini: CP25, versi 3.5.0** (penilaian keamanan, dokumen saja: `docs/KEAMANAN.md`). Fase berjalan: `docs/ROADMAP-V4.md`.
 Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 4, kunci rahasia, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
 Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md`, `docs/ROADMAP-V2.md`, dan `docs/ROADMAP-V3.md`.
 
@@ -61,6 +61,7 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `scripts/verify-cp17.ps1` | Skrip pengecekan CP17 (versi, `check.ps1`, peningkatan salinan fixture versi 2 ke versi 3 lewat server, kunci rahasia lewat API tanpa mengetik; langkah manual kolom dan baris kunci di jendela asli; salinan fixture) |
 | `scripts/check.ps1` | Satu perintah "lulus": format, lint, tes, versi (Cargo.toml = CHANGELOG = `cm --version`), pohon proyek tidak berubah; dipakai komputer dan CI |
 | `scripts/verify-cp14.ps1` | Skrip pengecekan CP14 (`check.ps1`, berkas baru, ikon dan CSP dari server, jendela Brave dan `--clean-profile`; vault uji) |
+| `docs/KEAMANAN.md` | Model ancaman, temuan, perbandingan dengan 1Password/Bitwarden, kandidat perbaikan |
 | `docs/PANDUAN-HARIAN.md` | Pemakaian sehari-hari dan batasan keamanan yang harus dipahami |
 | `docs/BACKUP-PEMULIHAN.md` | Cara membuat backup dan memulihkan vault |
 | `docs/FLASHDISK-HILANG.md` | Langkah bila flashdisk hilang |
