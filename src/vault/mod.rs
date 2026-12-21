@@ -8,7 +8,7 @@
 //          (storage.rs). No master password and no Argon2id run are needed.
 // Opening: read header -> derive the KEK from the master password -> unwrap the DEK ->
 //          decrypt + check authenticity -> JSON.
-// Version 1 and 2 files still open; the first save writes version 3 (see `save`).
+// Version 1 to 3 files still open; the first save writes version 4 (see `save`).
 //
 // Rust concepts that appear here: `enum` for errors, `?` for passing errors along,
 // `Zeroizing<...>` for overwriting secrets with zeros when the variable is dropped,
@@ -207,8 +207,8 @@ pub fn open_throttled(path: &Path, password: &str) -> Result<Vault, VaultError> 
     result
 }
 
-/// Saves the changed vault contents. Version 3 is always written; if the file being replaced is
-/// an older vault, it is first kept as `<vault>.v1` or `<vault>.v2` (never overwritten) and that
+/// Saves the changed vault contents. The current version is always written; if the file being replaced is
+/// an older vault, it is first kept as `<vault>.v<N>` (never overwritten) and that
 /// path is returned, so the caller can tell the user.
 pub fn save(path: &Path, vault: &Vault) -> Result<Option<PathBuf>, VaultError> {
     replace(path, &vault.data, &vault.params, &vault.protection)
@@ -314,17 +314,17 @@ fn unseal(bytes: &[u8], password: &str) -> Result<Vault, VaultError> {
             let (json, protection) = open_sealed(bytes, &header, &kek, format::VERSION)?;
             vault_from(&json, header.params, protection, format::VERSION)
         }
-        Parsed::Previous(header) => {
-            // Version 2: same layout, but the wrapped key authenticates version 2. The same KEK
-            // wraps a new data key for version 3, so the next save needs no password.
+        Parsed::Previous(version, header) => {
+            // Same layout, but the wrapped key authenticates the old version number. The same
+            // KEK wraps a new data key for the current one, so the next save needs no password.
             let kek = crypto::derive_key(password, &header.salt, &header.params)?;
-            let (json, _) = open_sealed(bytes, &header, &kek, format::PREVIOUS_VERSION)?;
+            let (json, _) = open_sealed(bytes, &header, &kek, version)?;
             let protection = Protection::wrap_new_key(&kek, &header.params, header.salt)?;
-            vault_from(&json, header.params, protection, format::PREVIOUS_VERSION)
+            vault_from(&json, header.params, protection, version)
         }
         Parsed::Legacy(header) => {
             // Version 1: the derived key encrypted the data directly. It becomes the KEK of a
-            // new data key, so the next save can write version 2 without asking for the password.
+            // new data key, so the next save can write the current version without asking for the password.
             let kek = crypto::derive_key(password, &header.salt, &header.params)?;
             let (header_bytes, ciphertext) = bytes.split_at(format::LEGACY_HEADER_LEN);
             let json = crypto::decrypt(&kek, &header.nonce, header_bytes, ciphertext)?;

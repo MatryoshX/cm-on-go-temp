@@ -24,15 +24,15 @@ fn file_with(header: &Header) -> Vec<u8> {
 fn current(file: &[u8]) -> Header {
     match parse(file) {
         Ok(Parsed::Current(header)) => header,
-        _ => panic!("expected a version 3 header"),
+        _ => panic!("expected a current header"),
     }
 }
 
 #[test]
 fn header_round_trip() {
     let file = file_with(&header());
-    // The file layout is the same as in version 2: marker + version 3, 134-byte header.
-    assert_eq!(file[..AT_MEMORY], *b"CMVAULT\0\x03\0");
+    // The file layout is the same as in version 2: marker + version 4, 134-byte header.
+    assert_eq!(file[..AT_MEMORY], *b"CMVAULT\0\x04\0");
     assert_eq!(HEADER_LEN, 134);
     let parsed = current(&file);
     assert_eq!(parsed.params.memory_kib, 64);
@@ -69,7 +69,7 @@ fn version_1_header_is_recognized() {
 fn version_2_has_the_same_layout_and_is_told_apart() {
     let mut file = file_with(&header());
     file[AT_VERSION] = 2;
-    let Ok(Parsed::Previous(previous)) = parse(&file) else {
+    let Ok(Parsed::Previous(2, previous)) = parse(&file) else {
         panic!("expected a version 2 header");
     };
     assert_eq!(previous.wrapped_key, [6; WRAPPED_KEY_LEN]);
@@ -95,7 +95,7 @@ fn wrong_marker_and_short_file_are_rejected() {
 
 #[test]
 fn unknown_version_is_rejected() {
-    for version in [0, 4] {
+    for version in [0, 5] {
         let mut file = file_with(&header());
         file[AT_VERSION] = version;
         assert!(matches!(

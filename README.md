@@ -6,8 +6,8 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP23, versi 3.4.0** (gaya kontrol dan letak tombol rincian). Fase berjalan: `docs/ROADMAP-V4.md`.
-Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 3, kunci rahasia, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
+**Status saat ini: CP24, versi 3.5.0** (bidang email, PIN terpisah, format vault v4). Fase berjalan: `docs/ROADMAP-V4.md`.
+Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 4, kunci rahasia, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
 Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md`, `docs/ROADMAP-V2.md`, dan `docs/ROADMAP-V3.md`.
 
 ## Konvensi bahasa
@@ -234,7 +234,8 @@ Cadangan `.cmb` buatan versi 2 tetap bisa dipulihkan; cadangan baru (versi 3) ti
 ## Kunci rahasia (CP17)
 
 Untuk kunci yang **dibuat oleh layanan**, misalnya kunci cadangan terenkripsi WhatsApp (64 karakter
-heksadesimal); bukan hasil generator. Entri boleh punya password, kunci rahasia, atau keduanya.
+heksadesimal); bukan hasil generator. Entri boleh punya password, PIN, kunci rahasia, atau beberapa sekaligus.
+Email dan PIN di terminal: `add --email ... --pin`, `show --pin --copy`, `edit --clear-password` atau `--clear-pin`.
 Kunci disimpan tanpa spasi dan tanda hubung (batas 256 karakter), tertutup secara bawaan, tidak
 muncul di daftar dan pencarian, dan hanya diminta server saat ditampilkan atau disalin.
 

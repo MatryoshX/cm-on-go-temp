@@ -9,9 +9,9 @@
 // - The master password is only used to open or create the vault (and to check it again before
 //   changing it); it is not kept. The open vault holds the random data key, so saving needs
 //   neither the password nor a new Argon2id run (vault format version 2).
-// - Entry lists and details never contain the password or the secret key; they only say whether
-//   there is one. Each leaves through its own endpoint (`/api/password`, `/api/secret-key`) or
-//   through `/api/copy`, on explicit request.
+// - Entry lists and details never contain the password, the PIN, or the secret key; they only
+//   say whether there is one. Each leaves through its own endpoint (`/api/password`, `/api/pin`,
+//   `/api/secret-key`) or through `/api/copy`, on explicit request.
 // - Error messages never contain the request content (serde messages can include the value).
 
 use crate::base64;
@@ -130,6 +130,7 @@ struct NameRequest {
 enum Field {
     #[default]
     Password,
+    Pin,
     SecretKey,
 }
 
@@ -151,29 +152,39 @@ struct AddRequest {
     #[serde(default)]
     username: String,
     #[serde(default)]
+    email: String,
+    #[serde(default)]
     url: String,
     #[serde(default)]
     notes: String,
-    /// An entry needs a password, a secret key, or both (checked by `VaultData::add`).
+    /// An entry needs at least one of password, PIN, and secret key (checked by `VaultData::add`).
     #[serde(default)]
     password: String,
+    #[serde(default)]
+    pin: String,
     #[serde(default)]
     secret_key: String,
     #[serde(default)]
     icon: String,
 }
 
-/// Fields that are not sent stay unchanged; an empty password or secret key means it is not
-/// replaced, and `clear_secret_key` removes the secret key.
+/// Fields that are not sent stay unchanged; an empty password, PIN, or secret key means it is
+/// not replaced, and the matching `clear_*` flag removes it.
 #[derive(Deserialize)]
 struct EditRequest {
     name: String,
     rename: Option<String>,
     service: Option<String>,
     username: Option<String>,
+    email: Option<String>,
     url: Option<String>,
     notes: Option<String>,
     password: Option<String>,
+    #[serde(default)]
+    clear_password: bool,
+    pin: Option<String>,
+    #[serde(default)]
+    clear_pin: bool,
     secret_key: Option<String>,
     #[serde(default)]
     clear_secret_key: bool,
@@ -308,6 +319,11 @@ impl Session {
                 let data = &self.open()?.data;
                 Ok(json!({ "password": data.entries[data.position(&request.name)?].password }))
             }
+            "/api/pin" => {
+                let request: NameRequest = parse(body)?;
+                let data = &self.open()?.data;
+                Ok(json!({ "pin": data.entries[data.position(&request.name)?].pin }))
+            }
             "/api/secret-key" => {
                 let request: NameRequest = parse(body)?;
                 let data = &self.open()?.data;
@@ -381,6 +397,7 @@ impl Session {
                 let entry = &data.entries[data.position(&name)?];
                 let secret = match request.field {
                     Field::Password => &entry.password,
+                    Field::Pin => &entry.pin,
                     Field::SecretKey => &entry.secret_key,
                 };
                 if secret.is_empty() {
@@ -540,10 +557,12 @@ fn entry_details(data: &VaultData, name: &str) -> Result<Value, VaultError> {
         "name": e.name,
         "service": e.service,
         "username": e.username,
+        "email": e.email,
         "url": e.url,
         "notes": e.notes,
         "icon": e.icon,
         "has_password": !e.password.is_empty(),
+        "has_pin": !e.pin.is_empty(),
         "has_key": !e.secret_key.is_empty(),
         "created": clock::format_utc(e.created_at),
         "updated": clock::format_utc(e.updated_at),
@@ -562,35 +581,40 @@ fn add_entry(data: &mut VaultData, request: AddRequest) -> Result<Value, VaultEr
         request.notes,
         clock::now_unix(),
     );
+    entry.email = request.email.trim().to_string();
+    entry.set_pin(Zeroizing::new(request.pin));
     entry.set_secret_key(&secret_key);
     entry.icon = request.icon;
     data.add(entry)?;
     Ok(json!({ "name": name }))
 }
 
-fn edit_entry(data: &mut VaultData, request: EditRequest) -> Result<Value, VaultError> {
-    let new_key = request.secret_key.filter(|k| !k.is_empty());
-    if request.clear_secret_key && new_key.is_some() {
-        return Err(VaultError::InvalidEntry(
-            "give a new secret key or ask to remove it, not both",
-        ));
+/// What `update` should do with one secret: `None` keeps it, an empty value removes it.
+fn secret_change(
+    new: Option<String>,
+    clear: bool,
+) -> Result<Option<Zeroizing<String>>, VaultError> {
+    let new = new.filter(|value| !value.is_empty()).map(Zeroizing::new);
+    match (new, clear) {
+        (Some(_), true) => Err(VaultError::InvalidEntry(
+            "give a new value or ask to remove it, not both",
+        )),
+        (None, true) => Ok(Some(Zeroizing::default())),
+        (new, false) => Ok(new),
     }
-    let secret_key = if request.clear_secret_key {
-        Some(Zeroizing::new(String::new()))
-    } else {
-        new_key.map(Zeroizing::new)
-    };
+}
+
+fn edit_entry(data: &mut VaultData, request: EditRequest) -> Result<Value, VaultError> {
     let changes = Changes {
         rename: request.rename,
         service: request.service,
         username: request.username,
+        email: request.email,
         url: request.url,
         notes: request.notes,
-        password: request
-            .password
-            .filter(|p| !p.is_empty())
-            .map(Zeroizing::new),
-        secret_key,
+        password: secret_change(request.password, request.clear_password)?,
+        pin: secret_change(request.pin, request.clear_pin)?,
+        secret_key: secret_change(request.secret_key, request.clear_secret_key)?,
         icon: request.icon,
     };
     let entry = data.update(&request.name, changes, clock::now_unix())?;

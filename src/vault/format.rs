@@ -1,6 +1,6 @@
-// Vault file formats. The program writes version 3 and can still read versions 1 and 2.
+// Vault file formats. The program writes version 4 and can still read versions 1 to 3.
 //
-// Version 3 = fixed 134-byte header + encrypted data. The data is encrypted with a random data
+// Version 4 = fixed 134-byte header + encrypted data. The data is encrypted with a random data
 // key (DEK); the DEK is stored in the header, wrapped (encrypted) with a key derived from the
 // master password (KEK, Argon2id):
 //
@@ -15,11 +15,12 @@
 //   byte 110..134  nonce used to encrypt the data (24 random bytes)
 //   byte 134..     encrypted JSON + 16-byte authentication tag
 //
-// Version 2 (read only) has exactly the same layout; what version 3 adds is inside the encrypted
-// JSON (the entry fields `secret_key` and `icon`). The version number is part of what the
-// wrapped DEK authenticates, so a version 2 file cannot simply be relabelled: opening it makes
-// a new wrapped DEK (see `unseal` in mod.rs). A program that only knows version 2 rejects a
-// version 3 file instead of silently dropping the new fields when it saves.
+// Versions 2 and 3 (read only) have exactly the same layout; the newer versions only add entry
+// fields inside the encrypted JSON (3: `secret_key` and `icon`; 4: `email` and `pin`). The
+// version number is part of what the wrapped DEK authenticates, so an older file cannot simply
+// be relabelled: opening it makes a new wrapped DEK (see `unseal` in mod.rs). A program that
+// only knows an older version rejects a newer file instead of silently dropping the new fields
+// when it saves.
 //
 // Version 1 (read only) has the first 62 bytes in the same places, but byte 38..62 is the data
 // nonce, there is no wrapped DEK, and the encrypted JSON starts at byte 62: the key derived
@@ -31,8 +32,8 @@
 
 use super::VaultError;
 
-pub const VERSION: u16 = 3;
-pub const PREVIOUS_VERSION: u16 = 2;
+pub const VERSION: u16 = 4;
+const OLDEST_WRAPPED_VERSION: u16 = 2;
 pub const KEY_LEN: usize = 32;
 pub const SALT_LEN: usize = 16;
 pub const NONCE_LEN: usize = 24;
@@ -83,7 +84,7 @@ impl KdfParams {
     }
 }
 
-/// The header of a version 3 file (also used to read a version 2 file, which looks the same).
+/// The header of a version 4 file (versions 2 and 3 look the same).
 pub struct Header {
     pub params: KdfParams,
     pub salt: [u8; SALT_LEN],
@@ -101,7 +102,8 @@ pub struct LegacyHeader {
 
 pub enum Parsed {
     Current(Header),
-    Previous(Header),
+    /// Versions 2 and 3, with their number.
+    Previous(u16, Header),
     Legacy(LegacyHeader),
 }
 
@@ -152,7 +154,7 @@ pub fn parse(file: &[u8]) -> Result<Parsed, VaultError> {
     }
     let version = u16::from_le_bytes(array_at(file, AT_VERSION));
     let header_len = match version {
-        VERSION | PREVIOUS_VERSION => HEADER_LEN,
+        OLDEST_WRAPPED_VERSION..=VERSION => HEADER_LEN,
         LEGACY_VERSION => LEGACY_HEADER_LEN,
         other => return Err(VaultError::UnsupportedVersion(other)),
     };
@@ -184,7 +186,7 @@ pub fn parse(file: &[u8]) -> Result<Parsed, VaultError> {
     Ok(if version == VERSION {
         Parsed::Current(header)
     } else {
-        Parsed::Previous(header)
+        Parsed::Previous(version, header)
     })
 }
 
@@ -193,7 +195,7 @@ pub fn parse(file: &[u8]) -> Result<Parsed, VaultError> {
 pub fn older_version(file: &[u8]) -> Option<u16> {
     match parse(file) {
         Ok(Parsed::Legacy(_)) => Some(LEGACY_VERSION),
-        Ok(Parsed::Previous(_)) => Some(PREVIOUS_VERSION),
+        Ok(Parsed::Previous(version, _)) => Some(version),
         _ => None,
     }
 }

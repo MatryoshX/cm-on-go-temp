@@ -190,6 +190,18 @@ fn show_secret_key_needs_a_display_mode_and_is_refused_before_the_prompt() {
         panic!("the show command could not be parsed");
     };
     let message = run_show(Path::new("missing.cmv"), &args).unwrap_err();
-    assert!(message.contains("--secret-key only works with"));
+    assert!(message.contains("--pin and --secret-key only work with"));
     assert!(parse(&["show", "wa", "--secret-key", "--reveal", "--group", "4"]).is_ok());
+}
+
+#[test]
+fn the_pin_and_clear_options_combine_only_in_sensible_ways() {
+    assert!(parse(&["add", "atm", "--pin", "--no-password"]).is_ok());
+    assert!(parse(&["add", "atm", "--email", "budi@example.com"]).is_ok());
+    assert!(parse(&["edit", "atm", "--pin", "--clear-password"]).is_ok());
+    assert!(parse(&["edit", "atm", "--pin", "--clear-pin"]).is_err());
+    assert!(parse(&["edit", "atm", "--password", "--clear-password"]).is_err());
+    assert!(parse(&["show", "atm", "--pin", "--secret-key", "--copy"]).is_err());
+    // A PIN is never an argument, only a prompt.
+    assert!(parse(&["add", "atm", "--pin", "4821"]).is_err());
 }

@@ -4,6 +4,10 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 3.5.0 - CP24 - 2026-12-21
+- Entri punya bidang Email, dan PIN punya tempat sendiri di samping Password dan Secret key; tiap rahasia bisa dihapus (juga lewat CLI: `--email`, `--pin`, `--clear-password`, `--clear-pin`).
+- Format vault versi 4. Vault versi 1-3 tetap terbuka; salinan `.v3` disimpan saat penyimpanan pertama. Program 3.4.0 ke bawah tidak bisa membuka vault versi 4.
+
 ## 3.4.0 - CP23 - 2026-12-20
 - Dropdown Type, scrollbar, tombol Choose File, dan kolom angka mengikuti palet di kedua tema; Length memakai tombol − dan + sendiri.
 - Panel rincian: Edit dan Hapus di sebelah nama; mata, salin, dan QR sejajar di baris Password (juga kunci rahasia), dengan label yang sejajar nilainya.

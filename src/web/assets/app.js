@@ -73,15 +73,21 @@ function isMasked(field) {
   return MASKS_TEXT ? field.classList.contains("secret") : field.type === "password";
 }
 
-// The password field is also the PIN field, so its name follows the chosen type.
+// The password and PIN inputs share one row of buttons (and the generator); the chosen type says
+// which of the two is shown.
+const typedInput = () => $($("f-type").value === "pin" ? "f-pin" : "f-password");
 const passwordName = () => ($("f-type").value === "pin" ? "PIN" : "password");
-const SHOW_BUTTONS = { "f-password": ["f-show", passwordName], "f-key": ["f-key-show", () => "secret key"] };
+const SHOW_BUTTONS = {
+  "f-password": ["f-show", "password"],
+  "f-pin": ["f-show", "PIN"],
+  "f-key": ["f-key-show", "secret key"],
+};
 
 function setMasked(field, masked) {
   if (MASKS_TEXT) field.classList.toggle("secret", masked);
   else field.type = masked ? "password" : "text";
   const [button, what] = SHOW_BUTTONS[field.id];
-  setReveal($(button), !masked, what());
+  setReveal($(button), !masked, what);
 }
 
 // The session token arrives in the "#..." part of the address (never sent to the server), is
@@ -98,8 +104,7 @@ let listed = []; // the entries of the last search, in the order the server sent
 const folded = new Set(); // services (lower case) whose group is closed; forgotten on reload
 let entry = null; // the entry being viewed (without its password)
 let mode = "add"; // "add" or "edit"
-let revealed = false; // the password is shown
-let keyRevealed = false; // the secret key is shown
+let shown = null; // which secret of the viewed entry is shown (a key of SECRETS)
 let chosenIcon = ""; // the icon picked by hand for the entry in the form; "" = automatic
 let hideTimer = 0;
 let idleTimer = 0;
@@ -164,15 +169,22 @@ function endSession(text) {
   document.body.replaceChildren(message);
 }
 
-// Hides everything that shows the entry's secrets: the password, the secret key, and the QR.
+// The secrets of an entry as the detail page shows them: where the value appears, its buttons,
+// and the endpoint that hands it out.
+const SECRETS = {
+  password: { name: "password", value: "d-password", button: "d-reveal", copy: "d-copy", endpoint: "/api/password" },
+  pin: { name: "PIN", value: "d-pin", button: "d-pin-reveal", copy: "d-pin-copy", endpoint: "/api/pin" },
+  secret_key: { name: "secret key", value: "d-key", button: "d-key-reveal", copy: "d-key-copy", endpoint: "/api/secret-key" },
+};
+
+// Hides everything that shows the entry's secrets: the values and the QR.
 function hideSecrets() {
   clearTimeout(hideTimer);
-  revealed = false;
-  keyRevealed = false;
-  $("d-password").textContent = MASK;
-  setReveal($("d-reveal"), false, "password");
-  $("d-key").textContent = MASK;
-  setReveal($("d-key-reveal"), false, "secret key");
+  shown = null;
+  for (const { name, value, button } of Object.values(SECRETS)) {
+    $(value).textContent = MASK;
+    setReveal($(button), false, name);
+  }
   $("d-qr").hidden = true;
 }
 
@@ -266,7 +278,7 @@ function showPage(id, detail = false) {
   $("detail").hidden = !detail;
   hideSecrets();
   clearGenerated();
-  for (const field of ["p-current", "p-new", "p-repeat", "b-password", "b-file", "i-target", "f-key"]) $(field).value = "";
+  for (const field of ["p-current", "p-new", "p-repeat", "b-password", "b-file", "i-target", "f-password", "f-pin", "f-key"]) $(field).value = "";
   $("i-result").textContent = "";
   const current = id === "form" ? "entries" : id; // adding or editing is part of "Entries"
   for (const button of document.querySelectorAll("#sidebar [data-page]")) {
@@ -460,11 +472,12 @@ async function openDetail(name) {
   entry = await api("/api/entry", { name });
   showPage("entries", true);
   $("d-name").replaceChildren(badge(entry, entry.service || entry.name), entry.name);
-  for (const field of ["service", "username", "url", "notes", "created", "updated"]) {
+  for (const field of ["service", "username", "email", "url", "notes", "created", "updated"]) {
     $("d-" + field).textContent = entry[field] || "-";
   }
-  // An entry has a password, a secret key, or both; only the rows that exist are shown.
+  // An entry has a password, a PIN, a secret key, or several; only the rows that exist are shown.
   $("d-pw-label").hidden = $("d-pw-row").hidden = !entry.has_password;
+  $("d-pin-label").hidden = $("d-pin-row").hidden = !entry.has_pin;
   $("d-key-label").hidden = $("d-key-row").hidden = !entry.has_key;
 }
 
@@ -497,19 +510,24 @@ function openForm(editing, withSettings = false) {
   $("f-name").value = editing ? entry.name : "";
   $("f-service").value = editing ? entry.service : "";
   $("f-username").value = editing ? entry.username : "";
+  $("f-email").value = editing ? entry.email : "";
   $("f-url").value = editing ? entry.url : "";
   $("f-notes").value = editing ? entry.notes : "";
-  $("f-password").value = "";
-  setMasked($("f-password"), true);
-  $("f-password").placeholder = editing && entry.has_password ? "empty = unchanged" : "";
+  for (const [id, stored] of [["f-password", editing && entry.has_password], ["f-pin", editing && entry.has_pin]]) {
+    $(id).value = "";
+    setMasked($(id), true);
+    $(id).placeholder = stored ? "empty = unchanged" : "";
+    $(id + "-clear").checked = false;
+  }
   $("f-key").value = "";
   setMasked($("f-key"), true);
   $("f-key").placeholder = editing && entry.has_key ? "empty = unchanged" : "";
   $("f-key-clear").checked = false;
   $("f-key-clear-row").hidden = !(editing && entry.has_key);
   keyHint();
-  // An entry opens on the secret it has: its password, else its secret key.
-  resetGenerator(editing && !entry.has_password && entry.has_key ? "key" : "password", withSettings);
+  // An entry opens on the first secret it has: password, then PIN, then secret key.
+  const first = !editing || entry.has_password ? "password" : entry.has_pin ? "pin" : "key";
+  resetGenerator(first, withSettings);
   chosenIcon = editing ? entry.icon : "";
   showIconPanel(false);
   refreshIconPreview();
@@ -751,33 +769,20 @@ $("btn-quit").addEventListener("click", () =>
   }),
 );
 
-$("d-reveal").addEventListener("click", () =>
-  guarded(async () => {
-    if (revealed) return hideSecrets();
-    const { password } = await api("/api/password", { name: entry.name });
-    hideSecrets();
-    $("d-password").textContent = password;
-    revealed = true;
-    setReveal($("d-reveal"), true, "password");
-    hideLater(REVEAL_MS);
-  }),
-);
-
-$("d-key-reveal").addEventListener("click", () =>
-  guarded(async () => {
-    if (keyRevealed) return hideSecrets();
-    const { secret_key } = await api("/api/secret-key", { name: entry.name });
-    hideSecrets();
-    $("d-key").textContent = spaced(secret_key);
-    keyRevealed = true;
-    setReveal($("d-key-reveal"), true, "secret key");
-    hideLater(REVEAL_MS);
-  }),
-);
-
-$("d-key-copy").addEventListener("click", () =>
-  guarded(() => copySecret({ name: entry.name, field: "secret_key" })),
-);
+for (const [field, secret] of Object.entries(SECRETS)) {
+  $(secret.button).addEventListener("click", () =>
+    guarded(async () => {
+      if (shown === field) return hideSecrets();
+      const { [field]: value } = await api(secret.endpoint, { name: entry.name });
+      hideSecrets();
+      $(secret.value).textContent = field === "secret_key" ? spaced(value) : value;
+      shown = field;
+      setReveal($(secret.button), true, secret.name);
+      hideLater(REVEAL_MS);
+    }),
+  );
+  $(secret.copy).addEventListener("click", () => guarded(() => copySecret({ name: entry.name, field })));
+}
 
 $("d-qr-btn").addEventListener("click", () =>
   guarded(async () => {
@@ -789,7 +794,6 @@ $("d-qr-btn").addEventListener("click", () =>
   }),
 );
 
-$("d-copy").addEventListener("click", () => guarded(() => copySecret({ name: entry.name })));
 $("d-edit").addEventListener("click", () => openForm(true));
 
 $("d-delete").addEventListener("click", () =>
@@ -809,19 +813,24 @@ $("form").addEventListener("submit", (ev) => {
     const fields = {
       service: $("f-service").value,
       username: $("f-username").value,
+      email: $("f-email").value,
       url: $("f-url").value,
       notes: $("f-notes").value,
       password: $("f-password").value,
+      pin: $("f-pin").value,
       secret_key: $("f-key").value,
       icon: chosenIcon,
     };
-    if (mode === "edit") fields.clear_secret_key = $("f-key-clear").checked;
+    if (mode === "edit") {
+      fields.clear_password = $("f-password-clear").checked;
+      fields.clear_pin = $("f-pin-clear").checked;
+      fields.clear_secret_key = $("f-key-clear").checked;
+    }
     const saved =
       mode === "add"
         ? await api("/api/add", { name: $("f-name").value, ...fields })
         : await api("/api/edit", { name: entry.name, rename: $("f-name").value, ...fields });
-    $("f-password").value = "";
-    $("f-key").value = "";
+    for (const id of ["f-password", "f-pin", "f-key"]) $(id).value = "";
     await loadList();
     await openDetail(saved.name);
     say("Saved.");
@@ -835,7 +844,7 @@ function leaveForm() {
 $("f-cancel").addEventListener("click", leaveForm);
 $("f-back").addEventListener("click", leaveForm);
 $("f-show").addEventListener("click", () => {
-  const field = $("f-password");
+  const field = typedInput();
   setMasked(field, !isMasked(field));
 });
 $("f-key-show").addEventListener("click", () => {
@@ -847,12 +856,11 @@ $("f-key").addEventListener("input", () => {
   showTypeHint();
 });
 
-// The type of the entry form chooses which secret field is shown: a password, a PIN (the same
-// field, with a different label and generator), or a secret key. Switching only changes what is
-// shown; whatever was typed in the other field is kept and saved too (until CP24 gives a PIN a
-// field of its own, a PIN is stored as the password).
+// The type of the entry form chooses which secret field is shown: a password, a PIN, or a secret
+// key. Switching only changes what is shown; whatever was typed in the other fields is kept and
+// saved too.
 //
-// The generator lives in the same form: a dice button fills the password field using the
+// The generator lives in the same form: a dice button fills the password or PIN field using the
 // settings of the panel that the sliders button opens. The options are kept only while the
 // page is open (they are not saved).
 const chip = (name) => document.querySelector('[data-chip="' + name + '"]');
@@ -868,19 +876,26 @@ function showType() {
   $("g-info").hidden = key;
   $("gen-panel").hidden = key || $("f-options").getAttribute("aria-expanded") !== "true";
   $("g-chips").hidden = type === "pin"; // a PIN is digits only
+  $("f-password").hidden = type === "pin";
+  $("f-pin").hidden = type !== "pin";
+  $("f-password-clear-row").hidden = !(type === "password" && mode === "edit" && entry.has_password);
+  $("f-pin-clear-row").hidden = !(type === "pin" && mode === "edit" && entry.has_pin);
   $("f-password-label").textContent = type === "pin" ? "PIN" : "Password";
+  $("f-password-label").htmlFor = typedInput().id;
   $("f-random").setAttribute("aria-label", "Generate a " + name);
   $("f-random").title = "Generate a " + name + " (g opens the settings)";
-  setMasked($("f-password"), isMasked($("f-password"))); // renames the eye button
+  setMasked(typedInput(), isMasked(typedInput())); // renames the eye button
   showTypeHint();
 }
 
-// Said when the field that is not shown holds something that will be saved with the entry.
+// Said when a field that is not shown holds something that will be saved with the entry.
 function showTypeHint() {
-  const key = $("f-type").value === "key";
-  const other = key ? $("f-password").value : $("f-key").value;
-  $("f-type-hint").textContent = other
-    ? "The " + (key ? "password or PIN" : "secret key") + " you typed is kept and saved too."
+  const type = $("f-type").value;
+  const typed = [["password", "f-password", "password"], ["pin", "f-pin", "PIN"], ["key", "f-key", "secret key"]]
+    .filter(([other, id]) => other !== type && $(id).value)
+    .map(([, , name]) => name);
+  $("f-type-hint").textContent = typed.length
+    ? "The " + typed.join(" and ") + " you typed " + (typed.length > 1 ? "are" : "is") + " kept and saved too."
     : "";
 }
 
@@ -932,19 +947,24 @@ function generatorRequest() {
 
 async function fillGeneratedPassword() {
   const result = await api("/api/generate", generatorRequest());
-  $("f-password").value = result.password;
-  setMasked($("f-password"), false);
+  typedInput().value = result.password;
+  setMasked(typedInput(), false);
   $("g-info").textContent = "Strength: about " + result.bits + " bits (" + result.label + ").";
   showTypeHint();
 }
 
 $("f-random").addEventListener("click", () => guarded(fillGeneratedPassword));
 $("f-options").addEventListener("click", () => showSettings($("f-options").getAttribute("aria-expanded") !== "true"));
-$("f-password").addEventListener("input", () => {
-  clearGenerated();
-  showTypeHint();
+for (const id of ["f-password", "f-pin"]) {
+  $(id).addEventListener("input", () => {
+    clearGenerated();
+    showTypeHint();
+  });
+}
+$("f-type").addEventListener("change", () => {
+  clearGenerated(); // the strength belongs to the field that was filled
+  chooseType($("f-type").value);
 });
-$("f-type").addEventListener("change", () => chooseType($("f-type").value));
 
 $("g-chips").addEventListener("click", (ev) => {
   const target = ev.target.closest("[data-chip]");
@@ -1068,7 +1088,7 @@ const SHORTCUTS = {
   },
   c: () => {
     if (!$("detail").hidden) {
-      const field = entry.has_password ? "password" : "secret_key";
+      const field = entry.has_password ? "password" : entry.has_pin ? "pin" : "secret_key";
       guarded(() => copySecret({ name: entry.name, field }));
     }
   },

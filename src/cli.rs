@@ -16,6 +16,8 @@
 // CP11: entries have an optional service (`add --service`, `edit --service`, `list --service`).
 // CP13.1: `backup` and `restore` replace `export` and `import` (see vault/backup.rs).
 // CP13.2: `install` copies the program to a USB drive (see install.rs).
+// CP24: entries have an email and a PIN (`--email`, `--pin`, `show --pin`); `edit` can remove
+//       each secret.
 //
 // Rust concepts that appear here:
 // - `#[derive(...)]` : asks Rust to generate code automatically (here for reading arguments).
@@ -88,7 +90,7 @@ enum Command {
     List(ListArgs),
     /// Show one entry; the password stays hidden unless --reveal, --copy, or --qr is used
     Show(ShowArgs),
-    /// Search entries by name, username, URL, or notes
+    /// Search entries by name, service, username, email, URL, or notes
     Search(SearchArgs),
     /// Edit an entry
     Edit(EditArgs),
@@ -220,15 +222,19 @@ struct ListArgs {
 }
 
 #[derive(Args)]
+#[command(group(clap::ArgGroup::new("other-secret").args(["pin", "secret_key"]).multiple(true)))]
 struct AddArgs {
     /// Entry name (unique; letter case is ignored)
     name: String,
     /// Service the entry belongs to (for example GitHub); entries of one service are listed together
     #[arg(long, default_value = "")]
     service: String,
-    /// Username or email
+    /// Username
     #[arg(short, long, default_value = "")]
     username: String,
+    /// Email address
+    #[arg(long, default_value = "")]
+    email: String,
     /// Website address
     #[arg(long, default_value = "")]
     url: String,
@@ -238,8 +244,11 @@ struct AddArgs {
     /// Also store a secret key (typed at a hidden prompt), for example a 64-character backup key
     #[arg(long)]
     secret_key: bool,
-    /// Store no password, only the secret key
-    #[arg(long, requires = "secret_key", conflicts_with = "generate")]
+    /// Also store a PIN (typed at a hidden prompt)
+    #[arg(long)]
+    pin: bool,
+    /// Store no password, only the PIN and/or the secret key
+    #[arg(long, requires = "other-secret", conflicts_with = "generate")]
     no_password: bool,
     #[command(flatten)]
     generate: GenerateArgs,
@@ -261,6 +270,9 @@ struct ShowArgs {
     /// With --reveal: display in groups of N characters separated by spaces (spaces are not part of the password; the secret key is grouped by 4 unless told otherwise)
     #[arg(long, value_name = "N", requires = "reveal")]
     group: Option<usize>,
+    /// Let --reveal, --copy, or --qr act on the PIN instead of the password
+    #[arg(long, conflicts_with = "secret_key")]
+    pin: bool,
     /// Let --reveal, --copy, or --qr act on the secret key instead of the password
     #[arg(long)]
     secret_key: bool,
@@ -288,6 +300,9 @@ struct EditArgs {
     /// Change the username (an empty value removes it)
     #[arg(short, long)]
     username: Option<String>,
+    /// Change the email address (an empty value removes it)
+    #[arg(long)]
+    email: Option<String>,
     /// Change the website address
     #[arg(long)]
     url: Option<String>,
@@ -297,10 +312,19 @@ struct EditArgs {
     /// Replace the password with one typed at a hidden prompt
     #[arg(long, conflicts_with = "generate")]
     password: bool,
+    /// Remove the password (the entry must keep a PIN or a secret key)
+    #[arg(long, conflicts_with_all = ["password", "generate"])]
+    clear_password: bool,
+    /// Replace the PIN with one typed at a hidden prompt
+    #[arg(long)]
+    pin: bool,
+    /// Remove the PIN (the entry must keep a password or a secret key)
+    #[arg(long, conflicts_with = "pin")]
+    clear_pin: bool,
     /// Replace the secret key with one typed at a hidden prompt
     #[arg(long)]
     secret_key: bool,
-    /// Remove the secret key (the entry must keep a password)
+    /// Remove the secret key (the entry must keep a password or a PIN)
     #[arg(long, conflicts_with = "secret_key")]
     clear_secret_key: bool,
     #[command(flatten)]
@@ -576,6 +600,11 @@ fn read_secret_key() -> Result<Zeroizing<String>, String> {
     Ok(key)
 }
 
+/// A PIN typed twice at a hidden prompt.
+fn read_pin() -> Result<Zeroizing<String>, String> {
+    read_new_password("PIN", 1)
+}
+
 /// An entry's password: random if requested, otherwise typed at a hidden prompt.
 fn choose_password(args: &GenerateArgs) -> Result<Zeroizing<String>, String> {
     if args.generate {
@@ -608,6 +637,10 @@ fn run_add(vault_path: &Path, args: AddArgs) -> Result<(), String> {
             args.notes,
             clock::now_unix(),
         );
+        entry.email = args.email.trim().to_string();
+        if args.pin {
+            entry.set_pin(read_pin()?);
+        }
         if args.secret_key {
             entry.set_secret_key(&read_secret_key()?);
         }
@@ -626,18 +659,19 @@ fn run_add(vault_path: &Path, args: AddArgs) -> Result<(), String> {
 fn run_edit(vault_path: &Path, args: EditArgs) -> Result<(), String> {
     let changes_password = args.password || args.generate.generate;
     let changes_requested = changes_password
+        || args.clear_password
+        || args.pin
+        || args.clear_pin
         || args.secret_key
         || args.clear_secret_key
         || args.rename.is_some()
         || args.service.is_some()
         || args.username.is_some()
+        || args.email.is_some()
         || args.url.is_some()
         || args.notes.is_some();
     if !changes_requested {
-        return Err(
-            "nothing to change; use --rename, --service, --username, --url, --notes, --password, --generate, --secret-key, or --clear-secret-key"
-                .to_string(),
-        );
+        return Err("nothing to change; see the options with: cm edit --help".to_string());
     }
     modify_vault(vault_path, |data| {
         // Checked before the password prompt; `update` checks again.
@@ -648,22 +682,27 @@ fn run_edit(vault_path: &Path, args: EditArgs) -> Result<(), String> {
         let password = if changes_password {
             Some(choose_password(&args.generate)?)
         } else {
-            None
+            args.clear_password.then(Zeroizing::default)
+        };
+        let pin = if args.pin {
+            Some(read_pin()?)
+        } else {
+            args.clear_pin.then(Zeroizing::default)
         };
         let secret_key = if args.secret_key {
             Some(read_secret_key()?)
-        } else if args.clear_secret_key {
-            Some(Zeroizing::new(String::new()))
         } else {
-            None
+            args.clear_secret_key.then(Zeroizing::default)
         };
         let changes = Changes {
             rename: args.rename,
             service: args.service,
             username: args.username,
+            email: args.email,
             url: args.url,
             notes: args.notes,
             password,
+            pin,
             secret_key,
             icon: None,
         };
@@ -705,29 +744,23 @@ fn run_show(vault_path: &Path, args: &ShowArgs) -> Result<(), String> {
     if args.group == Some(0) {
         return Err("--group must be 1 or more".to_string());
     }
-    if args.secret_key && !(args.reveal || args.copy || args.qr) {
-        return Err("--secret-key only works with --reveal, --copy, or --qr".to_string());
+    if (args.pin || args.secret_key) && !(args.reveal || args.copy || args.qr) {
+        return Err("--pin and --secret-key only work with --reveal, --copy, or --qr".to_string());
     }
     let (vault, _) = open_vault(vault_path, MASTER_PROMPT)?;
     let entry = &vault.data.entries[vault.data.position(&args.name)?];
-    let (chosen, default_group) = if args.secret_key {
-        (&entry.secret_key, KEY_GROUP)
+    let (chosen, what, noun, default_group) = if args.secret_key {
+        (&entry.secret_key, "Secret key", "secret key", KEY_GROUP)
+    } else if args.pin {
+        (&entry.pin, "PIN", "PIN", 0)
     } else {
-        (&entry.password, 0)
+        (&entry.password, "Password", "password", 0)
     };
     if chosen.is_empty() && (args.reveal || args.copy || args.qr) {
-        return Err(if args.secret_key {
-            "this entry has no secret key"
-        } else {
-            "this entry has no password (use --secret-key for its secret key)"
-        }
-        .to_string());
+        return Err(format!(
+            "this entry has no {noun} (--pin and --secret-key choose another secret)"
+        ));
     }
-    let what = if args.secret_key {
-        "Secret key"
-    } else {
-        "Password"
-    };
     // An empty value prints as "-"; otherwise only the secret that was asked for is shown.
     let line = |value: &str, selected: bool| {
         Zeroizing::new(if value.is_empty() {
@@ -741,7 +774,12 @@ fn run_show(vault_path: &Path, args: &ShowArgs) -> Result<(), String> {
     print_field("Name", &entry.name);
     print_field("Service", &entry.service);
     print_field("Username", &entry.username);
-    print_field("Password", &line(&entry.password, !args.secret_key));
+    print_field("Email", &entry.email);
+    print_field(
+        "Password",
+        &line(&entry.password, !(args.pin || args.secret_key)),
+    );
+    print_field("PIN", &line(&entry.pin, args.pin));
     print_field("Secret key", &line(&entry.secret_key, args.secret_key));
     print_field("URL", &entry.url);
     print_field("Notes", &entry.notes);
@@ -763,7 +801,7 @@ fn run_show(vault_path: &Path, args: &ShowArgs) -> Result<(), String> {
         println!("{}", qr::terminal(&secret)?.as_str());
         eprintln!(
             "Scan with a phone camera (image drawn for a dark terminal; the result is the {} only).",
-            what.to_lowercase()
+            noun
         );
         clear_screen_after(seconds(QR_SECONDS));
     }

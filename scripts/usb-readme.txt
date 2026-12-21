@@ -36,6 +36,7 @@ lalu Enter. Setelah itu:
   .\cm.exe show bank --reveal   tampilkan password 15 detik, lalu layar dibersihkan
   .\cm.exe show bank --copy     salin ke clipboard; dikosongkan setelah 20 detik
   .\cm.exe show bank --qr       QR code password untuk kamera HP; hilang setelah 30 detik
+  .\cm.exe show bank --pin --copy  salin PIN (bila entrinya punya PIN)
   .\cm.exe gen --length 16 --group 4   password mudah diketik di HP
   .\cm.exe ui                   aplikasi dari terminal (sama seperti klik dua kali)
   .\cm.exe ui --clean-profile   jendela dengan profil browser kosong (tanpa ekstensimu)

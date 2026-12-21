@@ -731,3 +731,55 @@ fn the_icon_is_stored_checked_and_listed() {
     assert_eq!(detail.body["icon"], "");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn email_and_pin_are_stored_and_each_secret_can_be_removed() {
+    let (mut session, _) = unlocked_session("email-pin");
+    let added = call(
+        &mut session,
+        "/api/add",
+        json!({ "name": "atm", "email": " budi@example.com ", "password": "pw", "pin": "4821" }),
+    );
+    assert_eq!(added.status, 200);
+
+    let details = call(&mut session, "/api/entry", json!({ "name": "atm" })).body;
+    assert_eq!(details["email"], "budi@example.com");
+    assert_eq!(details["has_pin"], true);
+    assert!(!details.to_string().contains("4821"));
+    let pin = call(&mut session, "/api/pin", json!({ "name": "atm" })).body;
+    assert_eq!(pin["pin"], "4821");
+    let found = call(
+        &mut session,
+        "/api/entries",
+        json!({ "query": "example.com" }),
+    )
+    .body;
+    assert_eq!(found["entries"].as_array().unwrap().len(), 1);
+    let by_pin = call(&mut session, "/api/entries", json!({ "query": "4821" })).body;
+    assert!(by_pin["entries"].as_array().unwrap().is_empty());
+
+    let edit = |session: &mut Session, body: Value| call(session, "/api/edit", body).status;
+    // An empty field keeps the secret; the flag removes it, but not the last one.
+    assert_eq!(edit(&mut session, json!({ "name": "atm", "pin": "" })), 200);
+    assert_eq!(
+        edit(
+            &mut session,
+            json!({ "name": "atm", "pin": "1", "clear_pin": true })
+        ),
+        400
+    );
+    assert_eq!(
+        edit(
+            &mut session,
+            json!({ "name": "atm", "clear_password": true })
+        ),
+        200
+    );
+    assert_eq!(
+        edit(&mut session, json!({ "name": "atm", "clear_pin": true })),
+        400
+    );
+    let details = call(&mut session, "/api/entry", json!({ "name": "atm" })).body;
+    assert_eq!(details["has_password"], false);
+    assert_eq!(details["has_pin"], true);
+}

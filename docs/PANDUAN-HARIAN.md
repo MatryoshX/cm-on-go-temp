@@ -113,9 +113,11 @@ Untuk memilih ikon sendiri, klik **Choose icon...** di form Add/Edit, cari naman
 tampil), dua lembar = salin, kotak berpola = QR, pensil = ubah, tempat sampah = hapus (selalu
 bertanya dulu). Arahkan mouse ke tombolnya untuk melihat namanya; tombol juga bisa dicapai dengan Tab.
 
-**Kunci rahasia.** Beberapa layanan membuat sendiri sebuah kunci panjang (WhatsApp: 64 karakter heksadesimal untuk cadangan terenkripsi). Kunci itu bukan password dan bukan hasil generator; di form Add/Edit pilih **Type: Secret key** lalu isi kolomnya. Spasi dan tanda hubung dibuang saat disimpan, jadi kunci yang kamu salin dalam kelompok empat tetap utuh. Di bawah kolom tertulis jumlah karakternya; bila bukan 64 karakter heksadesimal, itu hanya catatan (layanan lain bisa berbeda). Kunci tertutup secara bawaan, tidak ada di daftar dan pencarian, dan **Copy** membersihkan clipboard otomatis seperti password. Sebuah entri boleh hanya punya kunci tanpa password. Untuk menghapus kunci dari sebuah entri, centang **Remove the secret key** saat Edit; entri harus tetap punya password atau kunci.
+**Kunci rahasia.** Beberapa layanan membuat sendiri sebuah kunci panjang (WhatsApp: 64 karakter heksadesimal untuk cadangan terenkripsi). Kunci itu bukan password dan bukan hasil generator; di form Add/Edit pilih **Type: Secret key** lalu isi kolomnya. Spasi dan tanda hubung dibuang saat disimpan, jadi kunci yang kamu salin dalam kelompok empat tetap utuh. Di bawah kolom tertulis jumlah karakternya; bila bukan 64 karakter heksadesimal, itu hanya catatan (layanan lain bisa berbeda). Kunci tertutup secara bawaan, tidak ada di daftar dan pencarian, dan **Copy** membersihkan clipboard otomatis seperti password. Sebuah entri boleh hanya punya kunci tanpa password. Untuk menghapus kunci dari sebuah entri, centang **Remove the secret key** saat Edit; entri harus tetap punya password, PIN, atau kunci.
 
-Entri yang punya kunci rahasia disimpan dalam **format vault versi 3**. Program `cm` versi lama menolak membuka vault ini, dan itu disengaja. Saat penyimpanan pertama setelah peningkatan, berkas versi lama disimpan sebagai `vault.cmv.v2` di sebelah vault; salinan itu masih memakai master password lama dan memuat semua password lama, jadi hapus bila sudah yakin tidak membutuhkannya.
+**Email dan PIN.** Email punya kolom sendiri, ikut dicari, dan tampil di rincian (tidak di daftar). PIN disimpan terpisah dari password, jadi satu entri bisa punya Password, PIN, dan Secret key sekaligus. PIN yang dulu disimpan sebagai password tidak pindah sendiri. Untuk memindahkannya: **Edit**, pilih **Type: PIN** dan isi PIN-nya, lalu pilih **Type: Password**, centang **Remove the password**, dan **Save**.
+
+**Format vault.** Vault sekarang berformat versi 4, dan program `cm` versi lama menolak membukanya (disengaja). Saat penyimpanan pertama, berkas lama disimpan sebagai `vault.cmv.v3` (atau `.v2`, `.v1`) di sebelah vault; salinan itu masih memakai master password lama dan memuat semua password lama, jadi hapus bila sudah yakin tidak membutuhkannya.
 
 **Generator password.** Generator ada di form Add/Edit: tombol dadu di samping kolom Password mengisinya
 dengan password acak, dan tombol penyetel di sebelahnya membuka panel berisi Length dan chip jenis karakter
@@ -123,9 +125,7 @@ dengan password acak, dan tombol penyetel di sebelahnya membuka panel berisi Len
 Length diubah dengan tombol **−** dan **+** di kiri dan kanan kolomnya, atau dengan mengetik angkanya.
 Pilihan **Type** di atas kolom menentukan isinya: **Password**, **PIN** (label berubah, panel hanya berisi Length
 dan hasilnya angka), atau **Secret key** (kolom kunci, tanpa generator). Mengganti Type hanya mengganti kolom yang
-tampil; apa yang sudah kamu ketik di kolom lain tetap ikut tersimpan, dan form memberi tahu bila ada. Sampai
-versi 3.5.0, PIN disimpan di tempat yang sama dengan password, jadi satu entri belum bisa punya keduanya, dan
-rincian entri tetap menyebutnya Password.
+tampil; apa yang sudah kamu ketik di kolom lain tetap ikut tersimpan, dan form memberi tahu bila ada.
 Pilihanmu hanya diingat selama jendela terbuka. Password yang dihasilkan baru tersimpan setelah **Save**.
 
 **Karakter Jepang di generator.** Tiga chip Jepang di panel itu mati secara bawaan:

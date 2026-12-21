@@ -11,10 +11,12 @@
 *.tmp
 *.v1
 *.v2
+*.v3
 *.lock
 *.key
 .env
 
-# The exceptions: the version 1 and 2 test vaults (test password only, no real data)
+# The exceptions: the version 1 to 3 test vaults (test password only, no real data)
 !/tests/fixtures/v1-vault.cmv
 !/tests/fixtures/v2-vault.cmv
+!/tests/fixtures/v3-vault.cmv

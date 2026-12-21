@@ -59,7 +59,7 @@
   <div id="content">
     <section id="entries" class="page">
       <header class="bar">
-        <input id="search" type="search" placeholder="Search name, service, username, URL, notes" aria-label="Search entries" autocomplete="off">
+        <input id="search" type="search" placeholder="Search name, service, username, email, URL, notes" aria-label="Search entries" autocomplete="off">
         <p id="count"></p>
         <button type="button" id="btn-add" class="primary icon" data-icon="plus" aria-label="Add entry" title="Add entry (n)"></button>
       </header>
@@ -82,12 +82,19 @@
           <dl>
             <dt>Service</dt><dd id="d-service"></dd>
             <dt>Username</dt><dd id="d-username"></dd>
+            <dt>Email</dt><dd id="d-email"></dd>
             <dt id="d-pw-label">Password</dt>
             <dd id="d-pw-row" class="value-row"><span id="d-password"></span>
               <span class="row-actions">
                 <button type="button" id="d-reveal" class="icon" data-icon="eye" aria-label="Show password" title="Show password"></button>
                 <button type="button" id="d-copy" class="icon" data-icon="copy" aria-label="Copy password" title="Copy password (c)"></button>
                 <button type="button" id="d-qr-btn" class="icon" data-icon="qr" aria-label="Show password as a QR code" title="Show password as a QR code"></button>
+              </span></dd>
+            <dt id="d-pin-label" hidden>PIN</dt>
+            <dd id="d-pin-row" class="value-row" hidden><span id="d-pin"></span>
+              <span class="row-actions">
+                <button type="button" id="d-pin-reveal" class="icon" data-icon="eye" aria-label="Show PIN" title="Show PIN"></button>
+                <button type="button" id="d-pin-copy" class="icon" data-icon="copy" aria-label="Copy PIN" title="Copy PIN"></button>
               </span></dd>
             <dt id="d-key-label" hidden>Secret key</dt>
             <dd id="d-key-row" class="value-row" hidden><span id="d-key"></span>
@@ -128,6 +135,7 @@
         <p id="icon-empty" class="hint" hidden>No icon has this name.</p>
       </div>
       <label>Username <input id="f-username" autocomplete="off"></label>
+      <label>Email <input id="f-email" maxlength="254" inputmode="email" autocomplete="off"></label>
       <label>Type
         <select id="f-type">
           <option value="password">Password</option>
@@ -140,10 +148,13 @@
         <label for="f-password" id="f-password-label">Password</label>
         <div class="inline">
           <input id="f-password" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
+          <input id="f-pin" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore hidden>
           <button type="button" id="f-random" class="icon" data-icon="dice" aria-label="Generate a password" title="Generate a password (g opens the settings)"></button>
           <button type="button" id="f-options" class="icon" data-icon="sliders" aria-label="Generator settings" title="Generator settings" aria-expanded="false" aria-controls="gen-panel"></button>
           <button type="button" id="f-show" class="icon" data-icon="eye" aria-label="Show password" title="Show password"></button>
         </div>
+        <label id="f-password-clear-row" hidden><input type="checkbox" id="f-password-clear"> Remove the password</label>
+        <label id="f-pin-clear-row" hidden><input type="checkbox" id="f-pin-clear"> Remove the PIN</label>
       </div>
       <div id="gen-panel" class="panel" hidden>
         <!-- Not part of the entry form (form names no form): a length outside min and max must not block Save. The server checks it. -->
@@ -232,7 +243,7 @@
     <dt><kbd>/</kbd></dt><dd>Search</dd>
     <dt><kbd>n</kbd></dt><dd>Add an entry</dd>
     <dt><kbd>g</kbd></dt><dd>Add with the generator</dd>
-    <dt><kbd>c</kbd></dt><dd>Copy the password or key</dd>
+    <dt><kbd>c</kbd></dt><dd>Copy the password, PIN, or key</dd>
     <dt><kbd>Esc</kbd></dt><dd>Close</dd>
   </dl>
   <p><a href="/fonts/OFL.txt" target="_blank" rel="noopener">Font licenses</a></p>

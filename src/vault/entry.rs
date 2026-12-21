@@ -6,11 +6,13 @@ use zeroize::{Zeroize, Zeroizing};
 
 const MAX_NAME_CHARS: usize = 100;
 const MAX_SERVICE_CHARS: usize = 100;
+const MAX_EMAIL_CHARS: usize = 254;
+const MAX_PIN_CHARS: usize = 64;
 const MAX_SECRET_KEY_CHARS: usize = 256;
 const MAX_ICON_CHARS: usize = 40;
 
 /// One credential. Times are seconds since 1970 (UTC), see the `clock` module.
-/// The password and the secret key are overwritten with zeros when an entry is dropped; the
+/// The password, the PIN, and the secret key are overwritten with zeros when an entry is dropped; the
 /// other fields are not the main secret (the whole vault stays encrypted on disk anyway).
 #[derive(Serialize, Deserialize)]
 pub struct Entry {
@@ -20,9 +22,17 @@ pub struct Entry {
     #[serde(default)]
     pub service: String,
     pub username: String,
+    /// Empty when not set. Vaults saved before format version 4 have no such field.
+    #[serde(default)]
+    pub email: String,
     pub password: String,
+    /// A PIN, kept apart from the password so that an entry can have both; empty when there is
+    /// none. Vaults saved before format version 4 have no such field.
+    #[serde(default)]
+    pub pin: String,
     /// A key that a service made for the user (for example the 64-character backup key of a
-    /// messaging app); empty when there is none. An entry has a password, a secret key, or both.
+    /// messaging app); empty when there is none. An entry has at least one of password, PIN, and
+    /// secret key.
     /// Vaults saved before format version 3 have no such field.
     #[serde(default)]
     pub secret_key: String,
@@ -50,7 +60,9 @@ impl Entry {
             name,
             service: service.trim().to_string(),
             username,
+            email: String::new(),
             password: take_secret(password),
+            pin: String::new(),
             secret_key: String::new(),
             icon: String::new(),
             url,
@@ -64,6 +76,12 @@ impl Entry {
     pub fn set_password(&mut self, password: Zeroizing<String>) {
         self.password.zeroize();
         self.password = take_secret(password);
+    }
+
+    /// Replaces the PIN; the old one is overwritten with zeros first. An empty one removes it.
+    pub fn set_pin(&mut self, pin: Zeroizing<String>) {
+        self.pin.zeroize();
+        self.pin = take_secret(pin);
     }
 
     /// Replaces the secret key with `key` after cleaning it (see `clean_secret_key`); the old one
@@ -88,6 +106,7 @@ impl Entry {
 impl Drop for Entry {
     fn drop(&mut self) {
         self.password.zeroize();
+        self.pin.zeroize();
         self.secret_key.zeroize();
     }
 }
@@ -113,9 +132,12 @@ pub struct Changes {
     pub rename: Option<String>,
     pub service: Option<String>,
     pub username: Option<String>,
+    pub email: Option<String>,
     pub url: Option<String>,
     pub notes: Option<String>,
+    /// An empty password or PIN removes it.
     pub password: Option<Zeroizing<String>>,
+    pub pin: Option<Zeroizing<String>>,
     /// The new secret key as typed (it is cleaned when applied); an empty one removes the key.
     pub secret_key: Option<Zeroizing<String>>,
     /// The new icon name; an empty one means "choose automatically".
@@ -163,6 +185,31 @@ impl VaultData {
         Ok(())
     }
 
+    /// Checks an email address: only its length (an empty one means "not set").
+    pub fn check_email(email: &str) -> Result<(), VaultError> {
+        if email.chars().count() > MAX_EMAIL_CHARS {
+            return Err(VaultError::InvalidEntry(
+                "email is too long (at most 254 characters)",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Checks a PIN: not too long and without control characters (an empty one means "no PIN").
+    pub fn check_pin(pin: &str) -> Result<(), VaultError> {
+        if pin.chars().count() > MAX_PIN_CHARS {
+            return Err(VaultError::InvalidEntry(
+                "PIN is too long (at most 64 characters)",
+            ));
+        }
+        if pin.chars().any(char::is_control) {
+            return Err(VaultError::InvalidEntry(
+                "PIN must not contain control characters",
+            ));
+        }
+        Ok(())
+    }
+
     /// Checks a cleaned secret key: not too long and without control characters (an empty one
     /// means "no key").
     pub fn check_secret_key(key: &str) -> Result<(), VaultError> {
@@ -195,8 +242,8 @@ impl VaultData {
         }
     }
 
-    /// Entries whose name, service, username, URL, or notes contain `query` (passwords and
-    /// secret keys are not searched), with the entries of one service together (see `Entry::sort_key`). An empty
+    /// Entries whose name, service, username, email, URL, or notes contain `query`
+    /// (passwords, PINs, and secret keys are not searched), with the entries of one service together (see `Entry::sort_key`). An empty
     /// `query` means all entries.
     pub fn search(&self, query: &str) -> Vec<&Entry> {
         let query = query.to_lowercase();
@@ -204,7 +251,7 @@ impl VaultData {
             .entries
             .iter()
             .filter(|e| {
-                [&e.name, &e.service, &e.username, &e.url, &e.notes]
+                [&e.name, &e.service, &e.username, &e.email, &e.url, &e.notes]
                     .into_iter()
                     .any(|field| field.to_lowercase().contains(&query))
             })
@@ -225,23 +272,27 @@ impl VaultData {
     }
 
     /// Adds a new entry; its fields are checked like `check_name`, `check_service`,
-    /// `check_secret_key`, and `check_icon`, and it needs a password or a secret key.
+    /// `check_email`, `check_pin`, `check_secret_key`, and `check_icon`, and it needs a password,
+    /// a PIN, or a secret key.
     pub fn add(&mut self, entry: Entry) -> Result<(), VaultError> {
         self.check_name(&entry.name, None)?;
         Self::check_service(&entry.service)?;
+        Self::check_email(&entry.email)?;
+        Self::check_pin(&entry.pin)?;
         Self::check_secret_key(&entry.secret_key)?;
         Self::check_icon(&entry.icon)?;
-        Self::check_has_secret(!entry.password.is_empty(), !entry.secret_key.is_empty())?;
+        Self::check_has_secret([&entry.password, &entry.pin, &entry.secret_key])?;
         self.entries.push(entry);
         Ok(())
     }
 
-    fn check_has_secret(has_password: bool, has_key: bool) -> Result<(), VaultError> {
-        if has_password || has_key {
+    /// `secrets` are the password, the PIN, and the secret key as they would be stored.
+    fn check_has_secret(secrets: [&str; 3]) -> Result<(), VaultError> {
+        if secrets.iter().any(|secret| !secret.is_empty()) {
             Ok(())
         } else {
             Err(VaultError::InvalidEntry(
-                "an entry needs a password or a secret key",
+                "an entry needs a password, a PIN, or a secret key",
             ))
         }
     }
@@ -256,6 +307,12 @@ impl VaultData {
         if let Some(service) = &changes.service {
             Self::check_service(service)?;
         }
+        if let Some(email) = &changes.email {
+            Self::check_email(email.trim())?;
+        }
+        if let Some(pin) = &changes.pin {
+            Self::check_pin(pin)?;
+        }
         if let Some(icon) = &changes.icon {
             Self::check_icon(icon)?;
         }
@@ -264,11 +321,11 @@ impl VaultData {
             Self::check_secret_key(key)?;
         }
         let entry = &mut self.entries[index];
-        let has_password = changes.password.is_some() || !entry.password.is_empty();
-        let has_key = new_key
-            .as_ref()
-            .map_or(!entry.secret_key.is_empty(), |k| !k.is_empty());
-        Self::check_has_secret(has_password, has_key)?;
+        Self::check_has_secret([
+            changes.password.as_deref().unwrap_or(&entry.password),
+            changes.pin.as_deref().unwrap_or(&entry.pin),
+            new_key.as_deref().unwrap_or(&entry.secret_key),
+        ])?;
         if let Some(new_name) = changes.rename {
             entry.name = new_name.trim().to_string();
         }
@@ -278,6 +335,9 @@ impl VaultData {
         if let Some(username) = changes.username {
             entry.username = username;
         }
+        if let Some(email) = changes.email {
+            entry.email = email.trim().to_string();
+        }
         if let Some(url) = changes.url {
             entry.url = url;
         }
@@ -286,6 +346,9 @@ impl VaultData {
         }
         if let Some(password) = changes.password {
             entry.set_password(password);
+        }
+        if let Some(pin) = changes.pin {
+            entry.set_pin(pin);
         }
         if let Some(key) = new_key {
             entry.set_secret_key(&key);
@@ -297,7 +360,7 @@ impl VaultData {
         Ok(entry)
     }
 
-    /// Removes the entry called `name`; its password and secret key are overwritten with zeros
+    /// Removes the entry called `name`; its secrets are overwritten with zeros
     /// when dropped.
     pub fn remove(&mut self, name: &str) -> Result<Entry, VaultError> {
         Ok(self.entries.remove(self.position(name)?))

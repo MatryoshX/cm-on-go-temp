@@ -106,7 +106,7 @@ fn the_first_save_upgrades_and_keeps_the_original_as_v2() {
 }
 
 #[test]
-fn a_version_3_file_cannot_be_passed_off_as_version_2() {
+fn a_current_file_cannot_be_passed_off_as_version_2() {
     let scratch = Scratch::new("mig2-relabel");
     let path = fixture_copy(&scratch);
     let opened = vault::open(&path, MASTER).unwrap();
@@ -118,11 +118,11 @@ fn a_version_3_file_cannot_be_passed_off_as_version_2() {
     fs::write(&path, &relabelled).unwrap();
     assert!(vault::open(&path, MASTER).is_err());
     // And a version this program does not know is refused by name.
-    relabelled[8] = 4;
+    relabelled[8] = 5;
     fs::write(&path, &relabelled).unwrap();
     assert!(matches!(
         vault::open(&path, MASTER),
-        Err(vault::VaultError::UnsupportedVersion(4))
+        Err(vault::VaultError::UnsupportedVersion(5))
     ));
 }
 

@@ -11,7 +11,7 @@ Folder `vault\` di flashdisk:
 |---|---|---|
 | `vault.cmv` | vault terenkripsi (data utama) | ya |
 | `vault.cmv.bak` | vault satu penyimpanan sebelumnya | ya (ikut disalin) |
-| `vault.cmv.v1`, `vault.cmv.v2` | berkas asli sebelum peningkatan format (satu kali, tidak pernah ditimpa); masih memakai master password lama | tidak perlu; hapus bila yakin tidak dibutuhkan, karena memuat semua password lama |
+| `vault.cmv.v1`, `.v2`, `.v3` | berkas asli sebelum peningkatan format (satu kali, tidak pernah ditimpa); masih memakai master password lama | tidak perlu; hapus bila yakin tidak dibutuhkan, karena memuat semua password lama |
 | `vault.cmv.tmp` | sisa penulisan yang terputus | tidak; aman dihapus |
 | `vault.cmv.fail` | catatan master password salah | tidak; aman dihapus |
 

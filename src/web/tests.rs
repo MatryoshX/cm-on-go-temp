@@ -649,5 +649,5 @@ fn detail_buttons_sit_in_the_head_and_beside_the_value_they_act_on() {
         let block = html[at..].split("</dd>").next().unwrap();
         assert!(block.contains("row-actions"), "{row} has no button group");
     }
-    assert!(css.contains("#d-pw-label, #d-key-label { align-self: center; }"));
+    assert!(css.contains("#d-pw-label, #d-pin-label, #d-key-label { align-self: center; }"));
 }
