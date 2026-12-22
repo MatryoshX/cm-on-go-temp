@@ -83,9 +83,14 @@ const SHOW_BUTTONS = {
   "f-key": ["f-key-show", "secret key"],
 };
 
-function setMasked(field, masked) {
+function maskField(field, masked) {
   if (MASKS_TEXT) field.classList.toggle("secret", masked);
   else field.type = masked ? "password" : "text";
+}
+
+// For the fields that have an eye button.
+function setMasked(field, masked) {
+  maskField(field, masked);
   const [button, what] = SHOW_BUTTONS[field.id];
   setReveal($(button), !masked, what);
 }
@@ -279,6 +284,7 @@ function showPage(id, detail = false) {
   hideSecrets();
   clearGenerated();
   for (const field of ["p-current", "p-new", "p-repeat", "b-password", "b-file", "i-target", "f-password", "f-pin", "f-key"]) $(field).value = "";
+  maskField($("p-new"), true); // a suggested passphrase was shown in the clear
   $("i-result").textContent = "";
   const current = id === "form" ? "entries" : id; // adding or editing is part of "Entries"
   for (const button of document.querySelectorAll("#sidebar [data-page]")) {
@@ -587,6 +593,7 @@ $("create-form").addEventListener("submit", async (ev) => {
     const { idle_seconds } = await api("/api/create", { password: $("c-master").value });
     $("c-master").value = "";
     $("c-repeat").value = "";
+    maskField($("c-master"), true);
     await enterApp(idle_seconds);
   } catch (e) {
     $("unlock-error").textContent = e.message;
@@ -615,13 +622,47 @@ const followWidth = () => ($("btn-rail").disabled = narrow.matches);
 narrow.addEventListener("change", followWidth);
 followWidth();
 
+// Fills a new-master-password box with random words, in the clear so they can be written down.
+// The repeat box is left empty, so the words get entered once by hand.
+for (const button of document.querySelectorAll("[data-suggest]")) {
+  button.addEventListener("click", async () => {
+    try {
+      const { passphrase } = await api("/api/passphrase");
+      const field = $(button.dataset.suggest);
+      field.value = passphrase;
+      maskField(field, false);
+      $(button.dataset.repeat).value = "";
+      $("unlock-error").textContent = "";
+    } catch (e) {
+      // The notices live in the application view, which the start screen does not show.
+      if ($("app-view").hidden) $("unlock-error").textContent = e.message;
+      else say(e.message, true);
+    }
+  });
+}
+
+// Old copies still open with an old master password; they are deleted only if the user says so.
+async function offerToDelete(copies) {
+  const sure = await ask(
+    "Delete old copies?",
+    "These copies beside the vault still open with an old master password:\n" +
+      copies.join("\n") +
+      "\nDeleting cannot be undone, and a copy may hold entries you have removed since.",
+    "Delete copies",
+  );
+  if (!sure) return;
+  const { deleted } = await api("/api/delete-old-copies");
+  say("Old copies deleted: " + deleted + ".");
+}
+
 $("passwd").addEventListener("submit", (ev) => {
   ev.preventDefault();
   guarded(async () => {
     if ($("p-new").value !== $("p-repeat").value) throw new Error("The two new passwords do not match.");
-    await api("/api/passwd", { current: $("p-current").value, new: $("p-new").value });
+    const { old_copies } = await api("/api/passwd", { current: $("p-current").value, new: $("p-new").value });
     showPage("entries");
     say("Master password changed; the .bak backup file was updated too.");
+    if (old_copies.length > 0) await offerToDelete(old_copies);
   });
 });
 

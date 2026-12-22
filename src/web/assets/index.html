@@ -20,8 +20,10 @@
     </form>
   </div>
   <form id="create-form" hidden>
-    <p>No vault was found next to this program. Choose a master password of at least 12 characters; if you forget it, the vault cannot be recovered.</p>
+    <p>No vault was found next to this program. Choose a master password of at least 12 characters; common words, sequences, and repeats are refused. If you forget it, the vault cannot be recovered.</p>
     <label>Master password <input id="c-master" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+    <button type="button" data-suggest="c-master" data-repeat="c-repeat">Suggest a passphrase</button>
+    <p class="hint">A suggestion is shown in the clear. Write it on paper, then type it in the repeat box.</p>
     <label>Repeat the master password <input id="c-repeat" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
     <button id="create-button">Create vault</button>
     <button type="button" id="show-restore">Restore from a backup instead</button>
@@ -196,6 +198,8 @@
       <h2>Change master password</h2>
       <label>Current master password <input id="p-current" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
       <label>New master password (at least 12 characters) <input id="p-new" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
+      <button type="button" data-suggest="p-new" data-repeat="p-repeat">Suggest a passphrase</button>
+      <p class="hint">A suggestion is shown in the clear. Write it on paper, then type it in the repeat box.</p>
       <label>Repeat the new master password <input id="p-repeat" class="secret" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore required></label>
       <button type="submit">Change</button>
       <button type="button" id="p-cancel">Cancel</button>
@@ -247,6 +251,7 @@
     <dt><kbd>Esc</kbd></dt><dd>Close</dd>
   </dl>
   <p><a href="/fonts/OFL.txt" target="_blank" rel="noopener">Font licenses</a></p>
+  <p>Passphrase words: EFF Large Wordlist, CC BY 3.0 US.</p>
   <form method="dialog" class="actions"><button>Close</button></form>
 </dialog>
 

@@ -19,8 +19,9 @@ berkedip sebentar, lalu jendela aplikasi terbuka (Brave, atau Edge bila Brave ti
 dan bilah alamat; bila keduanya tidak ada, halaman terbuka sebagai tab di browser bawaan).
 
 - Pertama kali, halaman menawarkan membuat vault: pilih master password (minimal 12 karakter,
-  kalimat panjang yang kamu ingat, jangan dipakai di tempat lain, jangan ditulis di flashdisk
-  yang sama) dan ketik dua kali. Membuat vault butuh beberapa detik karena komputer diukur
+  tidak dipakai di tempat lain, jangan ditulis di flashdisk yang sama) dan ketik dua kali.
+  Paling aman tombol **Suggest a passphrase** (5 kata acak): catat di kertas, lalu ketik di kotak
+  ulangi. Pola yang mudah ditebak ditolak (lihat "Master password yang ditolak"). Membuat vault butuh beberapa detik karena komputer diukur
   dulu untuk menentukan kekuatan Argon2id.
 - Selanjutnya halaman meminta master password untuk membuka vault.
 - Selesai? Klik **Lock and quit**. Menutup jendela dengan tombol X juga menghentikan program
@@ -94,6 +95,7 @@ Di aplikasi: **Install to a drive** di sidebar, ketik huruf drive tujuan (misaln
 | Aplikasi dari terminal | `.\cm.exe ui` |
 | Aplikasi dengan profil browser harianmu (dengan ekstensi) | `.\cm.exe ui --browser-profile` |
 | Ganti master password | `.\cm.exe passwd` |
+| Saran master password (5 kata acak) | `.\cm.exe passphrase` |
 
 Isian **layanan** bersifat opsional. Entri yang layanannya sama (huruf besar/kecil diabaikan) muncul
 dalam satu baris grup di aplikasi, yang bisa dibuka dan ditutup dengan satu klik; grup terbuka
@@ -204,7 +206,15 @@ tetap bisa dipakai.
   belakang.
 - **Salinan lama tetap memakai password lamanya.** Setelah `cm passwd`, hanya `vault.cmv` dan
   `vault.cmv.bak` yang memakai password baru; salinan yang kamu simpan di tempat lain sebelumnya
-  tetap terbuka dengan password lama.
+  tetap terbuka dengan password lama. Setelah ganti password, aplikasi dan `cm passwd` menyebut
+  salinan `.vN` dan `before-restore-*` di samping vault dan menawarkan menghapusnya. Penghapusan
+  tidak bisa dibatalkan (salinan itu mungkin memuat entri yang sudah kamu hapus), dan di flashdisk
+  isinya mungkin masih bisa dipulihkan dengan alat khusus. Cadangan `.cmb` tidak disentuh.
+- **Master password yang ditolak.** Saat membuat vault atau ganti password, `cm` menolak: kurang
+  dari 12 karakter atau 6 karakter berbeda, angka saja, potongan yang diulang, sebagian besar kata
+  umum atau urutan papan ketik/abjad, dan satu kata diikuti angka/simbol (di bawah 20 karakter).
+  Lolos pemeriksaan **tidak berarti kuat**: nama atau kalimat lagu bisa lolos. Vault lama tetap
+  terbuka dengan password lamanya.
 - **`cm passwd` mengukur ulang komputer.** Parameter Argon2id diukur lagi di komputer yang dipakai
   (beberapa detik), dan tidak pernah dibuat lebih lemah dari yang sudah ada.
 - **Huruf beraksen dan Unicode.** `cm` tidak menormalkan teks. "é" yang diketik sebagai satu

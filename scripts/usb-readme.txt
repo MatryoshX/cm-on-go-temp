@@ -15,7 +15,7 @@ CARA MEMAKAI: APLIKASI (tanpa terminal)
 Klik dua kali cm.exe. Sebuah jendela hitam boleh berkedip sebentar, lalu jendela
 aplikasi terbuka (memakai Brave, atau Edge bila Brave tidak ada, tanpa tab dan bilah alamat).
 - Pertama kali: halaman menawarkan membuat vault. Pilih master password (minimal 12
-  karakter) dan ketik dua kali.
+  karakter; pola mudah ditebak ditolak) dan ketik dua kali.
 - Selanjutnya: ketik master password untuk membuka vault.
 - Selesai: klik "Lock and quit". Menutup jendela dengan tombol X juga menghentikan
   program (sekitar 5 detik kemudian), dan program mengunci sendiri setelah 5 menit

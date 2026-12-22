@@ -18,6 +18,7 @@ mod backup;
 mod crypto;
 mod entry;
 mod format;
+mod old_copies;
 mod storage;
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -27,6 +28,7 @@ pub use backup::{backup, backup_to_file, open_backup, restore, BACKUP_MAGIC};
 pub use crypto::calibrate;
 pub use entry::{clean_secret_key, Changes, Entry};
 pub use format::{KdfParams, VERSION as FORMAT_VERSION};
+pub use old_copies::{delete_old_copies, old_copies};
 pub use throttle::check_delay;
 
 use crate::clock;
@@ -40,9 +42,6 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zeroize::Zeroizing;
-
-/// Minimum length of a new master password (used by the CLI and the web UI).
-pub const MIN_MASTER_PASSWORD_CHARS: usize = 12;
 
 #[derive(Debug)]
 pub enum VaultError {

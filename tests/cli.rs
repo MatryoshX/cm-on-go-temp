@@ -114,6 +114,17 @@ fn vault_commands_without_a_vault_are_rejected_before_the_prompt() {
 }
 
 #[test]
+fn passphrase_prints_five_words_and_needs_no_vault() {
+    let output = Command::new(env!("CARGO_BIN_EXE_cm"))
+        .arg("passphrase")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.trim().split(' ').count(), 5);
+}
+
+#[test]
 fn init_and_backup_do_not_overwrite_existing_files() {
     let scratch = Scratch::new("no-overwrite");
     let path = scratch.path("vault.cmv");

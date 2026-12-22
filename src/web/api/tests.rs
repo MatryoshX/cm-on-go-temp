@@ -3,6 +3,8 @@ use crate::clipboard::test_support::Fake;
 use crate::vault::test_support::{scratch_dir, FAST};
 
 const MASTER: &str = "test-master-12345";
+/// A password the strength check accepts, for creating a vault and for a new master password.
+const STRONG: &str = "meja biru terbang ke pasar";
 
 /// A session with a fake clipboard; its content can be inspected through the returned `Fake`.
 fn new_session(path: PathBuf) -> (Session, Fake) {
@@ -217,7 +219,7 @@ fn failing_to_save_locks_the_session() {
 
 #[test]
 fn changing_the_master_password_updates_vault_and_bak() {
-    const NEW: &str = "new-master-67890";
+    const NEW: &str = STRONG;
     let (mut session, dir) = unlocked_session("api-passwd");
     assert_eq!(add(&mut session, "bank", "secret-one").status, 200);
 
@@ -367,22 +369,22 @@ fn a_new_vault_is_created_from_the_page_and_opened() {
     assert_eq!(short.status, 400);
     assert!(!path.exists());
 
-    let reply = call(&mut session, "/api/create", json!({ "password": MASTER }));
+    let reply = call(&mut session, "/api/create", json!({ "password": STRONG }));
     assert_eq!(reply.status, 200);
     assert_eq!(reply.body["count"], 0);
     assert_eq!(reply.body["idle_seconds"], 300);
-    assert!(!reply.body.to_string().contains(MASTER));
+    assert!(!reply.body.to_string().contains(STRONG));
 
     // The vault is open already, and what is added is saved with the same master password.
     assert_eq!(add(&mut session, "bank", "secret-one").status, 200);
-    let on_disk = vault::open(&path, MASTER).unwrap();
+    let on_disk = vault::open(&path, STRONG).unwrap();
     assert_eq!(on_disk.data.entries.len(), 1);
     assert_eq!(on_disk.file_version(), vault::FORMAT_VERSION);
 
     // An existing vault is never replaced.
-    let again = call(&mut session, "/api/create", json!({ "password": MASTER }));
+    let again = call(&mut session, "/api/create", json!({ "password": STRONG }));
     assert_eq!(again.status, 409);
-    assert_eq!(vault::open(&path, MASTER).unwrap().data.entries.len(), 1);
+    assert_eq!(vault::open(&path, STRONG).unwrap().data.entries.len(), 1);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -782,4 +784,58 @@ fn email_and_pin_are_stored_and_each_secret_can_be_removed() {
     let details = call(&mut session, "/api/entry", json!({ "name": "atm" })).body;
     assert_eq!(details["has_password"], false);
     assert_eq!(details["has_pin"], true);
+}
+
+#[test]
+fn a_predictable_master_password_is_refused_on_create_and_change() {
+    let dir = scratch_dir("api-weak-create");
+    let path = dir.join("vault.cmv");
+    let mut session = new_session(path.clone()).0;
+    let weak = json!({ "password": "password1234" });
+    let reply = call(&mut session, "/api/create", weak);
+    assert_eq!(reply.status, 400);
+    assert!(reply.body["error"]
+        .as_str()
+        .unwrap()
+        .contains("common word"));
+    assert!(!path.exists());
+
+    let (mut session, dir_open) = unlocked_session("api-weak-change");
+    let weak = json!({ "current": MASTER, "new": "password1234" });
+    assert_eq!(call(&mut session, "/api/passwd", weak).status, 400);
+    assert!(vault::open(&dir_open.join("vault.cmv"), MASTER).is_ok());
+    std::fs::remove_dir_all(&dir_open).unwrap();
+}
+
+#[test]
+fn a_passphrase_is_suggested_without_an_open_vault() {
+    let (mut session, dir) = locked_session("api-passphrase");
+    let reply = call(&mut session, "/api/passphrase", json!({}));
+    assert_eq!(reply.status, 200);
+    let phrase = reply.body["passphrase"].as_str().unwrap();
+    assert_eq!(phrase.split(' ').count(), 5);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn old_copies_are_named_after_a_change_and_deleted_on_request() {
+    let (mut session, dir) = unlocked_session("api-old-copies");
+    std::fs::write(dir.join("vault.cmv.v3"), b"old").unwrap();
+
+    let change = json!({ "current": MASTER, "new": STRONG });
+    let reply = call(&mut session, "/api/passwd", change);
+    assert_eq!(reply.body["old_copies"], json!(["vault.cmv.v3"]));
+    assert!(dir.join("vault.cmv.v3").exists());
+
+    let reply = call(&mut session, "/api/delete-old-copies", json!({}));
+    assert_eq!(
+        (reply.status, reply.body["deleted"].as_u64()),
+        (200, Some(1))
+    );
+    assert!(!dir.join("vault.cmv.v3").exists());
+
+    session.lock();
+    let reply = call(&mut session, "/api/delete-old-copies", json!({}));
+    assert_eq!(reply.status, 401);
+    std::fs::remove_dir_all(&dir).unwrap();
 }

@@ -659,3 +659,18 @@ fn the_browser_never_spell_checks_what_is_typed() {
     assert!(page.contains(r#"<html lang="en" spellcheck="false">"#));
     assert!(!page.contains(r#"spellcheck="true""#));
 }
+
+#[test]
+fn both_new_master_password_fields_offer_a_passphrase() {
+    let page = include_str!("assets/index.html");
+    for field in ["c-master", "p-new"] {
+        assert!(
+            page.contains(&format!(r#"data-suggest="{field}""#)),
+            "{field}"
+        );
+    }
+    assert!(
+        page.contains("CC BY 3.0 US"),
+        "the word list is not credited"
+    );
+}

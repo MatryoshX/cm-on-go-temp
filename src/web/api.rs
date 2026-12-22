@@ -19,13 +19,14 @@ use crate::clipboard::Clipboard;
 use crate::clock;
 use crate::generator::{self, Config};
 use crate::install::{self, InstallError};
+use crate::master_password;
 use crate::qr;
 use crate::settings::{self, Theme};
-use crate::vault::{self, Changes, Entry, Vault, VaultData, VaultError, MIN_MASTER_PASSWORD_CHARS};
+use crate::vault::{self, Changes, Entry, Vault, VaultData, VaultError};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
@@ -291,6 +292,9 @@ impl Session {
             "/api/create" => self.create_vault(parse(body)?),
             "/api/unlock" => self.unlock(parse(body)?),
             "/api/generate" => generate(&parse(body)?),
+            "/api/passphrase" => {
+                Ok(json!({ "passphrase": master_password::passphrase().as_str() }))
+            }
             "/api/quit" => {
                 self.lock();
                 Ok(json!({}))
@@ -327,6 +331,7 @@ impl Session {
                 Ok(json!({ "secret_key": data.entries[data.position(&request.name)?].secret_key }))
             }
             "/api/passwd" => self.change_password(parse(body)?),
+            "/api/delete-old-copies" => self.delete_old_copies(),
             "/api/backup" => self.backup(),
             "/api/restore" => self.restore(parse(body)?),
             "/api/install" => self.install(parse(body)?),
@@ -370,12 +375,8 @@ impl Session {
     /// run in the release build: the measurement reflects the speed of the running program.
     fn create_vault(&mut self, request: PasswordRequest) -> Result<Value, ApiError> {
         let password = Zeroizing::new(request.password);
-        if password.chars().count() < MIN_MASTER_PASSWORD_CHARS {
-            return Err(ApiError::new(
-                400,
-                &format!("master password must be at least {MIN_MASTER_PASSWORD_CHARS} characters"),
-            ));
-        }
+        master_password::check(&password)
+            .map_err(|why| ApiError::new(400, &format!("master password {why}")))?;
         if self.path.exists() {
             return Err(ApiError::new(409, "a vault already exists"));
         }
@@ -422,14 +423,8 @@ impl Session {
     fn change_password(&mut self, request: PasswdRequest) -> Result<Value, ApiError> {
         let vault = self.unlocked.as_mut().ok_or_else(ApiError::locked)?;
         let (current, new) = (Zeroizing::new(request.current), Zeroizing::new(request.new));
-        if new.chars().count() < MIN_MASTER_PASSWORD_CHARS {
-            return Err(ApiError::new(
-                400,
-                &format!(
-                    "new master password must be at least {MIN_MASTER_PASSWORD_CHARS} characters"
-                ),
-            ));
-        }
+        master_password::check(&new)
+            .map_err(|why| ApiError::new(400, &format!("new master password {why}")))?;
         if *new == *current {
             return Err(ApiError::new(
                 400,
@@ -448,7 +443,14 @@ impl Session {
                 });
             }
         }
-        Ok(json!({}))
+        Ok(json!({ "old_copies": old_copy_names(&self.path) }))
+    }
+
+    /// Deletes the old copies beside the vault. The page sends no file names, so nothing else
+    /// can be deleted this way.
+    fn delete_old_copies(&self) -> Result<Value, ApiError> {
+        self.open()?;
+        Ok(json!({ "deleted": vault::delete_old_copies(&self.path)? }))
     }
 
     /// The backup file for the open vault, as base64 for the page to save through the browser.
@@ -523,6 +525,22 @@ impl Session {
             }
         }
         Ok(result)
+    }
+}
+
+/// The file names of the old copies, to show after a password change. The change has already
+/// happened, so a folder that cannot be listed is only reported in the terminal.
+fn old_copy_names(path: &Path) -> Vec<String> {
+    match vault::old_copies(path) {
+        Ok(copies) => copies
+            .iter()
+            .filter_map(|copy| copy.file_name())
+            .map(|name| name.to_string_lossy().into_owned())
+            .collect(),
+        Err(e) => {
+            eprintln!("Warning: {e}.");
+            Vec::new()
+        }
     }
 }
 

@@ -4,6 +4,10 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 3.7.0 - CP27 - 2026-12-22
+- Master password baru yang mudah ditebak ditolak (buat vault dan ganti password); tombol "Suggest a passphrase" dan `cm passphrase` memberi 5 kata acak. Vault lama tidak terpengaruh.
+- Setelah ganti password, salinan `.vN` dan `before-restore-*` di samping vault disebutkan dan bisa dihapus.
+
 ## 3.6.0 - CP26 - 2026-12-22
 - Jendela aplikasi memakai profil browser sementara yang kosong (tanpa ekstensimu) secara bawaan; `--browser-profile` memakai profil harianmu. Folder profil yang tertinggal dihapus saat jendela berikutnya dibuka.
 - `passwd` (CLI dan halaman) mengukur ulang Argon2id di komputer yang dipakai, tidak pernah lebih lemah dari sebelumnya. Pemeriksa ejaan browser dimatikan di seluruh halaman. Actions dipatok ke hash commit, ditambah Dependabot.

@@ -15,6 +15,7 @@ mod generator;
 mod install;
 mod instance_lock;
 mod location;
+mod master_password;
 mod qr;
 mod settings;
 mod shell;

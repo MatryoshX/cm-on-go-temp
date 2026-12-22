@@ -33,9 +33,10 @@ use crate::generator::{self, Config};
 use crate::install::{self, Installed};
 use crate::instance_lock::InstanceLock;
 use crate::location;
+use crate::master_password;
 use crate::qr;
 use crate::shell;
-use crate::vault::{self, Changes, Entry, KdfParams, Vault, VaultData, MIN_MASTER_PASSWORD_CHARS};
+use crate::vault::{self, Changes, Entry, KdfParams, Vault, VaultData};
 use crate::web;
 use clap::{Args, Parser, Subcommand};
 use std::io::{self, IsTerminal};
@@ -80,6 +81,8 @@ enum Command {
     Gen(GenArgs),
     /// Generate a random numeric PIN
     Pin(PinArgs),
+    /// Suggest a master password made of random words
+    Passphrase,
     /// Create a new encrypted vault (asks for a master password)
     Init(InitArgs),
     /// Test opening the vault with the master password
@@ -370,6 +373,10 @@ fn run_command(cli: Cli) -> Result<(), String> {
     match cli.command {
         Command::Gen(args) => run_gen(&args),
         Command::Pin(args) => run_pin(&args),
+        Command::Passphrase => {
+            println!("{}", master_password::passphrase().as_str());
+            Ok(())
+        }
         Command::Init(args) => vault.and_then(|path| run_init(&path, &args)),
         Command::Check => vault.and_then(|path| run_check(&path)),
         Command::Add(args) => vault.and_then(|path| run_add(&path, args)),
@@ -468,6 +475,19 @@ fn read_new_password(label: &str, min_chars: usize) -> Result<Zeroizing<String>,
     if password.chars().count() < min_chars {
         return Err(format!("{label} must be at least {min_chars} characters"));
     }
+    repeated(password)
+}
+
+/// A new master password; it must also pass the strength check.
+fn read_new_master_password() -> Result<Zeroizing<String>, String> {
+    let password = read_password("New master password: ")?;
+    master_password::check(&password).map_err(|why| {
+        format!("New master password {why} (`cm passphrase` suggests a strong one)")
+    })?;
+    repeated(password)
+}
+
+fn repeated(password: Zeroizing<String>) -> Result<Zeroizing<String>, String> {
     if *password != *read_password("Repeat password: ")? {
         return Err("the two passwords do not match".to_string());
     }
@@ -512,7 +532,7 @@ fn run_init(vault_path: &Path, args: &InitArgs) -> Result<(), String> {
         return Err(vault::VaultError::AlreadyExists(vault_path.to_path_buf()).into());
     }
 
-    let password = read_new_password("New master password", MIN_MASTER_PASSWORD_CHARS)?;
+    let password = read_new_master_password()?;
 
     // The Argon2id parameters are measured by the running program, so a vault used for real must
     // be created by the cm.exe from the release build.
@@ -910,7 +930,7 @@ fn run_passwd(vault_path: &Path) -> Result<(), String> {
     ensure_vault_exists(vault_path)?;
     let _lock = InstanceLock::acquire(vault_path)?;
     let (mut vault, old_password) = open_vault(vault_path, "Old master password: ")?;
-    let new_password = read_new_password("New master password", MIN_MASTER_PASSWORD_CHARS)?;
+    let new_password = read_new_master_password()?;
     if *new_password == *old_password {
         return Err("the new master password is the same as the old one".to_string());
     }
@@ -925,6 +945,26 @@ fn run_passwd(vault_path: &Path) -> Result<(), String> {
     println!("  {}", describe_params(&vault.params));
     println!("Master password changed. The .bak file was updated too, so it can no longer be opened with the old password.");
     println!("Old copies of the vault that you saved elsewhere still use the old password.");
+    offer_to_delete_old_copies(vault_path)
+}
+
+/// Lists the old copies beside the vault and deletes them if the user says so.
+fn offer_to_delete_old_copies(vault_path: &Path) -> Result<(), String> {
+    let copies = vault::old_copies(vault_path)?;
+    if copies.is_empty() {
+        return Ok(());
+    }
+    println!("These copies beside the vault still open with an old master password:");
+    for copy in &copies {
+        println!("  {}", copy.display());
+    }
+    println!("Deleting cannot be undone; a copy may hold entries you have removed since.");
+    if confirm("Delete these copies?")? {
+        let deleted = vault::delete_old_copies(vault_path)?;
+        println!("Deleted: {deleted}.");
+    } else {
+        println!("The copies were kept.");
+    }
     Ok(())
 }
 

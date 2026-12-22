@@ -97,8 +97,8 @@ Ukuran adalah perkiraan baris efektif.
 | K2 | Jendela profil bersih menjadi bawaan, dan folder profil tidak tertinggal | T3, A4 | 90 | Selesai di CP26 |
 | K3 | `spellcheck="false"` pada kolom isian | T5 | 15 | Selesai di CP26 |
 | K4 | Actions dipatok ke hash commit, ditambah Dependabot | T11 | 30 | Selesai di CP26 |
-| K5 | Penilaian master password: tolak pola lemah, tawarkan frasa kata acak | T2, A1 | 250 + daftar kata | Ambil |
-| K6 | Setelah ganti password, tampilkan salinan lama dan tawarkan menghapusnya | T7 | 90 | Boleh |
+| K5 | Penilaian master password: tolak pola lemah, tawarkan frasa kata acak | T2, A1 | 250 + daftar kata | Selesai di CP27 |
+| K6 | Setelah ganti password, tampilkan salinan lama dan tawarkan menghapusnya | T7 | 90 | Selesai di CP27 |
 | K7 | Berkas kunci terpisah (mirip Secret Key) | A1 | 500+, format v5 | Tunda |
 | K8 | Kunci saat Windows dikunci | T10 | butuh `unsafe` atau dependensi | Tunda |
 
@@ -115,6 +115,10 @@ proyek pribadi yang belum diperiksa ahli.
 Pembaruan CP26 (3.6.0): T1, T3, T5, dan T11 ditangani oleh K1 sampai K4. Penilaian A4 di atas
 menggambarkan 3.5.0; sejak 3.6.0 jendela memakai profil bersih secara bawaan (kecuali Brave dan
 Edge tidak ada). T5 belum diuji di Brave dan Edge sungguhan.
+
+Pembaruan CP27 (3.7.0): K5 menangani T2 sebagian, karena aturan hanya menolak pola yang jelas;
+nama atau kalimat terkenal masih bisa lolos, jadi frasa acak tetap cara yang disarankan. K6
+menangani T7 untuk salinan di samping vault; salinan di tempat lain dan cadangan `.cmb` tidak.
 
 ## 7. Yang bisa kamu lakukan sekarang, tanpa menunggu CP
 
