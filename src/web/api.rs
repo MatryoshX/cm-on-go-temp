@@ -29,9 +29,6 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
-/// The unlock time a new vault is calibrated for (the same default as `cm init`).
-const UNLOCK_TARGET: Duration = Duration::from_millis(1000);
-
 /// The answer to one API call. `quit` means the server must stop after answering.
 pub struct Reply {
     pub status: u16,
@@ -245,7 +242,7 @@ impl Session {
             unlocked: None,
             clipboard,
             idle,
-            unlock_target: UNLOCK_TARGET,
+            unlock_target: vault::UNLOCK_TARGET,
         }
     }
 
@@ -440,7 +437,8 @@ impl Session {
             ));
         }
         vault::open_throttled(&self.path, &current)?;
-        match vault::change_password(&self.path, &new, vault) {
+        let measured = vault::calibrate(self.unlock_target)?;
+        match vault::change_password(&self.path, &new, measured, vault) {
             Ok(legacy_copy) => report_upgrade(legacy_copy),
             Err(e) => {
                 self.lock();

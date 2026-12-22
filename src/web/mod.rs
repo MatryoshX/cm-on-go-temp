@@ -221,13 +221,13 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
     } else {
         None
     };
-    if window.is_some() {
+    if let Some(window) = &window {
         println!("Window opened.");
+        if options.clean_profile && !window.is_clean() {
+            println!("No Brave or Edge was found: the page opened in your default browser, with its extensions.");
+        }
     } else {
         println!("Open this address in a browser:\n  {}", guard.start_url());
-        if options.clean_profile {
-            println!("No Brave or Edge was found, so a clean profile is not possible.");
-        }
     }
     println!("Stop it with the \"Lock and quit\" button on the page (or Ctrl+C).");
     println!(

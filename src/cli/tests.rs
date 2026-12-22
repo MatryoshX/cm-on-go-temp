@@ -67,6 +67,8 @@ fn ui_window_options() {
     assert!(args.clean_profile && !args.no_open);
     // A clean profile only exists for an opened window.
     assert!(parse(&["ui", "--clean-profile", "--no-open"]).is_err());
+    assert!(parse(&["ui", "--browser-profile"]).is_ok());
+    assert!(parse(&["ui", "--browser-profile", "--clean-profile"]).is_err());
     assert!(parse(&["ui", "--no-open"]).is_ok());
 }
 

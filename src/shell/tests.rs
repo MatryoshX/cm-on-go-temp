@@ -60,13 +60,33 @@ fn the_profile_folder_is_removed_when_the_window_is_dropped() {
 
     drop(Window {
         profile: Some(dir.clone()),
+        _lock: None,
     });
     assert!(!dir.exists());
 }
 
 #[test]
 fn a_window_without_a_profile_removes_nothing() {
-    drop(Window { profile: None });
+    drop(Window {
+        profile: None,
+        _lock: None,
+    });
+}
+
+#[test]
+fn leftover_profiles_are_swept_but_those_in_use_stay() {
+    let temp = scratch_dir("shell-sweep");
+    let [stale, used, other] = ["cm-profile-1", "cm-profile-2", "something-else"].map(|name| {
+        let dir = temp.join(name);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    });
+    let _lock = InstanceLock::acquire(&used).unwrap();
+
+    sweep_profiles(&temp);
+
+    assert!(!stale.exists());
+    assert!(used.exists() && other.exists());
 }
 
 #[cfg(not(windows))]

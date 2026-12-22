@@ -93,10 +93,10 @@ Ukuran adalah perkiraan baris efektif.
 
 | Kode | Perbaikan | Menjawab | Ukuran | Saran |
 |---|---|---|---|---|
-| K1 | `passwd` mengukur ulang Argon2id | T1 | 60 | Ambil |
-| K2 | Jendela profil bersih menjadi bawaan, dan folder profil tidak tertinggal | T3, A4 | 90 | Ambil |
-| K3 | `spellcheck="false"` pada kolom isian | T5 | 15 | Ambil |
-| K4 | Actions dipatok ke hash commit, ditambah Dependabot | T11 | 30 | Ambil |
+| K1 | `passwd` mengukur ulang Argon2id | T1 | 60 | Selesai di CP26 |
+| K2 | Jendela profil bersih menjadi bawaan, dan folder profil tidak tertinggal | T3, A4 | 90 | Selesai di CP26 |
+| K3 | `spellcheck="false"` pada kolom isian | T5 | 15 | Selesai di CP26 |
+| K4 | Actions dipatok ke hash commit, ditambah Dependabot | T11 | 30 | Selesai di CP26 |
 | K5 | Penilaian master password: tolak pola lemah, tawarkan frasa kata acak | T2, A1 | 250 + daftar kata | Ambil |
 | K6 | Setelah ganti password, tampilkan salinan lama dan tawarkan menghapusnya | T7 | 90 | Boleh |
 | K7 | Berkas kunci terpisah (mirip Secret Key) | A1 | 500+, format v5 | Tunda |
@@ -112,9 +112,13 @@ Usulan pengelompokan: **CP26** = K1, K2, K3, K4 (sekitar 200); **CP27** = K5, K6
 Audit pihak luar tidak masuk daftar karena bukan pekerjaan kode. Sampai ada, anggap `cm` sebagai
 proyek pribadi yang belum diperiksa ahli.
 
+Pembaruan CP26 (3.6.0): T1, T3, T5, dan T11 ditangani oleh K1 sampai K4. Penilaian A4 di atas
+menggambarkan 3.5.0; sejak 3.6.0 jendela memakai profil bersih secara bawaan (kecuali Brave dan
+Edge tidak ada). T5 belum diuji di Brave dan Edge sungguhan.
+
 ## 7. Yang bisa kamu lakukan sekarang, tanpa menunggu CP
 
 1. Pakai 5 atau 6 kata acak sebagai master password, yang tidak dipakai di tempat lain.
-2. Jalankan `.\cm.exe ui --clean-profile`.
+2. Dengan 3.6.0 ke atas profil bersih sudah bawaan; pada 3.5.0, jalankan `.\cm.exe ui --clean-profile`.
 3. Catat SHA-256 `cm.exe` di luar flashdisk, dan periksa bila flashdisk pernah lepas dari tanganmu.
 4. Aktifkan 2FA di akun GitHub dan di akun penting yang passwordnya ada di vault.

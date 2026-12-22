@@ -130,7 +130,7 @@ fn bak_and_old_copies_after_changing_the_master_password() {
     fs::copy(&path, &old_copy).unwrap();
 
     let mut opened = vault::open(&path, MASTER).unwrap();
-    vault::change_password(&path, NEW, &mut opened).unwrap();
+    vault::change_password(&path, NEW, opened.params, &mut opened).unwrap();
 
     // `.bak` uses the new password too; a copy made before `passwd` keeps the old one.
     let bak = scratch.path("vault.cmv.bak");

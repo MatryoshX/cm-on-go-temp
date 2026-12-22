@@ -92,7 +92,7 @@ Di aplikasi: **Install to a drive** di sidebar, ketik huruf drive tujuan (misaln
 | Password baru yang mudah diketik | `.\cm.exe gen --length 16 --group 4 --no-ambiguous` |
 | Password dengan kanji dan kana | `.\cm.exe gen --length 12 --no-lower --no-upper --no-digits --no-symbols --kanji` |
 | Aplikasi dari terminal | `.\cm.exe ui` |
-| Aplikasi dengan profil browser kosong | `.\cm.exe ui --clean-profile` |
+| Aplikasi dengan profil browser harianmu (dengan ekstensi) | `.\cm.exe ui --browser-profile` |
 | Ganti master password | `.\cm.exe passwd` |
 
 Isian **layanan** bersifat opsional. Entri yang layanannya sama (huruf besar/kecil diabaikan) muncul
@@ -170,13 +170,13 @@ tetap bisa dipakai.
 - **Master password yang lemah.** Orang yang memegang salinan file vault bisa menebaknya tanpa
   batas di komputernya sendiri; hanya Argon2id dan master password yang kuat yang menghalangi.
 - **Jendela aplikasi adalah jendela browser.** Data halaman ada di proses browser, dan string
-  JavaScript di sana tidak bisa ditimpa nol. Ekstensi browsermu (misalnya pengelola password
-  atau ekstensi yang membaca isi halaman) bisa ikut berjalan di jendela itu, karena jendela
-  memakai profil browsermu. Untuk jendela tanpa ekstensi, jalankan `.\cm.exe ui --clean-profile`
-  (profil sementara yang kosong; butuh Brave atau Edge). Profil itu dihapus bila jendela ditutup
-  dengan tombol X. Tombol "Lock and quit" menghentikan program selagi jendela masih terbuka, jadi
-  folder `cm-profile-*` di `%TEMP%` tertinggal; folder itu tidak berisi rahasia dan aman dihapus
-  setelah jendelanya ditutup. Brave bisa menampilkan sekali pemberitahuan analitiknya di profil
+  JavaScript di sana tidak bisa ditimpa nol. Karena itu jendela memakai profil browser
+  sementara yang kosong (tanpa ekstensimu); itu bawaannya sejak 3.6.0. Profil itu dihapus bila
+  jendela ditutup dengan tombol X. Tombol "Lock and quit" menghentikan program selagi jendela
+  masih terbuka, jadi folder `cm-profile-*` di `%TEMP%` tertinggal; folder itu tidak berisi
+  rahasia, dan dihapus otomatis saat jendela berikutnya dibuka. Bila Brave dan Edge tidak ada,
+  halaman terbuka sebagai tab di browser bawaan, dengan ekstensinya, dan program mencetak
+  peringatan. Untuk sengaja memakai profil harianmu: `.\cm.exe ui --browser-profile`. Brave bisa menampilkan sekali pemberitahuan analitiknya di profil
   baru ini; itu dari Brave, bukan dari `cm` (klik "Got it" atau "Disable").
 - **Browser yang dimatikan paksa.** Menutup jendela dengan X memberi tahu program, yang berhenti
   sekitar 5 detik kemudian. Bila browser dimatikan paksa (End task di Task Manager) atau mogok,
@@ -205,6 +205,8 @@ tetap bisa dipakai.
 - **Salinan lama tetap memakai password lamanya.** Setelah `cm passwd`, hanya `vault.cmv` dan
   `vault.cmv.bak` yang memakai password baru; salinan yang kamu simpan di tempat lain sebelumnya
   tetap terbuka dengan password lama.
+- **`cm passwd` mengukur ulang komputer.** Parameter Argon2id diukur lagi di komputer yang dipakai
+  (beberapa detik), dan tidak pernah dibuat lebih lemah dari yang sudah ada.
 - **Huruf beraksen dan Unicode.** `cm` tidak menormalkan teks. "é" yang diketik sebagai satu
   karakter dan "e" + aksen terpisah tampak sama tetapi dianggap master password yang berbeda.
   Bila master passwordmu memuat karakter seperti itu dan suatu saat gagal dibuka di komputer atau

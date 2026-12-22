@@ -176,7 +176,7 @@ fn changing_the_password_kills_the_old_one_in_vault_and_bak() {
     let mut vault = open(&path, PASSWORD).unwrap();
     vault.data.entries.push(sample_entry());
     save(&path, &vault).unwrap(); // now .bak exists and uses the old password
-    change_password(&path, NEW, &mut vault).unwrap();
+    change_password(&path, NEW, vault.params, &mut vault).unwrap();
 
     for file in [&path, &bak] {
         assert!(open(file, PASSWORD).is_err());
@@ -200,7 +200,7 @@ fn changing_the_password_makes_a_new_data_key() {
     create(&path, PASSWORD, FAST).unwrap();
     std::fs::copy(&path, &old_copy).unwrap();
     let mut vault = open(&path, PASSWORD).unwrap();
-    change_password(&path, NEW, &mut vault).unwrap();
+    change_password(&path, NEW, vault.params, &mut vault).unwrap();
 
     // Someone with the old copy and the old password knows the old data key, which must be
     // useless against the new file.
@@ -234,5 +234,40 @@ fn repeated_wrong_passwords_trigger_a_delay_and_success_resets_it() {
         Err(VaultError::TooManyAttempts(_))
     ));
     assert!(check_delay(&path).is_err());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_password_change_strengthens_but_never_weakens_the_parameters() {
+    let base = KdfParams {
+        memory_kib: 64,
+        iterations: 3,
+        parallelism: 1,
+    };
+    let with = |iterations| KdfParams { iterations, ..base };
+    assert_eq!(with(5).at_least(base).iterations, 5);
+    assert_eq!(with(2).at_least(base).iterations, 3);
+}
+
+#[test]
+fn changing_the_password_stores_the_stronger_measured_parameters() {
+    const NEW: &str = "new-password-9876";
+    let dir = scratch_dir("vault-passwd-params");
+    let path = dir.join("vault.cmv");
+    create(&path, PASSWORD, FAST).unwrap();
+    let mut vault = open(&path, PASSWORD).unwrap();
+    let stronger = KdfParams {
+        iterations: FAST.iterations + 1,
+        ..FAST
+    };
+
+    change_password(&path, NEW, stronger, &mut vault).unwrap();
+    assert_eq!(vault.params, stronger);
+    assert_eq!(open(&path, NEW).unwrap().params, stronger);
+
+    // A slower computer measures less, and the vault keeps what it had.
+    change_password(&path, PASSWORD, FAST, &mut vault).unwrap();
+    assert_eq!(open(&path, PASSWORD).unwrap().params, stronger);
+
     std::fs::remove_dir_all(&dir).unwrap();
 }

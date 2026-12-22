@@ -62,7 +62,7 @@ const MAX_PARALLELISM: u32 = 8;
 
 /// Argon2id parameters. Stored in the header so the vault can still be opened even if the
 /// program's defaults change.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KdfParams {
     pub memory_kib: u32,
     pub iterations: u32,
@@ -70,6 +70,15 @@ pub struct KdfParams {
 }
 
 impl KdfParams {
+    /// These parameters, but with memory and iterations never below those of `floor`.
+    pub fn at_least(self, floor: Self) -> Self {
+        Self {
+            memory_kib: self.memory_kib.max(floor.memory_kib),
+            iterations: self.iterations.max(floor.iterations),
+            ..self
+        }
+    }
+
     pub fn validate(&self) -> Result<(), VaultError> {
         let ok = (1..=MAX_ITERATIONS).contains(&self.iterations)
             && (1..=MAX_PARALLELISM).contains(&self.parallelism)

@@ -1,0 +1,11 @@
+# CP26: proposes updates for the GitHub Actions pinned by commit hash in .github/workflows.
+# Only Actions: Cargo.lock changes stay a decision of the owner (and `cargo audit` watches it).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # A release younger than two weeks is not proposed yet.
+    cooldown:
+      default-days: 14

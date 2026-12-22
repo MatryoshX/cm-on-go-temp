@@ -5,8 +5,8 @@
 //
 // The window is a browser in "app mode" (`--app=URL`): no tabs and no address bar. Brave is tried
 // first, then Edge (part of Windows 11, so a computer without Brave still gets a window). If
-// neither is found, the address opens as a tab in the default browser, unless a clean profile was
-// asked for (that needs an app-mode browser).
+// neither is found, the address opens as a tab in the default browser (a clean profile needs one of
+// the two).
 
 use std::ffi::OsString;
 use std::fs;
@@ -15,12 +15,25 @@ use std::process::Command;
 use std::thread;
 use std::time::Duration;
 
+use crate::instance_lock::InstanceLock;
+
+const PROFILE_PREFIX: &str = "cm-profile-";
+
 const EDGE: &str = r"Microsoft\Edge\Application\msedge.exe";
 const BRAVE: &str = r"BraveSoftware\Brave-Browser\Application\brave.exe";
 
 /// An opened window. With a clean profile, its temporary folder is deleted when this is dropped.
 pub struct Window {
     profile: Option<PathBuf>,
+    /// Tells a later cm that the profile folder is still in use.
+    _lock: Option<InstanceLock>,
+}
+
+impl Window {
+    /// Whether the window has its own empty profile.
+    pub fn is_clean(&self) -> bool {
+        self.profile.is_some()
+    }
 }
 
 impl Drop for Window {
@@ -38,22 +51,35 @@ pub fn open(url: &str, clean_profile: bool) -> Option<Window> {
     if !cfg!(windows) {
         return None;
     }
-    let profile = clean_profile.then(profile_dir);
+    let temp = std::env::temp_dir();
+    sweep_profiles(&temp);
+    let profile =
+        clean_profile.then(|| temp.join(format!("{PROFILE_PREFIX}{}", std::process::id())));
+    let lock = match &profile {
+        Some(dir) => Some(InstanceLock::acquire(dir).ok()?),
+        None => None,
+    };
     let args = app_args(url, profile.as_deref());
     let launched = installed_browsers()
         .into_iter()
         .any(|exe| Command::new(exe).args(&args).spawn().is_ok());
     if launched {
-        return Some(Window { profile });
+        return Some(Window {
+            profile,
+            _lock: lock,
+        });
     }
-    // `rundll32` takes the address as an argument (not through a shell), so it has no command
-    // injection risk.
-    let tab_opened = !clean_profile
-        && Command::new("rundll32")
-            .args(["url.dll,FileProtocolHandler", url])
-            .spawn()
-            .is_ok();
-    tab_opened.then_some(Window { profile: None })
+    // A tab even if a clean profile was wanted: after a double-click there is no terminal to
+    // show the address in. `rundll32` takes the address as an argument (not through a shell), so
+    // it has no command injection risk.
+    Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", url])
+        .spawn()
+        .ok()
+        .map(|_| Window {
+            profile: None,
+            _lock: None,
+        })
 }
 
 /// Starts cm again with `args`, without a console window and independent of this process, so
@@ -129,12 +155,29 @@ fn app_args(url: &str, profile: Option<&Path>) -> Vec<OsString> {
     args
 }
 
-fn profile_dir() -> PathBuf {
-    std::env::temp_dir().join(format!("cm-profile-{}", std::process::id()))
+/// Removes profile folders left behind by an earlier cm: one that was killed, or stopped while
+/// its window was still open. A folder whose lock is held belongs to a running cm and stays.
+fn sweep_profiles(temp: &Path) {
+    let Ok(items) = fs::read_dir(temp) else {
+        return;
+    };
+    for item in items.flatten() {
+        let is_profile = item
+            .file_name()
+            .to_str()
+            .is_some_and(|name| name.starts_with(PROFILE_PREFIX))
+            && item.file_type().is_ok_and(|kind| kind.is_dir());
+        if !is_profile {
+            continue;
+        }
+        if let Ok(_lock) = InstanceLock::acquire(&item.path()) {
+            let _ = fs::remove_dir_all(item.path());
+        }
+    }
 }
 
 /// The browser may still be shutting down, so the removal is retried briefly. A folder that
-/// stays behind holds no secret and is safe to delete by hand.
+/// stays behind is removed by `sweep_profiles` the next time a window is opened.
 fn remove_profile(dir: &Path) {
     for _ in 0..5 {
         if fs::remove_dir_all(dir).is_ok() || !dir.exists() {

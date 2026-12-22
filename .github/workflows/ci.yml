@@ -1,5 +1,7 @@
 # CP14: runs scripts/check.ps1, the same command as on the owner's computer, on a clean Windows
 # machine. No secrets are used and the token can only read the repository.
+# CP26: actions are pinned to a commit hash (the comment names the tag it came from);
+# .github/dependabot.yml proposes updates.
 name: CI
 
 on:
@@ -15,11 +17,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       # Installs what rust-toolchain.toml names (newer rustup no longer does it by itself).
       - name: Install the pinned Rust toolchain
         run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Check
         shell: pwsh
         run: ./scripts/check.ps1

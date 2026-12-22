@@ -178,12 +178,13 @@ Aplikasi tanpa terminal. Di Windows, klik dua kali `cm.exe` (atau jalankan tanpa
 
 ```powershell
 .\cm.exe                            # membuka aplikasi: jendela tanpa tab, tanpa jendela hitam yang tertinggal
-.\cm.exe ui --clean-profile         # jendela dengan profil browser sementara yang kosong (tanpa ekstensimu)
+.\cm.exe ui --browser-profile       # jendela dengan profil browser harianmu (termasuk ekstensinya)
 .\cm.exe --help                     # daftar perintah (bantuan tidak lagi tampil bila tanpa argumen)
 ```
 
 - Jendela adalah browser dalam mode aplikasi (`--app=`): Brave dulu, lalu Edge; bila keduanya tidak
-  ada, halaman terbuka sebagai tab di browser bawaan (kecuali `--clean-profile`, yang butuh salah satunya).
+  ada, halaman terbuka sebagai tab di browser bawaan (dengan ekstensinya; program mencetak peringatan).
+  Jendela memakai profil sementara yang kosong, tanpa ekstensimu (`--browser-profile` untuk profil harian).
 - Bila vault belum ada, halaman menawarkan membuatnya (master password dua kali; komputer diukur dulu
   untuk parameter Argon2id, beberapa detik). `cm ui` tidak lagi menolak vault yang belum ada.
 - Saat jendela ditutup (tombol X), halaman memberi tahu server (`/api/closed`, tidak menunda auto-lock).

@@ -651,3 +651,11 @@ fn detail_buttons_sit_in_the_head_and_beside_the_value_they_act_on() {
     }
     assert!(css.contains("#d-pw-label, #d-pin-label, #d-key-label { align-self: center; }"));
 }
+
+#[test]
+fn the_browser_never_spell_checks_what_is_typed() {
+    // An online spell checker would send the text of a field to its server.
+    let page = include_str!("assets/index.html");
+    assert!(page.contains(r#"<html lang="en" spellcheck="false">"#));
+    assert!(!page.contains(r#"spellcheck="true""#));
+}

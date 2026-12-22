@@ -38,6 +38,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 use zeroize::Zeroizing;
 
 /// Minimum length of a new master password (used by the CLI and the web UI).
@@ -174,6 +175,9 @@ impl Vault {
     }
 }
 
+/// The unlock time the Argon2id parameters are calibrated for.
+pub const UNLOCK_TARGET: Duration = Duration::from_millis(1000);
+
 /// Creates a new vault file. Never overwrites an existing vault.
 /// `cm init` already checks first (so it does not ask for a password in vain); the check here is
 /// the last safeguard.
@@ -216,15 +220,19 @@ pub fn save(path: &Path, vault: &Vault) -> Result<Option<PathBuf>, VaultError> {
 
 /// Saves the vault with a new master password. A new data key is made too: otherwise someone
 /// with an old copy of the file and the old password could unwrap the data key and read the new
-/// file. `.bak` is rewritten because `write_atomic` copies the old version there, and that old
+/// file. The new Argon2id parameters are `measured` on this computer, but never weaker than the
+/// current ones, so a slower computer cannot weaken the vault. `.bak` is rewritten because `write_atomic` copies the old version there, and that old
 /// version can still be opened with the old password.
 pub fn change_password(
     path: &Path,
     new_password: &str,
+    measured: KdfParams,
     vault: &mut Vault,
 ) -> Result<Option<PathBuf>, VaultError> {
-    let protection = Protection::from_password(new_password, &vault.params)?;
-    let legacy_copy = replace(path, &vault.data, &vault.params, &protection)?;
+    let params = measured.at_least(vault.params);
+    let protection = Protection::from_password(new_password, &params)?;
+    let legacy_copy = replace(path, &vault.data, &params, &protection)?;
+    vault.params = params;
     vault.protection = protection;
     storage::refresh_backup(path)?;
     Ok(legacy_copy)

@@ -39,7 +39,7 @@ lalu Enter. Setelah itu:
   .\cm.exe show bank --pin --copy  salin PIN (bila entrinya punya PIN)
   .\cm.exe gen --length 16 --group 4   password mudah diketik di HP
   .\cm.exe ui                   aplikasi dari terminal (sama seperti klik dua kali)
-  .\cm.exe ui --clean-profile   jendela dengan profil browser kosong (tanpa ekstensimu)
+  .\cm.exe ui --browser-profile  jendela dengan profil browsermu (termasuk ekstensi)
   .\cm.exe backup cadangan.cmb  cadangan terenkripsi (master password saat dibuat)
   .\cm.exe restore cadangan.cmb  ganti seluruh vault dengan cadangan (yang lama disimpan)
   .\cm.exe install E:              pasang program ini ke flashdisk lain (vault tidak ikut)
@@ -64,9 +64,10 @@ PENTING
 - Jika flashdisk rusak atau hilang tanpa salinan, data hilang. Salin folder vault\
   (vault.cmv dan vault.cmv.bak) ke tempat aman secara berkala.
 - Program tidak melindungi dari komputer yang terinfeksi keylogger atau malware.
-- Jendela aplikasi adalah jendela browser (Brave atau Edge). Ekstensi browser bisa ikut
-  berjalan di dalamnya; untuk menghindarinya jalankan "cm.exe ui --clean-profile" dari
-  PowerShell. Folder cm-profile-* yang tertinggal di %TEMP% aman dihapus.
+- Jendela aplikasi adalah jendela browser (Brave atau Edge). Jendela memakai profil
+  browser sementara yang kosong, jadi ekstensimu tidak ikut berjalan (kecuali dengan
+  --browser-profile). Folder cm-profile-* yang tertinggal di %TEMP% dihapus saat jendela
+  berikutnya dibuka; aman juga dihapus sendiri.
 - "show --reveal" dan "--qr" membersihkan layar dengan cls, jadi SELURUH isi jendela terminal
   ikut hilang. Ctrl+C membatalkan pembersihan layar dan clipboard; setelah Ctrl+C, bersihkan sendiri.
 - Jangan menutup jendela PowerShell saat "show --copy" menunggu: clipboard baru dibersihkan

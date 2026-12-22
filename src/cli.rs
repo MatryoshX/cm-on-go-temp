@@ -167,9 +167,12 @@ struct UiArgs {
     /// Do not open a window; the full address is printed in the terminal
     #[arg(long)]
     no_open: bool,
-    /// Open the window with a temporary, empty browser profile (none of your browser's
-    /// extensions or saved data are loaded; the profile is deleted afterwards)
-    #[arg(long, conflicts_with = "no_open")]
+    /// Open the window with your everyday browser profile, including its extensions (by default
+    /// it gets a temporary, empty profile)
+    #[arg(long, conflicts_with_all = ["no_open", "clean_profile"])]
+    browser_profile: bool,
+    /// Accepted for older shortcuts and scripts: a clean profile is now the default
+    #[arg(long, hide = true, conflicts_with = "no_open")]
     clean_profile: bool,
     /// Minutes without activity before the vault is locked and the server stops
     #[arg(long, value_name = "MINUTES", default_value_t = 5, value_parser = clap::value_parser!(u64).range(1..=120))]
@@ -911,11 +914,15 @@ fn run_passwd(vault_path: &Path) -> Result<(), String> {
     if *new_password == *old_password {
         return Err("the new master password is the same as the old one".to_string());
     }
+    eprintln!("Measuring this computer's speed (a few seconds)...");
+    let measured = vault::calibrate(vault::UNLOCK_TARGET)?;
     report_upgrade(vault::change_password(
         vault_path,
         &new_password,
+        measured,
         &mut vault,
     )?);
+    println!("  {}", describe_params(&vault.params));
     println!("Master password changed. The .bak file was updated too, so it can no longer be opened with the old password.");
     println!("Old copies of the vault that you saved elsewhere still use the old password.");
     Ok(())
@@ -926,7 +933,7 @@ fn run_passwd(vault_path: &Path) -> Result<(), String> {
 fn run_ui(vault_path: PathBuf, args: &UiArgs) -> Result<(), String> {
     let options = web::Options {
         open_browser: !args.no_open,
-        clean_profile: args.clean_profile,
+        clean_profile: !args.browser_profile,
         idle: Duration::from_secs(args.idle_minutes * 60),
         clear_after: Duration::from_secs(args.clear_seconds),
     };

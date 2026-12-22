@@ -96,7 +96,7 @@ fn restore_replaces_the_vault_and_keeps_the_old_one() {
     // The vault changes after the backup: a new entry and a new master password.
     let mut changed = open(&path, MASTER).unwrap();
     changed.data.add(entry("email", "other-secret")).unwrap();
-    crate::vault::change_password(&path, NEW_MASTER, &mut changed).unwrap();
+    crate::vault::change_password(&path, NEW_MASTER, changed.params, &mut changed).unwrap();
     let before = std::fs::read(&path).unwrap();
 
     let restored = open_backup(&bytes, MASTER).unwrap();

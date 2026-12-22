@@ -149,7 +149,7 @@ fn changing_the_password_of_a_version_2_vault_leaves_the_old_password_in_v2() {
     let path = fixture_copy(&scratch);
     let mut opened = vault::open(&path, MASTER).unwrap();
 
-    let copy = vault::change_password(&path, NEW, &mut opened).unwrap();
+    let copy = vault::change_password(&path, NEW, opened.params, &mut opened).unwrap();
 
     assert_eq!(copy, Some(scratch.path("vault.cmv.v2")));
     for current in [path, scratch.path("vault.cmv.bak")] {
