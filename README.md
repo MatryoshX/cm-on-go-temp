@@ -6,7 +6,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP27, versi 3.7.0** (penilaian keamanan: `docs/KEAMANAN.md`). Fase berjalan: `docs/ROADMAP-V4.md`.
+**Status saat ini: CP27, versi 3.7.0** (penilaian keamanan: `docs/KEAMANAN.md`). Fase berjalan: `docs/ROADMAP-V5.md`.
 Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 4, kunci rahasia, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
 Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md`, `docs/ROADMAP-V2.md`, dan `docs/ROADMAP-V3.md`.
 
@@ -32,6 +32,8 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `docs/ROADMAP.md` | Roadmap lengkap CP0-CP7, keputusan terkunci, aturan keamanan dan aturan kerja |
 | `docs/ROADMAP-V2.md` | Roadmap lanjutan setelah v1.0.0 (CP7.1, CP7.2, CP8 dan seterusnya), pelacak status baru |
 | `docs/ROADMAP-V3.md` | Roadmap fase setelah v2.0.0 (CP14-CP19: CI, tampilan baru, kunci rahasia, ikon), pelacak status baru |
+| `docs/ROADMAP-V4.md` | Roadmap CP20-CP27: tampilan lanjutan, bidang email, keamanan |
+| `docs/ROADMAP-V5.md` | Roadmap CP28-CP38: GUI native, tampilan baru, pemasangan di awal, rilis |
 | `docs/SETUP-WINDOWS.md` | Cara memasang Rust, Git, dan VSCode di Windows 11 |
 | `scripts/common.ps1` | Fungsi bersama skrip verifikasi (hasil [OK]/[GAGAL], permintaan HTTP mentah, server uji); tidak dijalankan sendiri |
 | `scripts/verify-cp0.ps1` | Skrip pengecekan lingkungan dan build |

@@ -1,0 +1,151 @@
+# Roadmap V5: GUI native, tampilan baru, pemasangan di awal, dan rilis
+
+Aturan di ROADMAP sampai ROADMAP-V4 tetap berlaku. Angka dalam kurung = nomor permintaan pemilik
+(2026-12-24). Acuan cara kerja: `CODING-AND-GIT-GUIDELINES.md` 1.2 di repo
+`MatryoshX/mtrshx-project-guidelines`, tingkat **Ketat**.
+
+## 1. Keputusan pemilik (2026-12-24)
+
+1. Aplikasi **native penuh**: tidak membuka browser dan tidak memakai mesin web (WebView2 juga
+   tidak). Halaman HTML dan server lokal akhirnya dihapus. CLI tetap ada.
+2. Palet **Glacier**.
+3. Opsi generator bergaya Bitwarden (kotak centang berlabel), tersusun vertikal tetapi ringkas.
+4. Tombol − dan + pada Length diganti spin box seperti di Bitwarden: kotak angka dengan dua panah
+   kecil (atas dan bawah) di sisi kanan. Bukan slider.
+5. Jumlah kanji pada password bisa diatur, dan bawaannya seimbang dengan jenis karakter lain.
+
+Akibatnya seluruh tampilan ditulis ulang. Semua permintaan tampilan dikerjakan langsung di GUI
+native; halaman web tidak dipoles lagi (hanya perbaikan bila ada kerusakan).
+
+## 2. Daftar checkpoint
+
+Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
+
+| CP | Versi | Isi | Ukuran | Selesai bila | Status |
+|---|---|---|---|---|---|
+| CP28 | - | Uji coba toolkit (15), dokumen saja | - | `docs/NATIVE.md` memuat hasil ukur (bagian 3) dan toolkit dipilih pemilik | Direncanakan |
+| CP29 | 3.8.0 | Logika aplikasi dipisah dari HTTP, tanpa perubahan tampilan (15) | 400 | halaman web berperilaku sama; lapisan baru dites tanpa HTTP | Direncanakan |
+| CP30 | 3.9.0 | Kerangka jendela native: tema Glacier (14), font, buka/buat/restore, Install di layar awal (13) | 500 | `cm gui` jalan tanpa browser; Install bekerja sebelum vault ada; kunci otomatis bekerja | Direncanakan |
+| CP31 | 3.10.0 | Sidebar (1, 2) dan daftar entri (4-8) | 500 | panah di logo; satu tombol tema; tabel hanya Name; pencarian username dan email tetap bekerja | Direncanakan |
+| CP32 | 3.11.0 | Rincian mengambang (9, 10): lihat, salin, QR, hapus | 450 | `Esc` dan klik latar menutup; rahasia tersembunyi lagi; clipboard tetap dibersihkan | Direncanakan |
+| CP33 | 3.12.0 | Form Add/Edit dan pemilih ikon | 500 | semua bidang vault v4 bisa diisi dan diubah; tidak ada data hilang saat disimpan | Direncanakan |
+| CP34 | 3.13.0 | Generator (11, 12, dan keputusan 3-5) | 450 | teks opsi tidak bergeser; Length 4-256 bisa diketik dan diubah dengan panah; jumlah kanji sesuai pilihan (dites); perkiraan bit memperhitungkannya | Direncanakan |
+| CP35 | 3.14.0 | Ganti password, backup/restore, Install, About (3), pintasan keyboard | 450 | semua fitur halaman web ada di GUI (daftar periksa di `APPLY.md`) | Direncanakan |
+| CP36 | 4.0.0 | Peralihan: klik dua kali membuka GUI native; halaman web, server, dan opsi browser dihapus | 300 | tidak ada port dibuka; `tiny_http` hilang dari `Cargo.lock`; CLI tetap bekerja | Direncanakan |
+| CP37 | 4.1.0 | Pengamanan aplikasi native dan dokumen keamanan (15) | 300 | `docs/KEAMANAN.md` diperbarui; tiap pengamanan punya tes atau langkah manual | Direncanakan |
+| CP38 | 4.2.0 | Workflow rilis (16) | 200 | tag `v4.2.0` menghasilkan rilis draf; berkas unduhan jalan di Windows 11 | Direncanakan |
+
+Sampai CP36, klik dua kali tetap membuka tampilan web yang lama, jadi aplikasi selalu bisa dipakai.
+GUI baru dicoba lewat `.\cm.exe gui`, dengan vault uji.
+
+## 3. Toolkit (diputuskan di CP28)
+
+| | `egui` (eframe) | Slint |
+|---|---|---|
+| Cara menulis tampilan | kode Rust | bahasa deklaratif `.slint`, logika tetap Rust |
+| Lisensi | MIT / Apache 2.0 | GPLv3, berbayar, atau Royalty-free dengan syarat atribusi (`AboutSlint` di About atau lencana) |
+| Perkiraan awal | sederhana; gaya khusus butuh usaha | lebih enak untuk tampilan berdesain; alat build lebih banyak |
+
+Kecenderungan awal: Slint, karena tampilan terpisah dari logika. Ini belum diuji.
+
+CP28 membuat layar buka vault dan daftar entri dengan **keduanya**, tidak di-commit ke `main`, lalu
+mencatat:
+
+- Tampilan di Windows 11 menurut pemilik, termasuk skala layar dan huruf Jepang. Font yang ter-embed
+  berformat WOFF2 dan kemungkinan harus diganti TTF/OTF (ukur selisih ukurannya).
+- Ukuran `cm.exe`, waktu build, jumlah paket baru, `cargo audit`, dan apakah Rust 1.100.1 cukup.
+- Apakah `#![forbid(unsafe_code)]` bisa dipertahankan di kode `cm` (kode hasil Slint perlu dicek;
+  bila bentrok, tampilan dipisah ke crate sendiri dan diputuskan tertulis).
+- Ikon SVG, dropdown, dialog, scrollbar, pembaca layar, tema sistem.
+- Dialog pilih/simpan berkas (kemungkinan butuh dependensi `rfd`).
+- Kolom rahasia: salinan teks apa yang disimpan toolkit. `egui` diketahui menyimpan salinan untuk
+  undo yang tidak ditimpa nol.
+
+Dependensi baru butuh persetujuan pemilik (diminta di akhir CP28).
+
+## 4. Rincian per butir
+
+**(1) Sidebar.** Logo adalah tombol lipat; saat hover atau fokus keyboard berganti panah kiri/kanan.
+
+**(2) Tema.** Satu tombol berikon tema yang dipakai; klik: System, Light, Dark.
+
+**(3) About.** Nama, versi, lisensi program (MIT), font (OFL 1.1), daftar kata EFF (CC BY 3.0 US),
+ikon Simple Icons (CC0; merek dagang tetap milik pemiliknya), dan toolkit. `Help` hanya pintasan.
+
+**(4)-(8) Daftar.** Satu kartu; kepala tabel "Name" di kiri dan "12 entries" di kanan; tombol
+"+ Add". Nama berwarna teks biasa tanpa garis bawah, ikon sedikit lebih besar, seluruh baris bisa
+diklik dan dijangkau keyboard, hover memberi latar lembut dan panah `>` di ujung kanan.
+
+**(9)-(10) Rincian.** Jendela mengambang di tengah; ikon tanpa bingkai, ukuran seragam, area klik
+minimal 32 px. Notifikasi harus tampil di atasnya.
+
+**(11)-(12) Generator.**
+
+```
+Length
+  [ 20                      ▲▼ ]
+Include
+  [x] a-z          [ ] Hiragana
+  [x] A-Z          [ ] Katakana
+  [x] 0-9          [ ] Kanji
+  [x] !@#
+Kanji characters
+  [ 4                       ▲▼ ]
+```
+
+Length adalah spin box (4-256): angka bisa diketik, diubah dengan panah di kanan (tahan untuk
+berulang), tombol panah keyboard, atau roda mouse saat kotaknya terfokus. Kolom "Kanji characters"
+memakai model yang sama. Dua kolom (Latin dan Jepang) membuat panel tetap pendek. Tombol buat ulang
+ada di sebelah hasil. CP28 memeriksa apakah spin box bawaan toolkit bisa mengikuti tema.
+
+**Jumlah kanji.** Sekarang karakter diambil dari satu kumpulan gabungan, dan 2136 dari 2214
+karakter adalah kanji (Latin dan kanji dicentang), jadi sekitar 96% hasilnya kanji. Rencana: kolom
+"Kanji characters" (tampil bila Kanji dicentang) berisi jumlah kanji yang pasti. Bawaannya Length
+dibagi jumlah jenis yang dicentang (20 dan lima jenis: 4). Bila hanya Kanji dicentang, semuanya
+kanji. CLI mendapat `--kanji-count` dengan bawaan yang sama. Kekuatan turun tetapi tetap besar:
+untuk 20 karakter Latin + kanji, dari sekitar 222 bit menjadi sekitar 157 bit (4 kanji).
+
+**(13) Install di awal.** Tanpa vault di sebelah program, layar awal menawarkan Install, Create, dan
+Restore. Aturan server saat ini (Install butuh vault terbuka) diubah hanya untuk keadaan tanpa
+vault. Menu Install tetap ada untuk membuat flashdisk kedua.
+
+**(15) Keamanan native.** Yang hilang: port lokal, token di baris perintah, profil dan ekstensi
+browser (T4, T6, A3, A4). Yang harus dibuat ulang: kunci otomatis, pembersihan clipboard, kunci
+instans, penyamaran kolom rahasia. CP37: rahasia ditimpa nol sejauh toolkit mengizinkan, kunci saat
+diminimalkan (pilihan), dan blokir tangkapan layar bila bisa tanpa `unsafe` di kode `cm`. Tetap
+tidak dilindungi: komputer yang terinfeksi malware atau keylogger.
+
+**(16) Rilis.** Dipicu tag `v*`: `check.ps1`, cocokkan tag dengan versi, `cargo build --release
+--locked`, uji asap, zip berisi lisensi (termasuk pustaka Rust), `SHA256SUMS.txt`, attestation, lalu
+rilis **draf** yang diterbitkan pemilik. Actions dipatok ke hash commit. `cm.exe` tidak bertanda
+tangan kode.
+
+## 5. Palet Glacier (14)
+
+| Token | Terang | Gelap |
+|---|---|---|
+| bg | `#f4f6fb` | `#0b101a` |
+| surface | `#ffffff` | `#121a29` |
+| text | `#141a26` | `#e6ebf5` |
+| muted | `#4a566b` | `#9fabc2` |
+| line | `#d8deea` | `#222d42` |
+| control | `#66748f` | `#7484a3` |
+| accent | `#2f55d4` | `#8aa8ff` |
+| on-accent | `#ffffff` | `#08122b` |
+
+Teks, muted, dan aksen minimal 4,5:1; `control` minimal 3:1. Tes kontras yang sekarang membaca CSS
+dipindah ke token GUI.
+
+## 6. Di luar cakupan
+
+Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan isi otomatis.
+
+## 7. Catatan perubahan
+
+- 2026-12-24: roadmap disusun dari 16 permintaan pemilik.
+- 2026-12-24, revisi: pemilik memilih native penuh (bukan WebView2), palet Glacier, generator
+  bergaya Bitwarden, dan pengganti tombol − dan +. CP28-CP36 disusun ulang menjadi CP28-CP38.
+  Dokumen saja; versi tetap 3.7.0. Tag `v3.6.0` tidak ada di GitHub.
+- 2026-12-24, tambahan: pemilih Length digulir (bukan slider) dan pengaturan jumlah kanji (CP34).
+- 2026-12-24, tambahan: model Length ditetapkan spin box (contoh dari Bitwarden), bukan deretan angka
+  yang digulir.
