@@ -34,6 +34,7 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `docs/ROADMAP-V3.md` | Roadmap fase setelah v2.0.0 (CP14-CP19: CI, tampilan baru, kunci rahasia, ikon), pelacak status baru |
 | `docs/ROADMAP-V4.md` | Roadmap CP20-CP27: tampilan lanjutan, bidang email, keamanan |
 | `docs/ROADMAP-V5.md` | Roadmap CP28-CP38: GUI native, tampilan baru, pemasangan di awal, rilis |
+| `docs/NATIVE.md` | Uji coba toolkit GUI native: hasil ukur dan pilihan |
 | `docs/SETUP-WINDOWS.md` | Cara memasang Rust, Git, dan VSCode di Windows 11 |
 | `scripts/common.ps1` | Fungsi bersama skrip verifikasi (hasil [OK]/[GAGAL], permintaan HTTP mentah, server uji); tidak dijalankan sendiri |
 | `scripts/verify-cp0.ps1` | Skrip pengecekan lingkungan dan build |

@@ -23,7 +23,7 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 
 | CP | Versi | Isi | Ukuran | Selesai bila | Status |
 |---|---|---|---|---|---|
-| CP28 | - | Uji coba toolkit (15), dokumen saja | - | `docs/NATIVE.md` memuat hasil ukur (bagian 3) dan toolkit dipilih pemilik | Direncanakan |
+| CP28 | - | Uji coba toolkit (15), dokumen saja | - | `docs/NATIVE.md` memuat hasil ukur (bagian 3) dan toolkit dipilih pemilik | Selesai (2026-12-25) |
 | CP29 | 3.8.0 | Logika aplikasi dipisah dari HTTP, tanpa perubahan tampilan (15) | 400 | halaman web berperilaku sama; lapisan baru dites tanpa HTTP | Direncanakan |
 | CP30 | 3.9.0 | Kerangka jendela native: tema Glacier (14), font, buka/buat/restore, Install di layar awal (13) | 500 | `cm gui` jalan tanpa browser; Install bekerja sebelum vault ada; kunci otomatis bekerja | Direncanakan |
 | CP31 | 3.10.0 | Sidebar (1, 2) dan daftar entri (4-8) | 500 | panah di logo; satu tombol tema; tabel hanya Name; pencarian username dan email tetap bekerja | Direncanakan |
@@ -149,3 +149,7 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
 - 2026-12-24, tambahan: pemilih Length digulir (bukan slider) dan pengaturan jumlah kanji (CP34).
 - 2026-12-24, tambahan: model Length ditetapkan spin box (contoh dari Bitwarden), bukan deretan angka
   yang digulir.
+- 2026-12-25, CP28 (dokumen saja, versi tetap 3.7.0): prototipe `egui` dan Slint dibuat di luar `main`;
+  hasil ukur di `docs/NATIVE.md`.
+- 2026-12-25, verifikasi CP28: V1-V8 sesuai di Windows 11 (skala 100%). Toolkit dipilih pemilik: `egui`;
+  dependensi `eframe`, `egui`, `egui_extras`, `rfd` disetujui untuk CP30.
