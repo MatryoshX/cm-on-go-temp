@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+mod app;
 mod base64;
 mod cli;
 mod clipboard;

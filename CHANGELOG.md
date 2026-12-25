@@ -4,6 +4,9 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 3.8.0 - CP29 - 2026-12-25
+- Persiapan GUI native: logika aplikasi dipindah dari API web ke lapisan `src/app/` dengan pemanggilan bertipe; halaman web hanya menerjemahkan JSON. Tampilan, perilaku, dan format vault tidak berubah.
+
 ## 3.7.0 - CP27 - 2026-12-22
 - Master password baru yang mudah ditebak ditolak (buat vault dan ganti password); tombol "Suggest a passphrase" dan `cm passphrase` memberi 5 kata acak. Vault lama tidak terpengaruh.
 - Setelah ganti password, salinan `.vN` dan `before-restore-*` di samping vault disebutkan dan bisa dihapus.

@@ -1,6 +1,11 @@
 use super::*;
 use crate::clipboard::test_support::Fake;
+use crate::clipboard::Clipboard;
+use crate::qr;
+use crate::vault;
 use crate::vault::test_support::{scratch_dir, FAST};
+use std::path::PathBuf;
+use std::time::Duration;
 
 const MASTER: &str = "test-master-12345";
 /// A password the strength check accepts, for creating a vault and for a new master password.
@@ -17,7 +22,7 @@ fn new_session(path: PathBuf) -> (Session, Fake) {
 }
 
 fn call(session: &mut Session, endpoint: &str, body: Value) -> Reply {
-    session.handle(endpoint, body.to_string().as_bytes())
+    handle(session, endpoint, body.to_string().as_bytes())
 }
 
 /// A locked session on an empty test vault; the test folder is returned for cleanup.
@@ -150,7 +155,7 @@ fn malformed_requests_are_rejected_with_a_generic_message() {
         &b"not json"[..],
         br#"{"name":"x","username":5,"password":"leaked-secret"}"#,
     ] {
-        let reply = session.handle("/api/add", body);
+        let reply = handle(&mut session, "/api/add", body);
         assert_eq!(reply.status, 400);
         assert_eq!(reply.body["error"], "invalid request");
     }
@@ -265,6 +270,8 @@ fn copy_through_the_server_and_automatic_clearing() {
     // Locked: nothing may be copied.
     let reply = call(&mut session, "/api/copy", json!({ "text": "x" }));
     assert_eq!((reply.status, board.0.borrow().is_none()), (401, true));
+    // Locked comes first, even for a request that names nothing to copy.
+    assert_eq!(call(&mut session, "/api/copy", json!({})).status, 401);
 
     call(&mut session, "/api/unlock", json!({ "password": MASTER }));
     add(&mut session, "bank", "secret-one");

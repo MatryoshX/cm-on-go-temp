@@ -1,6 +1,6 @@
 [package]
 name = "cm"
-version = "3.7.0"
+version = "3.8.0"
 edition = "2021"
 description = "Portable credential manager: password/PIN generator + encrypted vault"
 license = "MIT"
@@ -25,6 +25,7 @@ publish = false
 # CP7.1, CP7.2, CP8, CP9, CP9.1, CP10, CP11, CP12, CP13.1, CP13.2, CP17: no new dependencies (the fonts of CP10 and the icons of
 # CP11 are files embedded in the program, not libraries).
 # CP27: no new dependencies (the word list is an embedded file, see docs/WORDLIST.md).
+# CP29: no new dependencies.
 [dependencies]
 arboard = { version = "3", default-features = false }
 argon2 = { version = "0.5", default-features = false, features = ["alloc", "zeroize"] }

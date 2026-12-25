@@ -24,7 +24,7 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 | CP | Versi | Isi | Ukuran | Selesai bila | Status |
 |---|---|---|---|---|---|
 | CP28 | - | Uji coba toolkit (15), dokumen saja | - | `docs/NATIVE.md` memuat hasil ukur (bagian 3) dan toolkit dipilih pemilik | Selesai (2026-12-25) |
-| CP29 | 3.8.0 | Logika aplikasi dipisah dari HTTP, tanpa perubahan tampilan (15) | 400 | halaman web berperilaku sama; lapisan baru dites tanpa HTTP | Direncanakan |
+| CP29 | 3.8.0 | Logika aplikasi dipisah dari HTTP, tanpa perubahan tampilan (15) | 400 | halaman web berperilaku sama; lapisan baru dites tanpa HTTP | Menunggu verifikasi |
 | CP30 | 3.9.0 | Kerangka jendela native: tema Glacier (14), font, buka/buat/restore, Install di layar awal (13) | 500 | `cm gui` jalan tanpa browser; Install bekerja sebelum vault ada; kunci otomatis bekerja | Direncanakan |
 | CP31 | 3.10.0 | Sidebar (1, 2) dan daftar entri (4-8) | 500 | panah di logo; satu tombol tema; tabel hanya Name; pencarian username dan email tetap bekerja | Direncanakan |
 | CP32 | 3.11.0 | Rincian mengambang (9, 10): lihat, salin, QR, hapus | 450 | `Esc` dan klik latar menutup; rahasia tersembunyi lagi; clipboard tetap dibersihkan | Direncanakan |
@@ -153,3 +153,13 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   hasil ukur di `docs/NATIVE.md`.
 - 2026-12-25, verifikasi CP28: V1-V8 sesuai di Windows 11 (skala 100%). Toolkit dipilih pemilik: `egui`;
   dependensi `eframe`, `egui`, `egui_extras`, `rfd` disetujui untuk CP30.
+- 2026-12-25, CP29 (3.8.0): (1) `src/app/` berisi `Session` dengan pemanggilan bertipe (buka, entri, salin, ganti
+  password, cadangan, pemulihan, Install, generator); `web/api.rs` hanya menerjemahkan JSON dan kode status.
+  (2) Galat kini berjenis (`ErrorKind`), bukan angka HTTP. (3) Peringatan (clipboard gagal dibersihkan, vault
+  ditingkatkan) dikumpulkan lewat `take_notices` supaya GUI bisa menampilkannya; halaman web tetap mencetaknya
+  di terminal. (4) Penjadwalan kunci otomatis tetap di `web/` dan diputuskan di CP30. Tanpa dependensi, format
+  data, atau profil release baru.
+  Ukuran: sekitar 420 baris efektif di `src/app/` (perkiraan 400); `web/api.rs` turun dari sekitar 556 ke 363.
+  Diuji di sandbox Linux dengan Rust 1.100.1: `cargo fmt --check`, `clippy -D warnings`, seluruh tes, dan
+  54 permintaan ke server versi lama dan baru dengan salinan fixture v3 (balasan sama).
+  BELUM diuji: `check.ps1` dan CI di Windows, clipboard sungguhan, Install ke drive, dan tampilan di Brave.

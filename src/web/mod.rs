@@ -4,7 +4,8 @@
 //   threads, no async), so no shared state is needed.
 // - The page (HTML/CSS/JS) is embedded in cm.exe through `include_str!`; there are no external
 //   sources.
-// - Every API call must pass `Guard` (Host, Origin, token) and is then forwarded to `Session`.
+// - Every API call must pass `Guard` (Host, Origin, token) and is then forwarded to `api`, which calls the application
+//   layer (`app::Session`, CP29).
 // - CP9: the window itself is opened by `shell`. Only one server can use a vault at a time
 //   (`InstanceLock`).
 // - CP9.1: the page tells the server when its window is closing (`/api/closed`); the server
@@ -26,10 +27,10 @@ mod api;
 mod guard;
 mod schedule;
 
+use crate::app::Session;
 use crate::clipboard::Clipboard;
 use crate::instance_lock::InstanceLock;
 use crate::shell;
-use api::Session;
 use guard::{Denied, Guard, TOKEN_HEADER};
 use schedule::Schedule;
 use serde_json::json;
@@ -245,6 +246,7 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
     loop {
         let now = Instant::now();
         session.tick(now);
+        print_notices(&mut session);
         if let Some(reason) = schedule.stop_reason(now) {
             println!("{reason}");
             break;
@@ -257,6 +259,7 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
             .map_err(|e| format!("the server stopped unexpectedly: {e}"))?;
         if let Some(request) = request {
             let outcome = respond(&guard, &mut session, request);
+            print_notices(&mut session);
             let now = Instant::now();
             if outcome.active {
                 schedule.note_activity(now);
@@ -271,7 +274,15 @@ pub fn serve(vault_path: PathBuf, options: &Options) -> Result<(), String> {
         }
     }
     session.lock();
+    print_notices(&mut session);
     Ok(())
+}
+
+/// The server runs in the user's terminal; the page has no place for these warnings.
+fn print_notices(session: &mut Session) {
+    for notice in session.take_notices() {
+        eprintln!("{notice}");
+    }
 }
 
 /// What the server loop needs to know after one request has been answered.
@@ -346,7 +357,7 @@ fn answer(guard: &Guard, session: &mut Session, request: &mut Request) -> Answer
     let Some(body) = read_body(request, body_limit(&path)) else {
         return Answer::error(413, "request too large");
     };
-    let reply = session.handle(&path, &body);
+    let reply = api::handle(session, &path, &body);
     Answer {
         status: reply.status,
         content_type: JSON,
