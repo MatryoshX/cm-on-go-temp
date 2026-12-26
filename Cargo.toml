@@ -1,6 +1,6 @@
 [package]
 name = "cm"
-version = "3.9.0"
+version = "3.10.0"
 edition = "2021"
 description = "Portable credential manager: password/PIN generator + encrypted vault"
 license = "MIT"
@@ -29,12 +29,14 @@ publish = false
 # CP30: eframe/egui (the native window; OpenGL, with screen reader support; its default fonts
 #       and persistence are off) and rfd (the system's file dialogs). The "x11" feature only
 #       matters for building and testing on Linux, as does rfd's "xdg-portal".
+# CP31: egui_extras (only its "svg" loader, which brings resvg) draws the embedded icons.
 [dependencies]
 arboard = { version = "3", default-features = false }
 argon2 = { version = "0.5", default-features = false, features = ["alloc", "zeroize"] }
 chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
 clap = { version = "4", features = ["derive"] }
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "glow", "x11"] }
+egui_extras = { version = "0.38", default-features = false, features = ["svg"] }
 qrcode = { version = "0.14", default-features = false }
 rand = "0.8"
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
