@@ -1,0 +1,344 @@
+// The open vault (CP31): a sidebar and the list of entries. Rows are a copy of the names, so
+// drawing needs no access to the session; secrets never come here.
+
+use super::icons::{self, Glyph};
+use super::screens::{theme_glyph, Action};
+use super::theme::Palette;
+use super::view::Message;
+use crate::settings::Theme;
+use crate::vault::Entry;
+use eframe::egui::{
+    self, pos2, vec2, Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Layout, Rect,
+    Response, Role, Sense, Stroke, StrokeKind, WidgetInfo,
+};
+use std::collections::BTreeSet;
+
+const SIDEBAR_WIDTH: f32 = 220.0;
+const RAIL_WIDTH: f32 = 56.0;
+const LIST_WIDTH: f32 = 720.0;
+const ROW_HEIGHT: f32 = 40.0;
+const ICON: f32 = 20.0;
+const BADGE: f32 = 28.0;
+
+pub struct Row {
+    pub name: String,
+    service: String,
+    icon: Option<&'static str>,
+}
+
+impl From<&Entry> for Row {
+    fn from(entry: &Entry) -> Self {
+        Self {
+            name: entry.name.clone(),
+            service: entry.service.clone(),
+            icon: icons::resolve(&entry.icon, &entry.service, &entry.url),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Browser {
+    pub query: String,
+    pub rows: Vec<Row>,
+    /// Services (lower case) whose group is closed.
+    folded: BTreeSet<String>,
+    /// The sidebar is shrunk to its icons.
+    rail: bool,
+}
+
+/// The list sorts the entries of one service next to each other; an entry without a service is
+/// a group of its own.
+fn groups(rows: &[Row]) -> impl Iterator<Item = &[Row]> {
+    rows.chunk_by(|a, b| {
+        !a.service.is_empty() && a.service.to_lowercase() == b.service.to_lowercase()
+    })
+}
+
+fn count_label(count: usize) -> String {
+    match count {
+        1 => "1 entry".to_owned(),
+        _ => format!("{count} entries"),
+    }
+}
+
+pub fn show(
+    ui: &mut egui::Ui,
+    colors: &Palette,
+    browser: &mut Browser,
+    theme: Theme,
+    message: Option<&Message>,
+) -> Option<Action> {
+    let mut action = sidebar(ui, colors, browser, theme);
+    egui::CentralPanel::default().show(ui, |ui| {
+        let margin = ((ui.available_width() - LIST_WIDTH) / 2.0).max(0.0);
+        ui.horizontal_top(|ui| {
+            ui.add_space(margin);
+            ui.vertical(|ui| {
+                ui.set_width(LIST_WIDTH.min(ui.available_width()));
+                ui.add_space(12.0);
+                action = list(ui, colors, browser, message).or(action.take());
+            });
+        });
+    });
+    action
+}
+
+/// A full-width clickable line that can be reached with the keyboard. Returns its response and
+/// whether the pointer or the focus is on it.
+fn strip(ui: &mut egui::Ui, colors: &Palette, label: &str, current: bool) -> (Response, bool) {
+    let size = vec2(ui.available_width(), ROW_HEIGHT);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
+    let active = response.hovered() || response.has_focus();
+    if active || current {
+        let strength = if current { 0.16 } else { 0.08 };
+        ui.painter()
+            .rect_filled(rect, 6.0, colors.accent.gamma_multiply(strength));
+    }
+    if response.has_focus() {
+        let stroke = Stroke::new(1.0, colors.accent);
+        ui.painter()
+            .rect_stroke(rect, 6.0, stroke, StrokeKind::Inside);
+    }
+    (response, active)
+}
+
+/// One line of text, cut with "..." where it would pass `right`.
+fn text(ui: &egui::Ui, left: f32, right: f32, middle: f32, content: &str, color: Color32) {
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        content.to_owned(),
+        FontId::proportional(15.0),
+        color,
+    );
+    job.wrap = egui::text::TextWrapping::truncate_at_width((right - left).max(0.0));
+    let galley = ui.painter().layout_job(job);
+    let top = middle - galley.size().y / 2.0;
+    ui.painter().galley(pos2(left, top), galley, color);
+}
+
+/// The square area of `size` whose left edge is at `left`, centred on the line.
+fn square(line: Rect, left: f32, size: f32) -> Rect {
+    Rect::from_center_size(pos2(left + size / 2.0, line.center().y), vec2(size, size))
+}
+
+/// A sidebar button: an icon, and a label unless the sidebar is a rail.
+pub fn nav(
+    ui: &mut egui::Ui,
+    colors: &Palette,
+    glyph: Glyph,
+    label: &str,
+    current: bool,
+    rail: bool,
+) -> Response {
+    let (response, _) = strip(ui, colors, label, current);
+    let line = response.rect;
+    let icon = square(line, line.left() + 10.0, ICON);
+    icons::glyph(ui, icon, glyph, colors.text);
+    if rail {
+        return response.on_hover_text(label);
+    }
+    let left = icon.right() + 10.0;
+    text(ui, left, line.right(), line.center().y, label, colors.text);
+    response
+}
+
+/// The logo is the button that shrinks and widens the sidebar; while the pointer or the focus
+/// is on it, it shows which way it will go.
+fn brand(ui: &mut egui::Ui, colors: &Palette, rail: &mut bool) {
+    let label = if *rail {
+        "Expand sidebar"
+    } else {
+        "Collapse sidebar"
+    };
+    ui.horizontal(|ui| {
+        let (rect, response) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::click());
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
+        if response.hovered() || response.has_focus() {
+            let arrow = if *rail { Glyph::Right } else { Glyph::Left };
+            icons::glyph(ui, rect.shrink(8.0), arrow, colors.accent);
+        } else {
+            icons::logo(ui, rect.shrink(4.0));
+        }
+        if response.on_hover_text(label).clicked() {
+            *rail = !*rail;
+        }
+        if !*rail {
+            ui.strong("Credential Manager");
+        }
+    });
+}
+
+fn sidebar(
+    ui: &mut egui::Ui,
+    colors: &Palette,
+    browser: &mut Browser,
+    theme: Theme,
+) -> Option<Action> {
+    let width = if browser.rail {
+        RAIL_WIDTH
+    } else {
+        SIDEBAR_WIDTH
+    };
+    let mut action = None;
+    egui::Panel::left("sidebar")
+        .resizable(false)
+        .exact_size(width)
+        .frame(Frame::new().fill(colors.surface).inner_margin(8))
+        .show(ui, |ui| {
+            brand(ui, colors, &mut browser.rail);
+            ui.add_space(8.0);
+            let rail = browser.rail;
+            // Always the current page: the other pages come with their checkpoints.
+            nav(ui, colors, Glyph::Entries, "Entries", true, rail);
+            ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+                if nav(ui, colors, Glyph::Power, "Lock", false, rail).clicked() {
+                    action = Some(Action::Lock);
+                }
+                let label = format!("Theme: {theme:?}");
+                if nav(ui, colors, theme_glyph(theme), &label, false, rail).clicked() {
+                    action = Some(Action::NextTheme);
+                }
+            });
+        });
+    action
+}
+
+fn list(
+    ui: &mut egui::Ui,
+    colors: &Palette,
+    browser: &mut Browser,
+    message: Option<&Message>,
+) -> Option<Action> {
+    let mut action = None;
+    ui.horizontal(|ui| {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.add_enabled(false, Button::new("+ Add"))
+                .on_disabled_hover_text("Comes in a later version. Use the web view (cm ui).");
+            let field = egui::TextEdit::singleline(&mut browser.query)
+                .hint_text("Search name, username, email...")
+                .desired_width(ui.available_width());
+            let response = ui.add(field);
+            response.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, "Search entries"));
+            if response.changed() {
+                action = Some(Action::Search);
+            }
+        });
+    });
+    if let Some(message) = message {
+        let color = if message.is_error {
+            colors.danger
+        } else {
+            colors.muted
+        };
+        ui.colored_label(color, &message.text);
+    }
+    Frame::new()
+        .fill(colors.surface)
+        .stroke(Stroke::new(1.0, colors.line))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(8)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.weak("Name");
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.weak(count_label(browser.rows.len()));
+                });
+            });
+            ui.separator();
+            action = rows(ui, colors, browser).or(action.take());
+        });
+    action
+}
+
+fn rows(ui: &mut egui::Ui, colors: &Palette, browser: &mut Browser) -> Option<Action> {
+    let searching = !browser.query.is_empty();
+    if browser.rows.is_empty() {
+        ui.label(if searching {
+            "No entry matches this search."
+        } else {
+            "No entries yet. To add one, use the web view (cm ui) for now."
+        });
+        return None;
+    }
+    let mut action = None;
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        for group in groups(&browser.rows) {
+            let first = &group[0];
+            let grouped = !first.service.is_empty();
+            let key = first.service.to_lowercase();
+            // Groups stay open while searching, so a match is never hidden.
+            let open = searching || !browser.folded.contains(&key);
+            if grouped && group_row(ui, colors, group, open) && !browser.folded.remove(&key) {
+                browser.folded.insert(key);
+            }
+            if !open {
+                continue;
+            }
+            for row in group {
+                if entry_row(ui, colors, row, grouped) {
+                    action = Some(Action::Open);
+                }
+            }
+        }
+    });
+    action
+}
+
+/// The square in front of a name: the service's icon, or the first letter of `label`.
+fn badge(ui: &egui::Ui, colors: &Palette, rect: Rect, icon: Option<&'static str>, label: &str) {
+    let stroke = Stroke::new(1.0, colors.line);
+    ui.painter()
+        .rect(rect, 6.0, colors.surface, stroke, StrokeKind::Inside);
+    match icon {
+        Some(name) => icons::service(ui, rect.shrink(6.0), name, colors.accent),
+        None => {
+            let letter: String = label.chars().take(1).flat_map(char::to_uppercase).collect();
+            ui.painter().text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                letter,
+                FontId::proportional(14.0),
+                colors.accent,
+            );
+        }
+    }
+}
+
+/// The header of one service's entries; true when clicked.
+fn group_row(ui: &mut egui::Ui, colors: &Palette, group: &[Row], open: bool) -> bool {
+    let first = &group[0];
+    let label = format!("{} ({})", first.service, group.len());
+    let (response, _) = strip(ui, colors, &label, false);
+    let line = response.rect;
+    let mark = square(line, line.left() + 4.0, 14.0);
+    let glyph = if open { Glyph::Down } else { Glyph::Right };
+    icons::glyph(ui, mark, glyph, colors.muted);
+    let area = square(line, mark.right() + 6.0, BADGE);
+    badge(ui, colors, area, first.icon, &first.service);
+    let left = area.right() + 10.0;
+    text(ui, left, line.right(), line.center().y, &label, colors.text);
+    response.clicked()
+}
+
+/// One entry; true when clicked. In a group the header already shows the icon.
+fn entry_row(ui: &mut egui::Ui, colors: &Palette, row: &Row, grouped: bool) -> bool {
+    let (response, active) = strip(ui, colors, &row.name, false);
+    let line = response.rect;
+    let area = square(line, line.left() + 24.0, BADGE);
+    if !grouped {
+        badge(ui, colors, area, row.icon, &row.name);
+    }
+    let chevron = square(line, line.right() - 24.0, 16.0);
+    if active {
+        icons::glyph(ui, chevron, Glyph::Right, colors.muted);
+    }
+    let left = area.right() + 10.0;
+    let right = chevron.left() - 8.0;
+    text(ui, left, right, line.center().y, &row.name, colors.text);
+    response.clicked()
+}
+
+#[cfg(test)]
+mod tests;

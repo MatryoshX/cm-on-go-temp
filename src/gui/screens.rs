@@ -1,12 +1,14 @@
 // What the screens look like. They change only their own form fields; anything that touches
 // the vault, a file, or another screen is returned as an `Action`.
 
+use super::browse::{self, Browser};
+use super::icons::{self, Glyph};
 use super::secret::SecretInput;
 use super::theme::Palette;
 use super::view::Message;
 use crate::install::{self, Installed};
 use crate::settings::Theme;
-use eframe::egui::{self, Button, RichText};
+use eframe::egui::{self, Button, RichText, Role, Sense, WidgetInfo};
 use std::path::PathBuf;
 use zeroize::Zeroizing;
 
@@ -38,9 +40,7 @@ pub enum Screen {
     Create(CreateForm),
     Restore(RestoreForm),
     Install(InstallForm),
-    Unlocked {
-        entries: usize,
-    },
+    Unlocked(Browser),
 }
 
 impl Screen {
@@ -57,7 +57,7 @@ impl Screen {
         match self {
             Self::Start => false,
             Self::Unlock(password) => !password.is_empty(),
-            Self::Create(_) | Self::Restore(_) | Self::Install(_) | Self::Unlocked { .. } => true,
+            Self::Create(_) | Self::Restore(_) | Self::Install(_) | Self::Unlocked(_) => true,
         }
     }
 
@@ -66,7 +66,7 @@ impl Screen {
             Self::Unlock(password) => password.focus = true,
             Self::Create(form) => form.password.focus = true,
             Self::Restore(form) => form.password.focus = true,
-            Self::Start | Self::Install(_) | Self::Unlocked { .. } => {}
+            Self::Start | Self::Install(_) | Self::Unlocked(_) => {}
         }
     }
 }
@@ -81,6 +81,10 @@ pub enum Action {
     ChooseBackup,
     ChooseFolder,
     Submit,
+    /// The search text changed.
+    Search,
+    /// A row of the list was chosen.
+    Open,
 }
 
 /// Draws the whole window.
@@ -92,11 +96,16 @@ pub fn show(
     busy: bool,
     message: Option<&Message>,
 ) -> Option<Action> {
+    if let Screen::Unlocked(browser) = screen {
+        return browse::show(ui, colors, browser, theme, message);
+    }
     let mut action = None;
     egui::CentralPanel::default().show(ui, |ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-            let label = format!("Theme: {theme:?}");
-            if ui.add_enabled(!busy, Button::new(label)).clicked() {
+            if ui
+                .add_enabled_ui(!busy, |ui| theme_button(ui, colors, theme))
+                .inner
+            {
                 action = Some(Action::NextTheme);
             }
         });
@@ -141,7 +150,8 @@ fn body(ui: &mut egui::Ui, colors: &Palette, screen: &mut Screen) -> Option<Acti
         Screen::Create(form) => create(ui, colors, form),
         Screen::Restore(form) => restore(ui, colors, form),
         Screen::Install(form) => install_form(ui, colors, form),
-        Screen::Unlocked { entries } => unlocked(ui, *entries),
+        // Drawn by `browse`, which needs the whole window.
+        Screen::Unlocked(_) => None,
     }
 }
 
@@ -244,10 +254,26 @@ fn install_form(ui: &mut egui::Ui, colors: &Palette, form: &mut InstallForm) -> 
     action
 }
 
-fn unlocked(ui: &mut egui::Ui, entries: usize) -> Option<Action> {
-    ui.label(format!("Vault unlocked. Entries: {entries}."));
-    ui.weak("The entry list comes in a later version. Until then, use the web view (cm ui).");
-    ui.button("Lock").clicked().then_some(Action::Lock)
+pub fn theme_glyph(theme: Theme) -> Glyph {
+    match theme {
+        Theme::System => Glyph::Monitor,
+        Theme::Light => Glyph::Sun,
+        Theme::Dark => Glyph::Moon,
+    }
+}
+
+/// The theme button of the closed-vault screens: the icon of the theme in use.
+fn theme_button(ui: &mut egui::Ui, colors: &Palette, theme: Theme) -> bool {
+    let label = format!("Theme: {theme:?}");
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &label));
+    let color = if response.hovered() || response.has_focus() {
+        colors.accent
+    } else {
+        colors.text
+    };
+    icons::glyph(ui, rect.shrink(6.0), theme_glyph(theme), color);
+    response.on_hover_text(label).clicked()
 }
 
 /// The one highlighted button of a screen.

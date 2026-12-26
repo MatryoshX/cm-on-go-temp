@@ -4,6 +4,10 @@ Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masu
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
+## 3.10.0 - CP31 - 2026-12-26
+- Jendela native (`cm gui`): sidebar (logo sebagai tombol lipat, satu tombol tema) dan daftar entri berikon dengan pengelompokan layanan dan pencarian. Rincian dan form entri belum ada.
+- Dependensi baru: `egui_extras` (ikon SVG). Format vault tidak berubah.
+
 ## 3.9.0 - CP30 - 2026-12-25
 - Jendela native pertama (`cm gui`, masih dikembangkan): buat, buka, dan pulihkan vault, Install sebelum vault ada, kunci otomatis, tema Glacier. Daftar entri belum ada; `cm ui` tetap tampilan utama.
 - Dependensi baru: `eframe`/`egui` dan `rfd`. Format vault tidak berubah.
