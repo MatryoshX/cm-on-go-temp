@@ -62,7 +62,7 @@ fn a_locked_session_refuses_vault_actions() {
     for error in refused {
         assert_eq!(error.unwrap().kind, ErrorKind::Denied);
     }
-    assert!(board.0.borrow().is_none());
+    assert!(board.0.lock().unwrap().is_none());
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -95,13 +95,13 @@ fn a_copied_secret_is_cleared_when_locking() {
     let (mut session, board, dir) = unlocked("app-copy");
     session.add(entry("bank", "pw-on-board")).unwrap();
     session.copy_secret("bank", Secret::Password).unwrap();
-    assert_eq!(board.0.borrow().as_deref(), Some("pw-on-board"));
+    assert_eq!(board.0.lock().unwrap().as_deref(), Some("pw-on-board"));
     assert!(session.clipboard_due().is_some());
 
     let error = session.copy_secret("bank", Secret::Pin).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Invalid);
     session.lock();
-    assert!(board.0.borrow().is_none());
+    assert!(board.0.lock().unwrap().is_none());
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

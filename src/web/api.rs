@@ -349,7 +349,7 @@ fn copy(session: &mut Session, request: CopyRequest) -> Result<Value, AppError> 
 
 fn restore(session: &mut Session, request: RestoreRequest) -> Result<Value, AppError> {
     // Asked first, so that a locked vault is reported before anything about the file.
-    session.check_restore_allowed()?;
+    session.check_open_or_new()?;
     let password = Zeroizing::new(request.password);
     let file = base64::decode(&request.file).ok_or_else(invalid_request)?;
     let restored = session.restore(&file, &password)?;

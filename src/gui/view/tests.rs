@@ -1,0 +1,212 @@
+// The window is driven without a display: egui runs the frames, and the tests set what was
+// typed and which button was used.
+
+use super::*;
+use crate::clipboard::test_support::Fake;
+use crate::clipboard::Clipboard;
+use crate::gui::secret::SecretInput;
+use std::path::PathBuf;
+use std::thread;
+use std::time::Duration;
+
+const PASSWORD: &str = "orbit-lantern-cactus-91";
+const IDLE: Duration = Duration::from_secs(300);
+
+struct Window {
+    app: App,
+    ctx: egui::Context,
+    dir: PathBuf,
+}
+
+impl Window {
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("cm-gui-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let clipboard = Clipboard::with_board(Box::new(Fake::default()), Duration::from_secs(20));
+        let mut session = Session::new(dir.join("vault.cmv"), clipboard, IDLE);
+        session.unlock_target = Duration::from_millis(1);
+        let ctx = egui::Context::default();
+        theme::install(&ctx);
+        Self {
+            app: App::new(&ctx, session),
+            ctx,
+            dir,
+        }
+    }
+
+    fn apply(&mut self, action: Action) {
+        self.app.apply(&self.ctx, None, action);
+    }
+
+    fn frame(&mut self) {
+        let app = &mut self.app;
+        let mut output = self
+            .ctx
+            .run_ui(egui::RawInput::default(), |ui| app.draw(ui, None));
+        // Nothing is painted, so the textures are dropped on purpose.
+        output.textures_delta.clear();
+    }
+
+    /// Runs the window's own loop until the worker is done.
+    fn wait(&mut self) {
+        while self.app.worker.busy() {
+            thread::sleep(Duration::from_millis(5));
+            self.app.tick(&self.ctx, Instant::now());
+        }
+    }
+
+    fn type_new_password(&mut self, first: &str, second: &str) {
+        let mut form = screens::CreateForm::default();
+        type_into(&mut form.password, first);
+        type_into(&mut form.repeat, second);
+        self.apply(Action::Go(Screen::Create(form)));
+        self.apply(Action::Submit);
+        self.wait();
+    }
+
+    fn unlock_with(&mut self, password: &str) {
+        let mut field = SecretInput::default();
+        type_into(&mut field, password);
+        self.apply(Action::Go(Screen::Unlock(field)));
+        self.apply(Action::Submit);
+        self.wait();
+    }
+
+    fn error(&self) -> Option<&str> {
+        let message = self.app.message.as_ref()?;
+        message.is_error.then_some(message.text.as_str())
+    }
+}
+
+impl Drop for Window {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// Types into a field the way a user does: through egui, with a text event.
+fn type_into(field: &mut SecretInput, text: &str) {
+    let ctx = egui::Context::default();
+    field.focus = true;
+    for events in [vec![], vec![egui::Event::Text(text.to_owned())]] {
+        let input = egui::RawInput {
+            events,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            field.show(ui, "Password");
+        });
+        output.textures_delta.clear();
+    }
+    assert_eq!(field.as_str(), text);
+}
+
+#[test]
+fn starts_without_a_vault_and_creates_one() {
+    let mut window = Window::new("create");
+    assert!(matches!(window.app.screen, Screen::Start));
+    window.type_new_password(PASSWORD, PASSWORD);
+    assert!(matches!(window.app.screen, Screen::Unlocked { entries: 0 }));
+    window.apply(Action::Lock);
+    assert!(matches!(window.app.screen, Screen::Unlock(_)));
+}
+
+#[test]
+fn refuses_passwords_that_differ_or_are_weak() {
+    let mut window = Window::new("refuse");
+    window.type_new_password(PASSWORD, "something-else-entirely-7");
+    assert_eq!(window.error(), Some("the two passwords are not the same"));
+    window.type_new_password("password1234", "password1234");
+    assert!(window.error().unwrap().starts_with("master password "));
+    assert!(matches!(window.app.screen, Screen::Create(_)));
+    assert!(!window.dir.join("vault.cmv").exists());
+}
+
+#[test]
+fn unlocks_only_with_the_right_password() {
+    let mut window = Window::new("unlock");
+    window.type_new_password(PASSWORD, PASSWORD);
+    window.apply(Action::Lock);
+    window.unlock_with("not-the-password-at-all");
+    assert!(window.error().is_some());
+    assert!(matches!(window.app.screen, Screen::Unlock(_)));
+    window.unlock_with(PASSWORD);
+    assert!(matches!(window.app.screen, Screen::Unlocked { entries: 0 }));
+}
+
+#[test]
+fn locks_by_itself_after_the_idle_time() {
+    let mut window = Window::new("idle");
+    window.type_new_password(PASSWORD, PASSWORD);
+    let now = Instant::now();
+    window
+        .app
+        .tick(&window.ctx, now + IDLE - Duration::from_secs(1));
+    assert!(matches!(window.app.screen, Screen::Unlocked { .. }));
+    // A frame without input, as drawn after a timer, is not activity.
+    window.frame();
+    window.app.tick(&window.ctx, now + IDLE);
+    assert!(matches!(window.app.screen, Screen::Unlock(_)));
+    assert!(window
+        .app
+        .worker
+        .session()
+        .unwrap()
+        .check_unlocked()
+        .is_err());
+}
+
+// Copying itself is tested in `install`; on Windows the TEMP folder is on the system drive,
+// which is refused. An empty target shows that the request got past the lock check.
+#[test]
+fn install_is_offered_before_a_vault_exists() {
+    let mut window = Window::new("install");
+    window.apply(Action::Go(Screen::Install(Default::default())));
+    window.apply(Action::Submit);
+    window.wait();
+    assert_eq!(
+        window.error(),
+        Some("enter a drive letter (for example E:) or a folder")
+    );
+}
+
+#[test]
+fn restores_a_backup_onto_a_drive_without_a_vault() {
+    let mut source = Window::new("backup-source");
+    source.type_new_password(PASSWORD, PASSWORD);
+    let (bytes, _) = source.app.worker.session().unwrap().backup().unwrap();
+
+    let mut window = Window::new("restore");
+    let file = window.dir.join("backup.cmb");
+    std::fs::write(&file, bytes).unwrap();
+    let mut form = screens::RestoreForm {
+        file: Some(file),
+        ..Default::default()
+    };
+    type_into(&mut form.password, PASSWORD);
+    window.apply(Action::Go(Screen::Restore(form)));
+    window.apply(Action::Submit);
+    window.wait();
+    assert_eq!(window.error(), None);
+    assert!(matches!(window.app.screen, Screen::Unlocked { entries: 0 }));
+    assert!(window.dir.join("vault.cmv").is_file());
+}
+
+#[test]
+fn every_screen_draws_and_the_theme_is_remembered() {
+    let mut window = Window::new("draw");
+    for screen in [
+        Screen::Start,
+        Screen::Create(Default::default()),
+        Screen::Restore(Default::default()),
+        Screen::Install(Default::default()),
+        Screen::Unlock(Default::default()),
+        Screen::Unlocked { entries: 3 },
+    ] {
+        window.apply(Action::Go(screen));
+        window.frame();
+    }
+    window.apply(Action::NextTheme);
+    assert_eq!(window.app.worker.session().unwrap().theme(), Theme::Light);
+}

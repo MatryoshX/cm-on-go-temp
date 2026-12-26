@@ -269,7 +269,10 @@ fn copy_through_the_server_and_automatic_clearing() {
 
     // Locked: nothing may be copied.
     let reply = call(&mut session, "/api/copy", json!({ "text": "x" }));
-    assert_eq!((reply.status, board.0.borrow().is_none()), (401, true));
+    assert_eq!(
+        (reply.status, board.0.lock().unwrap().is_none()),
+        (401, true)
+    );
     // Locked comes first, even for a request that names nothing to copy.
     assert_eq!(call(&mut session, "/api/copy", json!({})).status, 401);
 
@@ -280,7 +283,7 @@ fn copy_through_the_server_and_automatic_clearing() {
         (reply.status, reply.body["clear_seconds"].as_u64()),
         (200, Some(20))
     );
-    assert_eq!(board.0.borrow().as_deref(), Some("secret-one"));
+    assert_eq!(board.0.lock().unwrap().as_deref(), Some("secret-one"));
     assert!(!reply.body.to_string().contains("secret"));
 
     let reply = call(
@@ -289,7 +292,7 @@ fn copy_through_the_server_and_automatic_clearing() {
         json!({ "text": "from-generator" }),
     );
     assert_eq!(reply.status, 200);
-    assert_eq!(board.0.borrow().as_deref(), Some("from-generator"));
+    assert_eq!(board.0.lock().unwrap().as_deref(), Some("from-generator"));
 
     // Exactly one of `name` or `text`; a name that does not exist is rejected.
     for body in [json!({}), json!({ "name": "bank", "text": "x" })] {
@@ -303,10 +306,10 @@ fn copy_through_the_server_and_automatic_clearing() {
     // When the time comes it is cleared. Locking also clears a clipboard that still holds a copy.
     let due = session.clipboard_due().unwrap();
     session.tick(due);
-    assert!(board.0.borrow().is_none());
+    assert!(board.0.lock().unwrap().is_none());
     call(&mut session, "/api/copy", json!({ "text": "again" }));
     call(&mut session, "/api/quit", json!({}));
-    assert!(board.0.borrow().is_none());
+    assert!(board.0.lock().unwrap().is_none());
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -702,16 +705,16 @@ fn copy_can_target_the_secret_key() {
         )
     };
     assert_eq!(copy(&mut session, "both", json!("secret_key")).status, 200);
-    assert_eq!(board.0.borrow().as_deref(), Some("thekey"));
+    assert_eq!(board.0.lock().unwrap().as_deref(), Some("thekey"));
     assert_eq!(copy(&mut session, "both", json!("password")).status, 200);
-    assert_eq!(board.0.borrow().as_deref(), Some("the-password"));
+    assert_eq!(board.0.lock().unwrap().as_deref(), Some("the-password"));
     // Nothing to copy, or an unknown field: refused, and the clipboard keeps what it had.
     assert_eq!(
         copy(&mut session, "key-only", json!("password")).status,
         400
     );
     assert_eq!(copy(&mut session, "both", json!("notes")).status, 400);
-    assert_eq!(board.0.borrow().as_deref(), Some("the-password"));
+    assert_eq!(board.0.lock().unwrap().as_deref(), Some("the-password"));
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

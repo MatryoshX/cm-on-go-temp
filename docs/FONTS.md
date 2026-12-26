@@ -53,6 +53,29 @@ pyftsubset 'NotoSansJP[wght].ttf' --unicodes-file=joyo-unicodes.txt --flavor=wof
   --layout-features= --no-hinting --desubroutinize --output-file=jp-kanji.woff2
 ```
 
+Font jendela native (CP30), `src/gui/assets/NotoSansJP-Regular.ttf`, berasal dari berkas variabel yang
+sama (SHA-256 diawali `c2f3b4d463500a2d`, OFL 1.1): karakter yang sama dengan semua irisan `jp-*.woff2`,
+bobot 400, tanpa hinting. Simpan sebagai `gui-font.py` di folder proyek dan jalankan di sebelah unduhan di atas:
+
+```python
+import glob
+from fontTools import subset
+from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
+
+codepoints = set()
+for name in glob.glob("src/web/assets/fonts/jp-*.woff2"):
+    codepoints |= set(TTFont(name).getBestCmap())
+font = TTFont("NotoSansJP[wght].ttf")
+options = subset.Options()
+options.layout_features = []
+options.hinting = False
+subsetter = subset.Subsetter(options)
+subsetter.populate(unicodes=codepoints)
+subsetter.subset(font)
+instantiateVariableFont(font, {"wght": 400}).save("src/gui/assets/NotoSansJP-Regular.ttf")
+```
+
 Daftar jōyō berasal dari KANJIDIC2 (paket PyPI `jamdict-data` 1.5; kelas 1 sampai 6 dan 8 =
 1026 + 1110 = 2136 kanji). Ia diperiksa tes `kanji_list_is_the_2136_distinct_joyo_kanji`
 (jumlah, tanpa duplikat, rentang U+4E00 sampai U+9FFF, 熊 鬱 亜 ada, 匁 tidak).

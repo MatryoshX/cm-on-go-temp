@@ -16,6 +16,7 @@
 // CP11: entries have an optional service (`add --service`, `edit --service`, `list --service`).
 // CP13.1: `backup` and `restore` replace `export` and `import` (see vault/backup.rs).
 // CP13.2: `install` copies the program to a USB drive (see install.rs).
+// CP30: `gui` opens the native window (see gui/mod.rs).
 // CP24: entries have an email and a PIN (`--email`, `--pin`, `show --pin`); `edit` can remove
 //       each secret.
 //
@@ -30,6 +31,7 @@
 use crate::clipboard::Clipboard;
 use crate::clock;
 use crate::generator::{self, Config};
+use crate::gui;
 use crate::install::{self, Installed};
 use crate::instance_lock::InstanceLock;
 use crate::location;
@@ -103,6 +105,8 @@ enum Command {
     Passwd,
     /// Run the local web UI on 127.0.0.1 and open it in a window (also creates a missing vault)
     Ui(UiArgs),
+    /// Open the new native window (in development: entries are still managed with `ui`)
+    Gui(GuiArgs),
     /// Save an encrypted backup of the vault to a file
     Backup(BackupArgs),
     /// Replace the whole vault with a backup (the vault it replaces is kept)
@@ -177,7 +181,20 @@ struct UiArgs {
     /// Accepted for older shortcuts and scripts: a clean profile is now the default
     #[arg(long, hide = true, conflicts_with = "no_open")]
     clean_profile: bool,
-    /// Minutes without activity before the vault is locked and the server stops
+    #[command(flatten)]
+    timeouts: Timeouts,
+}
+
+#[derive(Args)]
+struct GuiArgs {
+    #[command(flatten)]
+    timeouts: Timeouts,
+}
+
+/// The two timers of an open window.
+#[derive(Args)]
+struct Timeouts {
+    /// Minutes without activity before the vault is locked (`ui` also stops its server)
     #[arg(long, value_name = "MINUTES", default_value_t = 5, value_parser = clap::value_parser!(u64).range(1..=120))]
     idle_minutes: u64,
     /// Seconds before a copied password is cleared from the clipboard
@@ -387,6 +404,7 @@ fn run_command(cli: Cli) -> Result<(), String> {
         Command::Delete(args) => vault.and_then(|path| run_delete(&path, &args)),
         Command::Passwd => vault.and_then(|path| run_passwd(&path)),
         Command::Ui(args) => vault.and_then(|path| run_ui(path, &args)),
+        Command::Gui(args) => vault.and_then(|path| run_gui(path, &args)),
         Command::Backup(args) => vault.and_then(|path| run_backup(&path, &args)),
         Command::Restore(args) => vault.and_then(|path| run_restore(&path, &args)),
         // The vault is neither opened nor copied, so its location does not matter here.
@@ -974,10 +992,28 @@ fn run_ui(vault_path: PathBuf, args: &UiArgs) -> Result<(), String> {
     let options = web::Options {
         open_browser: !args.no_open,
         clean_profile: !args.browser_profile,
-        idle: Duration::from_secs(args.idle_minutes * 60),
-        clear_after: Duration::from_secs(args.clear_seconds),
+        idle: args.timeouts.idle(),
+        clear_after: args.timeouts.clear_after(),
     };
     web::serve(vault_path, &options)
+}
+
+fn run_gui(vault_path: PathBuf, args: &GuiArgs) -> Result<(), String> {
+    let options = gui::Options {
+        idle: args.timeouts.idle(),
+        clear_after: args.timeouts.clear_after(),
+    };
+    gui::run(vault_path, &options)
+}
+
+impl Timeouts {
+    fn idle(&self) -> Duration {
+        Duration::from_secs(self.idle_minutes * 60)
+    }
+
+    fn clear_after(&self) -> Duration {
+        Duration::from_secs(self.clear_seconds)
+    }
 }
 
 fn run_backup(vault_path: &Path, args: &BackupArgs) -> Result<(), String> {

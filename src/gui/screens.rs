@@ -1,0 +1,282 @@
+// What the screens look like. They change only their own form fields; anything that touches
+// the vault, a file, or another screen is returned as an `Action`.
+
+use super::secret::SecretInput;
+use super::theme::Palette;
+use super::view::Message;
+use crate::install::{self, Installed};
+use crate::settings::Theme;
+use eframe::egui::{self, Button, RichText};
+use std::path::PathBuf;
+use zeroize::Zeroizing;
+
+const COLUMN_WIDTH: f32 = 400.0;
+
+#[derive(Default)]
+pub struct CreateForm {
+    pub password: SecretInput,
+    pub repeat: SecretInput,
+    /// A suggested passphrase, shown in the clear until it has been typed.
+    pub suggestion: Option<Zeroizing<String>>,
+}
+
+#[derive(Default)]
+pub struct RestoreForm {
+    pub file: Option<PathBuf>,
+    pub password: SecretInput,
+}
+
+#[derive(Default)]
+pub struct InstallForm {
+    pub target: String,
+}
+
+pub enum Screen {
+    /// No vault yet: create one, restore a backup, or install to a drive.
+    Start,
+    Unlock(SecretInput),
+    Create(CreateForm),
+    Restore(RestoreForm),
+    Install(InstallForm),
+    Unlocked {
+        entries: usize,
+    },
+}
+
+impl Screen {
+    pub fn home(vault_exists: bool) -> Self {
+        if vault_exists {
+            Self::Unlock(SecretInput::focused())
+        } else {
+            Self::Start
+        }
+    }
+
+    /// Whether there is anything the automatic lock has to discard.
+    pub fn holds_something(&self) -> bool {
+        match self {
+            Self::Start => false,
+            Self::Unlock(password) => !password.is_empty(),
+            Self::Create(_) | Self::Restore(_) | Self::Install(_) | Self::Unlocked { .. } => true,
+        }
+    }
+
+    pub fn focus_password(&mut self) {
+        match self {
+            Self::Unlock(password) => password.focus = true,
+            Self::Create(form) => form.password.focus = true,
+            Self::Restore(form) => form.password.focus = true,
+            Self::Start | Self::Install(_) | Self::Unlocked { .. } => {}
+        }
+    }
+}
+
+pub enum Action {
+    Go(Screen),
+    /// Back to the start or unlock screen.
+    Home,
+    Lock,
+    NextTheme,
+    Suggest,
+    ChooseBackup,
+    ChooseFolder,
+    Submit,
+}
+
+/// Draws the whole window.
+pub fn show(
+    ui: &mut egui::Ui,
+    colors: &Palette,
+    screen: &mut Screen,
+    theme: Theme,
+    busy: bool,
+    message: Option<&Message>,
+) -> Option<Action> {
+    let mut action = None;
+    egui::CentralPanel::default().show(ui, |ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+            let label = format!("Theme: {theme:?}");
+            if ui.add_enabled(!busy, Button::new(label)).clicked() {
+                action = Some(Action::NextTheme);
+            }
+        });
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            let margin = ((ui.available_width() - COLUMN_WIDTH) / 2.0).max(0.0);
+            ui.horizontal(|ui| {
+                ui.add_space(margin);
+                ui.vertical(|ui| {
+                    ui.set_width(COLUMN_WIDTH.min(ui.available_width()));
+                    ui.add_space(32.0);
+                    ui.heading(RichText::new("Credential Manager").color(colors.accent));
+                    ui.add_space(8.0);
+                    let chosen = ui
+                        .add_enabled_ui(!busy, |ui| body(ui, colors, screen))
+                        .inner;
+                    action = chosen.or(action.take());
+                    if busy {
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label("Working...");
+                        });
+                    }
+                    if let Some(message) = message {
+                        let color = if message.is_error {
+                            colors.danger
+                        } else {
+                            colors.muted
+                        };
+                        ui.colored_label(color, &message.text);
+                    }
+                });
+            });
+        });
+    });
+    action
+}
+
+fn body(ui: &mut egui::Ui, colors: &Palette, screen: &mut Screen) -> Option<Action> {
+    match screen {
+        Screen::Start => start(ui, colors),
+        Screen::Unlock(password) => unlock(ui, colors, password),
+        Screen::Create(form) => create(ui, colors, form),
+        Screen::Restore(form) => restore(ui, colors, form),
+        Screen::Install(form) => install_form(ui, colors, form),
+        Screen::Unlocked { entries } => unlocked(ui, *entries),
+    }
+}
+
+fn start(ui: &mut egui::Ui, colors: &Palette) -> Option<Action> {
+    ui.label("No vault was found next to this program.");
+    let mut action = None;
+    if primary(ui, colors, "Create a new vault") {
+        let form = CreateForm {
+            password: SecretInput::focused(),
+            ..CreateForm::default()
+        };
+        action = Some(Action::Go(Screen::Create(form)));
+    }
+    if ui.button("Restore from a backup").clicked() {
+        action = Some(Action::Go(Screen::Restore(RestoreForm::default())));
+    }
+    if ui.button("Install to a drive").clicked() {
+        action = Some(Action::Go(Screen::Install(InstallForm::default())));
+    }
+    action
+}
+
+fn unlock(ui: &mut egui::Ui, colors: &Palette, password: &mut SecretInput) -> Option<Action> {
+    ui.label("Enter the master password to unlock the vault.");
+    let entered = password.show(ui, "Master password");
+    (primary(ui, colors, "Unlock") || entered).then_some(Action::Submit)
+}
+
+fn create(ui: &mut egui::Ui, colors: &Palette, form: &mut CreateForm) -> Option<Action> {
+    ui.label(
+        "Choose a master password of at least 12 characters; common words, sequences, and \
+         repeats are refused. If you forget it, the vault cannot be recovered.",
+    );
+    let first = form.password.show(ui, "Master password");
+    let second = form.repeat.show(ui, "Repeat the master password");
+    let mut action = None;
+    if ui.button("Suggest a passphrase").clicked() {
+        action = Some(Action::Suggest);
+    }
+    if let Some(suggestion) = &form.suggestion {
+        ui.label(RichText::new(suggestion.as_str()).monospace().strong());
+        ui.weak("Shown in the clear. Write it on paper, then type it in both boxes.");
+    }
+    ui.horizontal(|ui| {
+        if primary(ui, colors, "Create vault") || first || second {
+            action = Some(Action::Submit);
+        }
+        if ui.button("Back").clicked() {
+            action = Some(Action::Home);
+        }
+    });
+    action
+}
+
+fn restore(ui: &mut egui::Ui, colors: &Palette, form: &mut RestoreForm) -> Option<Action> {
+    ui.label(
+        "Choose a backup made by cm (.cmb) and type the master password it had then. That \
+         becomes the master password of the vault.",
+    );
+    let mut action = None;
+    if ui.button("Choose backup file...").clicked() {
+        action = Some(Action::ChooseBackup);
+    }
+    match &form.file {
+        Some(file) => ui.label(file.display().to_string()),
+        None => ui.weak("No file chosen."),
+    };
+    let entered = form.password.show(ui, "Master password of the backup");
+    ui.horizontal(|ui| {
+        if primary(ui, colors, "Restore vault") || entered {
+            action = Some(Action::Submit);
+        }
+        if ui.button("Back").clicked() {
+            action = Some(Action::Home);
+        }
+    });
+    action
+}
+
+fn install_form(ui: &mut egui::Ui, colors: &Palette, form: &mut InstallForm) -> Option<Action> {
+    ui.label(
+        "Copy cm.exe and README.txt to a USB drive or folder. Files with those names there are \
+         replaced; no vault is copied or touched.",
+    );
+    let label = ui.label("Drive letter (for example E:) or folder");
+    ui.text_edit_singleline(&mut form.target)
+        .labelled_by(label.id);
+    let mut action = None;
+    if ui.button("Choose folder...").clicked() {
+        action = Some(Action::ChooseFolder);
+    }
+    ui.horizontal(|ui| {
+        if primary(ui, colors, "Install") {
+            action = Some(Action::Submit);
+        }
+        if ui.button("Back").clicked() {
+            action = Some(Action::Home);
+        }
+    });
+    action
+}
+
+fn unlocked(ui: &mut egui::Ui, entries: usize) -> Option<Action> {
+    ui.label(format!("Vault unlocked. Entries: {entries}."));
+    ui.weak("The entry list comes in a later version. Until then, use the web view (cm ui).");
+    ui.button("Lock").clicked().then_some(Action::Lock)
+}
+
+/// The one highlighted button of a screen.
+fn primary(ui: &mut egui::Ui, colors: &Palette, text: &str) -> bool {
+    let text = RichText::new(text).color(colors.on_accent);
+    ui.add(Button::new(text).fill(colors.accent)).clicked()
+}
+
+/// What an installation did, for the message line.
+pub fn installed(done: &Installed) -> String {
+    let replaced = if done.replaced {
+        " An older copy was replaced."
+    } else {
+        ""
+    };
+    let vault = if done.vault_found {
+        "which was found and left untouched"
+    } else {
+        "which does not exist yet: open the program there to create one or restore a backup"
+    };
+    let old_copy = if done.old_copy {
+        " A program in the bin folder of that drive was left alone."
+    } else {
+        ""
+    };
+    format!(
+        "Installed and checked: {} ({} KB).{replaced} That copy uses the vault at {}, {vault}.{old_copy}",
+        install::display_path(&done.program),
+        done.kilobytes,
+        install::display_path(&done.vault),
+    )
+}

@@ -1,6 +1,6 @@
 [package]
 name = "cm"
-version = "3.8.0"
+version = "3.9.0"
 edition = "2021"
 description = "Portable credential manager: password/PIN generator + encrypted vault"
 license = "MIT"
@@ -26,13 +26,18 @@ publish = false
 # CP11 are files embedded in the program, not libraries).
 # CP27: no new dependencies (the word list is an embedded file, see docs/WORDLIST.md).
 # CP29: no new dependencies.
+# CP30: eframe/egui (the native window; OpenGL, with screen reader support; its default fonts
+#       and persistence are off) and rfd (the system's file dialogs). The "x11" feature only
+#       matters for building and testing on Linux, as does rfd's "xdg-portal".
 [dependencies]
 arboard = { version = "3", default-features = false }
 argon2 = { version = "0.5", default-features = false, features = ["alloc", "zeroize"] }
 chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
 clap = { version = "4", features = ["derive"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "glow", "x11"] }
 qrcode = { version = "0.14", default-features = false }
 rand = "0.8"
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

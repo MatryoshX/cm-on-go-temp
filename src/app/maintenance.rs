@@ -50,9 +50,9 @@ impl Session {
         Ok((vault::backup(vault)?, vault.data.entries.len()))
     }
 
-    /// An existing vault can only be replaced from an unlocked session; without a vault (a new
-    /// flash drive) a restore is offered on the start screen.
-    pub fn check_restore_allowed(&self) -> Result<(), AppError> {
+    /// For the actions the start screen offers (restore, install): with no vault yet (a new
+    /// flash drive) they need nothing; once there is one, they need it open.
+    pub fn check_open_or_new(&self) -> Result<(), AppError> {
         if self.unlocked.is_none() && self.vault_exists() {
             return Err(AppError::locked());
         }
@@ -62,7 +62,7 @@ impl Session {
     /// Replaces the vault with a backup and keeps it open. The backup's own master password is
     /// asked for, and becomes the vault's. Nothing is changed unless the backup opens.
     pub fn restore(&mut self, file: &[u8], password: &str) -> Result<Restored, AppError> {
-        self.check_restore_allowed()?;
+        self.check_open_or_new()?;
         let backup = vault::open_backup(file, password).map_err(|e| match e {
             VaultError::WrongPasswordOrCorrupt => AppError::new(
                 ErrorKind::Invalid,
@@ -77,9 +77,9 @@ impl Session {
     }
 
     /// Copies the running program to a drive or folder. It writes files outside the vault
-    /// folder, so like the other actions it needs an open session; the vault is not touched.
+    /// folder, so an existing vault must be open first; the vault is not touched.
     pub fn install(&self, target: &str) -> Result<Installed, AppError> {
-        self.open()?;
+        self.check_open_or_new()?;
         Ok(install::install_running(&install::normalize_target(
             target,
         ))?)

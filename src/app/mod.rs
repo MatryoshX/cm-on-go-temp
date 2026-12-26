@@ -19,6 +19,7 @@ mod maintenance;
 pub use entries::{EntryEdit, NewEntry, Secret, SecretEdit};
 pub use error::{AppError, ErrorKind};
 pub use generate::{generate_password, generate_pin};
+pub use maintenance::Restored;
 
 use crate::clipboard::Clipboard;
 use crate::master_password;

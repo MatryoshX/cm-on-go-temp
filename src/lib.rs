@@ -13,6 +13,7 @@ mod cli;
 mod clipboard;
 mod clock;
 mod generator;
+mod gui;
 mod install;
 mod instance_lock;
 mod location;

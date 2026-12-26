@@ -14,7 +14,7 @@ use zeroize::Zeroizing;
 
 /// The clipboard operations we need. Split from `Clipboard` so the clearing logic can be tested
 /// with a fake clipboard (a real clipboard does not exist in the test environment).
-pub trait Board {
+pub trait Board: Send {
     fn set(&mut self, text: &str) -> Result<(), String>;
     fn get(&mut self) -> Result<String, String>;
     fn clear(&mut self) -> Result<(), String>;

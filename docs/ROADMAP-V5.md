@@ -24,8 +24,8 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 | CP | Versi | Isi | Ukuran | Selesai bila | Status |
 |---|---|---|---|---|---|
 | CP28 | - | Uji coba toolkit (15), dokumen saja | - | `docs/NATIVE.md` memuat hasil ukur (bagian 3) dan toolkit dipilih pemilik | Selesai (2026-12-25) |
-| CP29 | 3.8.0 | Logika aplikasi dipisah dari HTTP, tanpa perubahan tampilan (15) | 400 | halaman web berperilaku sama; lapisan baru dites tanpa HTTP | Menunggu verifikasi |
-| CP30 | 3.9.0 | Kerangka jendela native: tema Glacier (14), font, buka/buat/restore, Install di layar awal (13) | 500 | `cm gui` jalan tanpa browser; Install bekerja sebelum vault ada; kunci otomatis bekerja | Direncanakan |
+| CP29 | 3.8.0 | Logika aplikasi dipisah dari HTTP, tanpa perubahan tampilan (15) | 400 | halaman web berperilaku sama; lapisan baru dites tanpa HTTP | Selesai (2026-12-25) |
+| CP30 | 3.9.0 | Kerangka jendela native: tema Glacier (14), font, buka/buat/restore, Install di layar awal (13) | 500 | `cm gui` jalan tanpa browser; Install bekerja sebelum vault ada; kunci otomatis bekerja | Menunggu verifikasi |
 | CP31 | 3.10.0 | Sidebar (1, 2) dan daftar entri (4-8) | 500 | panah di logo; satu tombol tema; tabel hanya Name; pencarian username dan email tetap bekerja | Direncanakan |
 | CP32 | 3.11.0 | Rincian mengambang (9, 10): lihat, salin, QR, hapus | 450 | `Esc` dan klik latar menutup; rahasia tersembunyi lagi; clipboard tetap dibersihkan | Direncanakan |
 | CP33 | 3.12.0 | Form Add/Edit dan pemilih ikon | 500 | semua bidang vault v4 bisa diisi dan diubah; tidak ada data hilang saat disimpan | Direncanakan |
@@ -163,3 +163,16 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   Diuji di sandbox Linux dengan Rust 1.100.1: `cargo fmt --check`, `clippy -D warnings`, seluruh tes, dan
   54 permintaan ke server versi lama dan baru dengan salinan fixture v3 (balasan sama).
   BELUM diuji: `check.ps1` dan CI di Windows, clipboard sungguhan, Install ke drive, dan tampilan di Brave.
+- 2026-12-25, verifikasi CP29: `check.ps1` semua `[OK]`, P1-P8 sesuai (P7: Install ke folder di `C:` ditolak,
+  Install ke flashdisk berhasil), CI hijau.
+- 2026-12-25, CP30 (3.9.0): (1) `src/gui/` berisi jendela native; semua pekerjaan vault lewat `app::Session`.
+  (2) Argon2id dan penulisan drive berjalan di thread terpisah. (3) Kunci otomatis dihitung dari input jendela,
+  berjalan di `App::logic` sehingga tetap aktif saat jendela tersembunyi; jendela kembali ke layar awal (tidak
+  menutup). (4) Install boleh tanpa membuka vault hanya bila vault belum ada (juga lewat API web). (5) Tombol
+  tema dimajukan dari CP31. (6) `egui_extras` ditunda ke CP yang memakai ikon. (7) Satu TTF Noto Sans JP
+  (722.740 byte) untuk semua teks; font mono menyusul saat password ditampilkan.
+  Ukuran: sekitar 850 baris efektif (perkiraan 500). Selisihnya ada di kode tata letak layar dan penghubung
+  aksinya, yang diperkirakan terlalu kecil. Perkiraan CP31-CP34 perlu ditinjau.
+  Diuji di sandbox Linux dengan Rust 1.100.1: `cargo fmt --check`, `clippy -D warnings` (target Linux dan
+  Windows), seluruh tes, dan jendela sungguhan di layar virtual (buat, kunci otomatis 1 menit, password salah).
+  BELUM diuji: apa pun di Windows (tampilan, jendela pilih berkas, jendela diminimalkan, Install, CI).

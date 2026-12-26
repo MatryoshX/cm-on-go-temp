@@ -5,3 +5,4 @@
 *.cmv binary
 *.cmx binary
 *.woff2 binary
+*.ttf binary
