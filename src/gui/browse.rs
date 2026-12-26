@@ -270,7 +270,9 @@ fn rows(ui: &mut egui::Ui, colors: &Palette, browser: &mut Browser) -> Option<Ac
             let key = first.service.to_lowercase();
             // Groups stay open while searching, so a match is never hidden.
             let open = searching || !browser.folded.contains(&key);
-            if grouped && group_row(ui, colors, group, open) && !browser.folded.remove(&key) {
+            let clicked = grouped && group_row(ui, colors, group, open);
+            // A click while searching would change nothing now and surprise later.
+            if clicked && !searching && !browser.folded.remove(&key) {
                 browser.folded.insert(key);
             }
             if !open {
