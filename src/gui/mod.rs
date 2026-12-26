@@ -2,7 +2,9 @@
 // it turns clicks into `app::Session` calls and shows the results.
 //
 // - `view`    : the window's state and what each click does.
-// - `screens` : what each screen looks like.
+// - `screens` : what each screen looks like while the vault is closed.
+// - `browse`  : the open vault (sidebar and entry list).
+// - `icons`   : the embedded pictures.
 // - `worker`  : slow calls (Argon2id, writing to a drive) run off the window's thread.
 // - `idle`    : the automatic lock.
 // - `theme`   : the Glacier colours and the embedded font.
@@ -10,6 +12,8 @@
 // No web engine, no server, and no port. eframe is built without persistence, so the window
 // writes no files of its own.
 
+mod browse;
+mod icons;
 mod idle;
 mod screens;
 mod secret;

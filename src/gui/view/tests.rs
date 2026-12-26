@@ -2,6 +2,7 @@
 // typed and which button was used.
 
 use super::*;
+use crate::app::NewEntry;
 use crate::clipboard::test_support::Fake;
 use crate::clipboard::Clipboard;
 use crate::gui::secret::SecretInput;
@@ -107,7 +108,7 @@ fn starts_without_a_vault_and_creates_one() {
     let mut window = Window::new("create");
     assert!(matches!(window.app.screen, Screen::Start));
     window.type_new_password(PASSWORD, PASSWORD);
-    assert!(matches!(window.app.screen, Screen::Unlocked { entries: 0 }));
+    assert!(matches!(window.app.screen, Screen::Unlocked(_)));
     window.apply(Action::Lock);
     assert!(matches!(window.app.screen, Screen::Unlock(_)));
 }
@@ -132,7 +133,7 @@ fn unlocks_only_with_the_right_password() {
     assert!(window.error().is_some());
     assert!(matches!(window.app.screen, Screen::Unlock(_)));
     window.unlock_with(PASSWORD);
-    assert!(matches!(window.app.screen, Screen::Unlocked { entries: 0 }));
+    assert!(matches!(window.app.screen, Screen::Unlocked(_)));
 }
 
 #[test]
@@ -143,7 +144,7 @@ fn locks_by_itself_after_the_idle_time() {
     window
         .app
         .tick(&window.ctx, now + IDLE - Duration::from_secs(1));
-    assert!(matches!(window.app.screen, Screen::Unlocked { .. }));
+    assert!(matches!(window.app.screen, Screen::Unlocked(_)));
     // A frame without input, as drawn after a timer, is not activity.
     window.frame();
     window.app.tick(&window.ctx, now + IDLE);
@@ -189,7 +190,7 @@ fn restores_a_backup_onto_a_drive_without_a_vault() {
     window.apply(Action::Submit);
     window.wait();
     assert_eq!(window.error(), None);
-    assert!(matches!(window.app.screen, Screen::Unlocked { entries: 0 }));
+    assert!(matches!(window.app.screen, Screen::Unlocked(_)));
     assert!(window.dir.join("vault.cmv").is_file());
 }
 
@@ -202,11 +203,45 @@ fn every_screen_draws_and_the_theme_is_remembered() {
         Screen::Restore(Default::default()),
         Screen::Install(Default::default()),
         Screen::Unlock(Default::default()),
-        Screen::Unlocked { entries: 3 },
+        Screen::Unlocked(Default::default()),
     ] {
         window.apply(Action::Go(screen));
         window.frame();
     }
     window.apply(Action::NextTheme);
     assert_eq!(window.app.worker.session().unwrap().theme(), Theme::Light);
+}
+
+#[test]
+fn lists_entries_and_searches_username_and_email() {
+    let mut window = Window::new("list");
+    window.type_new_password(PASSWORD, PASSWORD);
+    for (name, username, email) in [("Alpha", "walker", ""), ("Beta", "", "post@example.org")] {
+        let new = NewEntry {
+            name: name.to_owned(),
+            username: username.to_owned(),
+            email: email.to_owned(),
+            password: Zeroizing::new("x".to_owned()),
+            ..NewEntry::default()
+        };
+        window.app.worker.session().unwrap().add(new).unwrap();
+    }
+    for (query, expected) in [
+        ("", &["Alpha", "Beta"][..]),
+        ("walk", &["Alpha"]),
+        ("example.org", &["Beta"]),
+        ("nothing", &[]),
+    ] {
+        let Screen::Unlocked(browser) = &mut window.app.screen else {
+            panic!("the vault is open");
+        };
+        browser.query = query.to_owned();
+        window.apply(Action::Search);
+        window.frame();
+        let Screen::Unlocked(browser) = &window.app.screen else {
+            panic!("the vault is open");
+        };
+        let names: Vec<&str> = browser.rows.iter().map(|row| row.name.as_str()).collect();
+        assert_eq!(names, expected, "query {query:?}");
+    }
 }

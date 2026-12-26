@@ -1,5 +1,6 @@
 // What the window shows and what each click does.
 
+use super::browse::{Browser, Row};
 use super::idle::IdleLock;
 use super::screens::{self, Action, Screen};
 use super::theme;
@@ -58,7 +59,7 @@ impl App {
         if self.idle.expired(now) {
             if self.screen.holds_something() {
                 let what = match self.screen {
-                    Screen::Unlocked { .. } => "locked",
+                    Screen::Unlocked(_) => "locked",
                     _ => "what was typed was discarded",
                 };
                 session.lock();
@@ -78,14 +79,12 @@ impl App {
 
     fn finish(&mut self, done: Done) {
         let outcome = match done {
-            Done::Opened(result) => result.map(|entries| {
-                self.screen = Screen::Unlocked { entries };
+            Done::Opened(result) => result.map(|_| {
+                self.show_vault();
                 None
             }),
             Done::Restored(result) => result.map(|restored| {
-                self.screen = Screen::Unlocked {
-                    entries: restored.entries,
-                };
+                self.show_vault();
                 let kept = restored.kept.map_or_else(String::new, |path| {
                     format!(" The vault it replaced is kept as {}.", path.display())
                 });
@@ -141,6 +140,29 @@ impl App {
                 }
             }
             Action::Submit => self.submit(ctx),
+            Action::Search => self.refresh(),
+            Action::Open => {
+                self.message = Some(info(
+                    "Entry details come in a later version. Until then, use the web view (cm ui).",
+                ));
+            }
+        }
+    }
+
+    fn show_vault(&mut self) {
+        self.screen = Screen::Unlocked(Browser::default());
+        self.refresh();
+    }
+
+    /// Reads the rows of the list again, for the current search text.
+    fn refresh(&mut self) {
+        let (Some(session), Screen::Unlocked(browser)) = (self.worker.session(), &mut self.screen)
+        else {
+            return;
+        };
+        match session.entries(&browser.query) {
+            Ok(found) => browser.rows = found.into_iter().map(Row::from).collect(),
+            Err(e) => self.message = Some(error(e.message)),
         }
     }
 

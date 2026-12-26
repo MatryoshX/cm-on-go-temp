@@ -62,6 +62,8 @@ pub fn palette(dark: bool) -> &'static Palette {
 /// `Context::set_theme`.
 pub fn install(ctx: &egui::Context) {
     ctx.set_fonts(fonts());
+    // Turns the embedded SVG pictures (see `icons`) into images.
+    egui_extras::install_image_loaders(ctx);
     for theme in [Theme::Light, Theme::Dark] {
         ctx.set_visuals_of(theme, visuals(theme == Theme::Dark));
     }

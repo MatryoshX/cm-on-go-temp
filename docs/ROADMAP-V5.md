@@ -25,8 +25,8 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 |---|---|---|---|---|---|
 | CP28 | - | Uji coba toolkit (15), dokumen saja | - | `docs/NATIVE.md` memuat hasil ukur (bagian 3) dan toolkit dipilih pemilik | Selesai (2026-12-25) |
 | CP29 | 3.8.0 | Logika aplikasi dipisah dari HTTP, tanpa perubahan tampilan (15) | 400 | halaman web berperilaku sama; lapisan baru dites tanpa HTTP | Selesai (2026-12-25) |
-| CP30 | 3.9.0 | Kerangka jendela native: tema Glacier (14), font, buka/buat/restore, Install di layar awal (13) | 500 | `cm gui` jalan tanpa browser; Install bekerja sebelum vault ada; kunci otomatis bekerja | Menunggu verifikasi |
-| CP31 | 3.10.0 | Sidebar (1, 2) dan daftar entri (4-8) | 500 | panah di logo; satu tombol tema; tabel hanya Name; pencarian username dan email tetap bekerja | Direncanakan |
+| CP30 | 3.9.0 | Kerangka jendela native: tema Glacier (14), font, buka/buat/restore, Install di layar awal (13) | 500 | `cm gui` jalan tanpa browser; Install bekerja sebelum vault ada; kunci otomatis bekerja | Selesai (2026-12-26) |
+| CP31 | 3.10.0 | Sidebar (1, 2) dan daftar entri (4-8) | 500 | panah di logo; satu tombol tema; tabel hanya Name; pencarian username dan email tetap bekerja | Menunggu verifikasi |
 | CP32 | 3.11.0 | Rincian mengambang (9, 10): lihat, salin, QR, hapus | 450 | `Esc` dan klik latar menutup; rahasia tersembunyi lagi; clipboard tetap dibersihkan | Direncanakan |
 | CP33 | 3.12.0 | Form Add/Edit dan pemilih ikon | 500 | semua bidang vault v4 bisa diisi dan diubah; tidak ada data hilang saat disimpan | Direncanakan |
 | CP34 | 3.13.0 | Generator (11, 12, dan keputusan 3-5) | 450 | teks opsi tidak bergeser; Length 4-256 bisa diketik dan diubah dengan panah; jumlah kanji sesuai pilihan (dites); perkiraan bit memperhitungkannya | Direncanakan |
@@ -176,3 +176,14 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   Diuji di sandbox Linux dengan Rust 1.100.1: `cargo fmt --check`, `clippy -D warnings` (target Linux dan
   Windows), seluruh tes, dan jendela sungguhan di layar virtual (buat, kunci otomatis 1 menit, password salah).
   BELUM diuji: apa pun di Windows (tampilan, jendela pilih berkas, jendela diminimalkan, Install, CI).
+- 2026-12-26, verifikasi CP30: `check.ps1` semua `[OK]`, P1-P11 sesuai, CI hijau.
+- 2026-12-26, CP31 (3.10.0): (1) Sidebar dan daftar entri di `src/gui/browse.rs`, ikon di `src/gui/icons.rs`.
+  (2) Sidebar hanya memuat menu yang sudah berfungsi (Entries, tema, Lock); "+ Add" tampil nonaktif sampai CP33,
+  dan klik baris menampilkan pesan sampai CP32. (3) Pengelompokan per layanan tetap seperti halaman web.
+  (4) Huruf pengganti ikon memakai satu warna aksen. (5) Daftar alias ikon sementara ada dua (`app.js` dan
+  `icons.rs`); `icons.json` dan `favicon.svg` harus dipindah dari `web/` di CP36. (6) Dependensi `egui_extras`
+  (fitur `svg`). (7) Pengiriman pertama lewat branch `cp31` dan pull request.
+  Ukuran: sekitar 500 baris efektif (perkiraan 750).
+  Diuji di sandbox Linux dengan Rust 1.100.1: `cargo fmt --check`, `clippy -D warnings` (target Linux dan
+  Windows), seluruh tes, dan jendela sungguhan di layar virtual (tema gelap, daftar, sidebar terlipat).
+  BELUM diuji: apa pun di Windows, tema terang di jendela sungguhan, keyboard, pembaca layar, dan CI.
