@@ -1,7 +1,8 @@
-// The open vault (CP31): a sidebar and the list of entries. Rows are a copy of the names, so
+// The open vault (CP31): a sidebar, the list of entries, and the window over it. Rows are a copy of the names, so
 // drawing needs no access to the session; the list holds no secrets.
 
 use super::detail::Detail;
+use super::form::EntryForm;
 use super::icons::{self, Glyph};
 use super::screens::{message_line, theme_glyph, Action};
 use super::theme::Palette;
@@ -9,8 +10,8 @@ use super::view::Message;
 use crate::settings::Theme;
 use crate::vault::Entry;
 use eframe::egui::{
-    self, pos2, vec2, Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Layout, Rect,
-    Response, Role, Sense, Stroke, StrokeKind, WidgetInfo,
+    self, pos2, vec2, Align, Align2, Color32, CornerRadius, FontId, Frame, Layout, Rect, Response,
+    Role, Sense, Stroke, StrokeKind, WidgetInfo,
 };
 use std::collections::BTreeSet;
 
@@ -43,6 +44,8 @@ pub struct Browser {
     pub rows: Vec<Row>,
     /// The entry whose window is open.
     pub detail: Option<Box<Detail>>,
+    /// The add or edit form; it is drawn instead of the detail window.
+    pub form: Option<Box<EntryForm>>,
     /// Services (lower case) whose group is closed.
     folded: BTreeSet<String>,
     /// The sidebar is shrunk to its icons.
@@ -72,8 +75,8 @@ pub fn show(
     message: Option<&Message>,
 ) -> Option<Action> {
     let mut action = sidebar(ui, colors, browser, theme);
-    // While an entry's window is open the message belongs there, above the list.
-    let below = message.filter(|_| browser.detail.is_none());
+    // While a window is open the message belongs there, above the list.
+    let below = message.filter(|_| browser.detail.is_none() && browser.form.is_none());
     egui::CentralPanel::default().show(ui, |ui| {
         let margin = ((ui.available_width() - LIST_WIDTH) / 2.0).max(0.0);
         ui.horizontal_top(|ui| {
@@ -85,7 +88,12 @@ pub fn show(
             });
         });
     });
-    if let Some(detail) = &mut browser.detail {
+    if let Some(form) = &mut browser.form {
+        action = form
+            .show(ui.ctx(), colors, message)
+            .map(Action::Form)
+            .or(action);
+    } else if let Some(detail) = &mut browser.detail {
         action = detail
             .show(ui.ctx(), colors, message)
             .map(Action::Detail)
@@ -223,8 +231,9 @@ fn list(
     let mut action = None;
     ui.horizontal(|ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add_enabled(false, Button::new("+ Add"))
-                .on_disabled_hover_text("Comes in a later version. Use the web view (cm ui).");
+            if ui.button("+ Add").clicked() {
+                action = Some(Action::New);
+            }
             let field = egui::TextEdit::singleline(&mut browser.query)
                 .hint_text("Search name, username, email...")
                 .desired_width(ui.available_width());
@@ -263,7 +272,7 @@ fn rows(ui: &mut egui::Ui, colors: &Palette, browser: &mut Browser) -> Option<Ac
         ui.label(if searching {
             "No entry matches this search."
         } else {
-            "No entries yet. To add one, use the web view (cm ui) for now."
+            "No entries yet. Add one with \"+ Add\"."
         });
         return None;
     }

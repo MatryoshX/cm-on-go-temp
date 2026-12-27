@@ -5,6 +5,7 @@
 // - `screens` : what each screen looks like while the vault is closed.
 // - `browse`  : the open vault (sidebar and entry list).
 // - `detail`  : one entry, in a floating window over the list.
+// - `form`    : adding and editing an entry; `picker` chooses its icon.
 // - `icons`   : the embedded pictures.
 // - `worker`  : slow calls (Argon2id, writing to a drive) run off the window's thread.
 // - `idle`    : the automatic lock.
@@ -15,8 +16,10 @@
 
 mod browse;
 mod detail;
+mod form;
 mod icons;
 mod idle;
+mod picker;
 mod screens;
 mod secret;
 mod theme;

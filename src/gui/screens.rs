@@ -3,6 +3,7 @@
 
 use super::browse::{self, Browser};
 use super::detail::DetailAction;
+use super::form::FormAction;
 use super::icons::{self, Glyph};
 use super::secret::SecretInput;
 use super::theme::Palette;
@@ -88,6 +89,9 @@ pub enum Action {
     Open(String),
     /// Something was done in the window of one entry.
     Detail(DetailAction),
+    /// "+ Add" was chosen.
+    New,
+    Form(FormAction),
 }
 
 /// Draws the whole window.

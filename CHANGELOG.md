@@ -5,7 +5,11 @@ GitHub. Entri teratas ditulis "menunggu verifikasi"; tanggalnya diisi di paket C
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
-## 3.11.0 - CP32 - menunggu verifikasi
+## 3.12.0 - CP33 - menunggu verifikasi
+- Jendela native: tambah entri ("+ Add") dan ubah entri (ikon pensil di rincian) lewat form mengambang berisi semua bidang, termasuk pemilih ikon. Isian yang belum disimpan ditanyakan dulu sebelum dibuang. Generator belum ada di form.
+- Tidak ada dependensi baru. Format vault tidak berubah.
+
+## 3.11.0 - CP32 - 2026-12-27
 - Jendela native: klik entri membuka rincian mengambang untuk melihat, menampilkan, menyalin, QR, dan menghapus. `Esc` atau klik di luar menutup; rahasia tersembunyi lagi sendiri. Tambah/ubah entri masih lewat `cm ui`.
 - Tidak ada dependensi baru. Format vault tidak berubah.
 
