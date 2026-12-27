@@ -1,6 +1,8 @@
 // What the window shows and what each click does.
 
 use super::browse::{Browser, Row};
+use super::detail::{Detail, DetailAction, Shown};
+use super::icons;
 use super::idle::IdleLock;
 use super::screens::{self, Action, Screen};
 use super::theme;
@@ -45,7 +47,7 @@ impl App {
     }
 
     /// Work that does not depend on the window being visible: results of the worker, the
-    /// automatic lock, and clearing the clipboard.
+    /// automatic lock, hiding what was shown, and clearing the clipboard.
     fn tick(&mut self, ctx: &egui::Context, now: Instant) {
         if let Some(done) = self.worker.poll() {
             // The time spent waiting does not count as being away.
@@ -68,9 +70,14 @@ impl App {
             }
             self.idle.note_input(now);
         }
-        let wake = session
-            .clipboard_due()
-            .map_or(self.idle.due(), |due| due.min(self.idle.due()));
+        let hide = match &mut self.screen {
+            Screen::Unlocked(browser) => browser.detail.as_mut().and_then(|d| d.expire(now)),
+            _ => None,
+        };
+        let wake = [session.clipboard_due(), hide]
+            .into_iter()
+            .flatten()
+            .fold(self.idle.due(), Instant::min);
         for notice in session.take_notices() {
             self.message = Some(error(notice));
         }
@@ -141,11 +148,8 @@ impl App {
             }
             Action::Submit => self.submit(ctx),
             Action::Search => self.refresh(),
-            Action::Open => {
-                self.message = Some(info(
-                    "Entry details come in a later version. Until then, use the web view (cm ui).",
-                ));
-            }
+            Action::Open(name) => self.open_entry(&name),
+            Action::Detail(action) => self.entry_action(action),
         }
     }
 
@@ -163,6 +167,77 @@ impl App {
         match session.entries(&browser.query) {
             Ok(found) => browser.rows = found.into_iter().map(Row::from).collect(),
             Err(e) => self.message = Some(error(e.message)),
+        }
+    }
+
+    fn open_entry(&mut self, name: &str) {
+        let (Some(session), Screen::Unlocked(browser)) = (self.worker.session(), &mut self.screen)
+        else {
+            return;
+        };
+        self.message = None;
+        match session.entry(name) {
+            Ok(entry) => {
+                let icon = icons::resolve(&entry.icon, &entry.service, &entry.url);
+                browser.detail = Some(Box::new(Detail::new(entry, icon)));
+            }
+            Err(e) => self.message = Some(error(e.message)),
+        }
+    }
+
+    /// What was asked for in the window of one entry.
+    fn entry_action(&mut self, action: DetailAction) {
+        let (Some(session), Screen::Unlocked(browser)) = (self.worker.session(), &mut self.screen)
+        else {
+            return;
+        };
+        let Some(detail) = &mut browser.detail else {
+            return;
+        };
+        self.message = None;
+        let now = Instant::now();
+        let deleting = matches!(action, DetailAction::Delete);
+        let outcome = match action {
+            DetailAction::Close => {
+                browser.detail = None;
+                Ok(None)
+            }
+            DetailAction::Reveal(which) if detail.is_revealed(which) => {
+                detail.hide();
+                Ok(None)
+            }
+            DetailAction::Reveal(which) => session.secret(&detail.name, which).map(|value| {
+                let value = Zeroizing::new(value.to_owned());
+                detail.show_secret(Shown::Value(which, value), now);
+                None
+            }),
+            DetailAction::Copy(which) => session.copy_secret(&detail.name, which).map(|()| {
+                Some(info(format!(
+                    "Copied; cleared automatically in {} seconds if you have not replaced it.",
+                    session.clear_after().as_secs()
+                )))
+            }),
+            DetailAction::Qr => session.password_qr(&detail.name).map(|(width, cells)| {
+                detail.show_secret(Shown::Qr(width, Zeroizing::new(cells)), now);
+                None
+            }),
+            DetailAction::Delete => session.delete(&detail.name).map(|()| {
+                browser.detail = None;
+                Some(info("Entry deleted."))
+            }),
+        };
+        match outcome {
+            Ok(message) => self.message = message,
+            Err(e) => {
+                self.message = Some(error(e.message));
+                // A failed write locks the vault.
+                if session.check_unlocked().is_err() {
+                    self.screen = Screen::home(session.vault_exists());
+                }
+            }
+        }
+        if deleting {
+            self.refresh();
         }
     }
 

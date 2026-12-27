@@ -2,13 +2,14 @@
 // the vault, a file, or another screen is returned as an `Action`.
 
 use super::browse::{self, Browser};
+use super::detail::DetailAction;
 use super::icons::{self, Glyph};
 use super::secret::SecretInput;
 use super::theme::Palette;
 use super::view::Message;
 use crate::install::{self, Installed};
 use crate::settings::Theme;
-use eframe::egui::{self, Button, RichText, Role, Sense, WidgetInfo};
+use eframe::egui::{self, Button, Response, RichText, Role, Sense, WidgetInfo};
 use std::path::PathBuf;
 use zeroize::Zeroizing;
 
@@ -83,8 +84,10 @@ pub enum Action {
     Submit,
     /// The search text changed.
     Search,
-    /// A row of the list was chosen.
-    Open,
+    /// A row of the list was chosen: the name of the entry.
+    Open(String),
+    /// Something was done in the window of one entry.
+    Detail(DetailAction),
 }
 
 /// Draws the whole window.
@@ -129,12 +132,7 @@ pub fn show(
                         });
                     }
                     if let Some(message) = message {
-                        let color = if message.is_error {
-                            colors.danger
-                        } else {
-                            colors.muted
-                        };
-                        ui.colored_label(color, &message.text);
+                        message_line(ui, colors, message);
                     }
                 });
             });
@@ -265,19 +263,35 @@ pub fn theme_glyph(theme: Theme) -> Glyph {
 /// The theme button of the closed-vault screens: the icon of the theme in use.
 fn theme_button(ui: &mut egui::Ui, colors: &Palette, theme: Theme) -> bool {
     let label = format!("Theme: {theme:?}");
+    icon_button(ui, colors, theme_glyph(theme), &label).clicked()
+}
+
+/// A button that is only a picture, without a frame. `label` is its tooltip and the name a
+/// screen reader says.
+pub fn icon_button(ui: &mut egui::Ui, colors: &Palette, glyph: Glyph, label: &str) -> Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &label));
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
     let color = if response.hovered() || response.has_focus() {
         colors.accent
     } else {
         colors.text
     };
-    icons::glyph(ui, rect.shrink(6.0), theme_glyph(theme), color);
-    response.on_hover_text(label).clicked()
+    icons::glyph(ui, rect.shrink(6.0), glyph, color);
+    response.on_hover_text(label)
+}
+
+/// The outcome of the last action, red when it failed.
+pub fn message_line(ui: &mut egui::Ui, colors: &Palette, message: &Message) {
+    let color = if message.is_error {
+        colors.danger
+    } else {
+        colors.muted
+    };
+    ui.colored_label(color, &message.text);
 }
 
 /// The one highlighted button of a screen.
-fn primary(ui: &mut egui::Ui, colors: &Palette, text: &str) -> bool {
+pub fn primary(ui: &mut egui::Ui, colors: &Palette, text: &str) -> bool {
     let text = RichText::new(text).color(colors.on_accent);
     ui.add(Button::new(text).fill(colors.accent)).clicked()
 }

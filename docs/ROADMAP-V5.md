@@ -26,8 +26,8 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 | CP28 | - | Uji coba toolkit (15), dokumen saja | - | `docs/NATIVE.md` memuat hasil ukur (bagian 3) dan toolkit dipilih pemilik | Selesai (2026-12-25) |
 | CP29 | 3.8.0 | Logika aplikasi dipisah dari HTTP, tanpa perubahan tampilan (15) | 400 | halaman web berperilaku sama; lapisan baru dites tanpa HTTP | Selesai (2026-12-25) |
 | CP30 | 3.9.0 | Kerangka jendela native: tema Glacier (14), font, buka/buat/restore, Install di layar awal (13) | 500 | `cm gui` jalan tanpa browser; Install bekerja sebelum vault ada; kunci otomatis bekerja | Selesai (2026-12-26) |
-| CP31 | 3.10.0 | Sidebar (1, 2) dan daftar entri (4-8) | 500 | panah di logo; satu tombol tema; tabel hanya Name; pencarian username dan email tetap bekerja | Menunggu verifikasi |
-| CP32 | 3.11.0 | Rincian mengambang (9, 10): lihat, salin, QR, hapus | 450 | `Esc` dan klik latar menutup; rahasia tersembunyi lagi; clipboard tetap dibersihkan | Direncanakan |
+| CP31 | 3.10.0 | Sidebar (1, 2) dan daftar entri (4-8) | 500 | panah di logo; satu tombol tema; tabel hanya Name; pencarian username dan email tetap bekerja | Selesai (2026-12-26) |
+| CP32 | 3.11.0 | Rincian mengambang (9, 10): lihat, salin, QR, hapus | 450 | `Esc` dan klik latar menutup; rahasia tersembunyi lagi; clipboard tetap dibersihkan | Menunggu verifikasi |
 | CP33 | 3.12.0 | Form Add/Edit dan pemilih ikon | 500 | semua bidang vault v4 bisa diisi dan diubah; tidak ada data hilang saat disimpan | Direncanakan |
 | CP34 | 3.13.0 | Generator (11, 12, dan keputusan 3-5) | 450 | teks opsi tidak bergeser; Length 4-256 bisa diketik dan diubah dengan panah; jumlah kanji sesuai pilihan (dites); perkiraan bit memperhitungkannya | Direncanakan |
 | CP35 | 3.14.0 | Ganti password, backup/restore, Install, About (3), pintasan keyboard | 450 | semua fitur halaman web ada di GUI (daftar periksa di `APPLY.md`) | Direncanakan |
@@ -187,3 +187,13 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   Diuji di sandbox Linux dengan Rust 1.100.1: `cargo fmt --check`, `clippy -D warnings` (target Linux dan
   Windows), seluruh tes, dan jendela sungguhan di layar virtual (tema gelap, daftar, sidebar terlipat).
   BELUM diuji: apa pun di Windows, tema terang di jendela sungguhan, keyboard, pembaca layar, dan CI.
+- 2026-12-26, verifikasi CP31: `check.ps1` semua `[OK]`, P1-P10 sesuai, CI hijau; commit `ee68eb8`.
+- CP32 (3.11.0): (1) Rincian entri di `src/gui/detail.rs`; aksinya lewat `app::Session`. (2) Waktu tampil
+  sama dengan halaman web: rahasia 15 detik, QR 30 detik; hanya satu yang terbuka. (3) Nilai rahasia tidak
+  bisa diseleksi, jadi menyalin hanya lewat tombol yang membersihkan clipboard. (4) Hapus dikonfirmasi di
+  jendela yang sama; `Esc` membatalkan pertanyaan lebih dulu. (5) Font mono belum ditambahkan (lihat
+  catatan CP30): huruf `l` dan `I` mirip di Noto Sans JP. (6) Permintaan pemilik: entri CHANGELOG diberi
+  tanggal setelah verifikasi; CP0, CP25, CP28 dilengkapi, tanggal CP30 dikoreksi ke 2026-12-26.
+  Ukuran: sekitar 400 baris efektif (perkiraan 450). Diuji di sandbox Linux dengan Rust 1.100.1:
+  `check.ps1`, `clippy -D warnings` (target Linux dan Windows), 308 tes, dan jendela di layar virtual.
+  BELUM diuji: apa pun di Windows, tema terang, keyboard, pembaca layar, clipboard sungguhan, dan CI.
