@@ -1,19 +1,27 @@
 # Changelog
 
-Satu sampai tiga baris per versi, terbaru di atas. Tanggal = tanggal commit masuk ke GitHub.
+Satu sampai tiga baris per CP (termasuk CP dokumen), terbaru di atas. Tanggal = tanggal commit masuk ke
+GitHub. Entri teratas ditulis "menunggu verifikasi"; tanggalnya diisi di paket CP berikutnya.
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
+
+## 3.11.0 - CP32 - menunggu verifikasi
+- Jendela native: klik entri membuka rincian mengambang untuk melihat, menampilkan, menyalin, QR, dan menghapus. `Esc` atau klik di luar menutup; rahasia tersembunyi lagi sendiri. Tambah/ubah entri masih lewat `cm ui`.
+- Tidak ada dependensi baru. Format vault tidak berubah.
 
 ## 3.10.0 - CP31 - 2026-12-26
 - Jendela native (`cm gui`): sidebar (logo sebagai tombol lipat, satu tombol tema) dan daftar entri berikon dengan pengelompokan layanan dan pencarian. Rincian dan form entri belum ada.
 - Dependensi baru: `egui_extras` (ikon SVG). Format vault tidak berubah.
 
-## 3.9.0 - CP30 - 2026-12-25
+## 3.9.0 - CP30 - 2026-12-26
 - Jendela native pertama (`cm gui`, masih dikembangkan): buat, buka, dan pulihkan vault, Install sebelum vault ada, kunci otomatis, tema Glacier. Daftar entri belum ada; `cm ui` tetap tampilan utama.
 - Dependensi baru: `eframe`/`egui` dan `rfd`. Format vault tidak berubah.
 
 ## 3.8.0 - CP29 - 2026-12-25
 - Persiapan GUI native: logika aplikasi dipindah dari API web ke lapisan `src/app/` dengan pemanggilan bertipe; halaman web hanya menerjemahkan JSON. Tampilan, perilaku, dan format vault tidak berubah.
+
+## 3.7.0 - CP28 - 2026-12-25
+- Dokumen saja: uji coba `egui` dan Slint (`docs/NATIVE.md`); `egui` dipilih.
 
 ## 3.7.0 - CP27 - 2026-12-22
 - Master password baru yang mudah ditebak ditolak (buat vault dan ganti password); tombol "Suggest a passphrase" dan `cm passphrase` memberi 5 kata acak. Vault lama tidak terpengaruh.
@@ -22,6 +30,9 @@ Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP
 ## 3.6.0 - CP26 - 2026-12-22
 - Jendela aplikasi memakai profil browser sementara yang kosong (tanpa ekstensimu) secara bawaan; `--browser-profile` memakai profil harianmu. Folder profil yang tertinggal dihapus saat jendela berikutnya dibuka.
 - `passwd` (CLI dan halaman) mengukur ulang Argon2id di komputer yang dipakai, tidak pernah lebih lemah dari sebelumnya. Pemeriksa ejaan browser dimatikan di seluruh halaman. Actions dipatok ke hash commit, ditambah Dependabot.
+
+## 3.5.0 - CP25 - 2026-12-21
+- Dokumen saja: model ancaman diperbarui dan perbandingan dengan 1Password/Bitwarden (`docs/KEAMANAN.md`).
 
 ## 3.5.0 - CP24 - 2026-12-21
 - Entri punya bidang Email, dan PIN punya tempat sendiri di samping Password dan Secret key; tiap rahasia bisa dihapus (juga lewat CLI: `--email`, `--pin`, `--clear-password`, `--clear-pin`).
@@ -127,3 +138,6 @@ Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP
 
 ## 0.1.0 - CP1 - 2026-11-26
 - Generator password dan PIN.
+
+## 0.0.0 - CP0 - 2026-11-25
+- Kerangka proyek, ROADMAP, dan panduan setup Windows.
