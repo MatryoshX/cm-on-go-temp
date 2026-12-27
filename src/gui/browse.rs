@@ -1,8 +1,9 @@
 // The open vault (CP31): a sidebar and the list of entries. Rows are a copy of the names, so
-// drawing needs no access to the session; secrets never come here.
+// drawing needs no access to the session; the list holds no secrets.
 
+use super::detail::Detail;
 use super::icons::{self, Glyph};
-use super::screens::{theme_glyph, Action};
+use super::screens::{message_line, theme_glyph, Action};
 use super::theme::Palette;
 use super::view::Message;
 use crate::settings::Theme;
@@ -40,6 +41,8 @@ impl From<&Entry> for Row {
 pub struct Browser {
     pub query: String,
     pub rows: Vec<Row>,
+    /// The entry whose window is open.
+    pub detail: Option<Box<Detail>>,
     /// Services (lower case) whose group is closed.
     folded: BTreeSet<String>,
     /// The sidebar is shrunk to its icons.
@@ -69,6 +72,8 @@ pub fn show(
     message: Option<&Message>,
 ) -> Option<Action> {
     let mut action = sidebar(ui, colors, browser, theme);
+    // While an entry's window is open the message belongs there, above the list.
+    let below = message.filter(|_| browser.detail.is_none());
     egui::CentralPanel::default().show(ui, |ui| {
         let margin = ((ui.available_width() - LIST_WIDTH) / 2.0).max(0.0);
         ui.horizontal_top(|ui| {
@@ -76,10 +81,16 @@ pub fn show(
             ui.vertical(|ui| {
                 ui.set_width(LIST_WIDTH.min(ui.available_width()));
                 ui.add_space(12.0);
-                action = list(ui, colors, browser, message).or(action.take());
+                action = list(ui, colors, browser, below).or(action.take());
             });
         });
     });
+    if let Some(detail) = &mut browser.detail {
+        action = detail
+            .show(ui.ctx(), colors, message)
+            .map(Action::Detail)
+            .or(action);
+    }
     action
 }
 
@@ -225,12 +236,7 @@ fn list(
         });
     });
     if let Some(message) = message {
-        let color = if message.is_error {
-            colors.danger
-        } else {
-            colors.muted
-        };
-        ui.colored_label(color, &message.text);
+        message_line(ui, colors, message);
     }
     Frame::new()
         .fill(colors.surface)
@@ -280,7 +286,7 @@ fn rows(ui: &mut egui::Ui, colors: &Palette, browser: &mut Browser) -> Option<Ac
             }
             for row in group {
                 if entry_row(ui, colors, row, grouped) {
-                    action = Some(Action::Open);
+                    action = Some(Action::Open(row.name.clone()));
                 }
             }
         }
@@ -295,17 +301,16 @@ fn badge(ui: &egui::Ui, colors: &Palette, rect: Rect, icon: Option<&'static str>
         .rect(rect, 6.0, colors.surface, stroke, StrokeKind::Inside);
     match icon {
         Some(name) => icons::service(ui, rect.shrink(6.0), name, colors.accent),
-        None => {
-            let letter: String = label.chars().take(1).flat_map(char::to_uppercase).collect();
-            ui.painter().text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                letter,
-                FontId::proportional(14.0),
-                colors.accent,
-            );
-        }
+        None => letter(ui, rect, label, colors.accent),
     }
+}
+
+/// The first letter of `label`, for an entry without a service icon.
+pub fn letter(ui: &egui::Ui, rect: Rect, label: &str, color: Color32) {
+    let first: String = label.chars().take(1).flat_map(char::to_uppercase).collect();
+    let font = FontId::proportional(14.0);
+    ui.painter()
+        .text(rect.center(), Align2::CENTER_CENTER, first, font, color);
 }
 
 /// The header of one service's entries; true when clicked.

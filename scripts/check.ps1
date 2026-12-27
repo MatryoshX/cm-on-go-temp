@@ -42,6 +42,11 @@ $changelogVersion = ''
 if ($null -ne $top) { $changelogVersion = $top.Matches[0].Groups[1].Value }
 Report ($cargoVersion -eq $changelogVersion) ('versi Cargo.toml ({0}) sama dengan entri teratas CHANGELOG.md ({1})' -f $cargoVersion, $changelogVersion)
 
+# Only the top entry may still wait for its date; every older one has its commit date.
+$undated = @(Select-String -Path 'CHANGELOG.md' -Pattern '^## ' | Select-Object -Skip 1 |
+    Where-Object { $_.Line -notmatch ' - \d{4}-\d{2}-\d{2}$' })
+Report ($undated.Count -eq 0) ('entri CHANGELOG.md di bawah yang teratas sudah bertanggal ({0} belum)' -f $undated.Count)
+
 $run = Capture 'cargo' @('run', '--locked', '--quiet', '--', '--version')
 Report (($run.Code -eq 0) -and ($run.Text -match ('\b' + [regex]::Escape($cargoVersion) + '\b'))) ('cm --version menyebut {0}' -f $cargoVersion)
 

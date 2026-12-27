@@ -4,6 +4,7 @@
 // - `view`    : the window's state and what each click does.
 // - `screens` : what each screen looks like while the vault is closed.
 // - `browse`  : the open vault (sidebar and entry list).
+// - `detail`  : one entry, in a floating window over the list.
 // - `icons`   : the embedded pictures.
 // - `worker`  : slow calls (Argon2id, writing to a drive) run off the window's thread.
 // - `idle`    : the automatic lock.
@@ -13,6 +14,7 @@
 // writes no files of its own.
 
 mod browse;
+mod detail;
 mod icons;
 mod idle;
 mod screens;

@@ -63,6 +63,12 @@ pub enum Glyph {
     Left,
     Right,
     Down,
+    Eye,
+    EyeOff,
+    Copy,
+    Qr,
+    Trash,
+    Close,
 }
 
 impl Glyph {
@@ -76,6 +82,12 @@ impl Glyph {
             Self::Left => "M15 6l-6 6 6 6",
             Self::Right => "M9 6l6 6-6 6",
             Self::Down => "M6 9l6 6 6-6",
+            Self::Eye => "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+            Self::EyeOff => "M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A16.6 16.6 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 4.2-.9M9.9 9.9a3 3 0 0 0 4.2 4.2",
+            Self::Copy => "M9 9h11v11H9zM5 15H4V4h11v1",
+            Self::Qr => "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h2M20 14h1M14 17v4M17 18h4M17 21h4",
+            Self::Trash => "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
+            Self::Close => "M6 6l12 12M18 6L6 18",
         }
     }
 }

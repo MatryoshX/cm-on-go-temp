@@ -2,7 +2,7 @@
 // typed and which button was used.
 
 use super::*;
-use crate::app::NewEntry;
+use crate::app::{NewEntry, Secret};
 use crate::clipboard::test_support::Fake;
 use crate::clipboard::Clipboard;
 use crate::gui::secret::SecretInput;
@@ -17,6 +17,7 @@ struct Window {
     app: App,
     ctx: egui::Context,
     dir: PathBuf,
+    clipboard: Fake,
 }
 
 impl Window {
@@ -24,7 +25,8 @@ impl Window {
         let dir = std::env::temp_dir().join(format!("cm-gui-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let clipboard = Clipboard::with_board(Box::new(Fake::default()), Duration::from_secs(20));
+        let fake = Fake::default();
+        let clipboard = Clipboard::with_board(Box::new(fake.clone()), Duration::from_secs(20));
         let mut session = Session::new(dir.join("vault.cmv"), clipboard, IDLE);
         session.unlock_target = Duration::from_millis(1);
         let ctx = egui::Context::default();
@@ -33,6 +35,7 @@ impl Window {
             app: App::new(&ctx, session),
             ctx,
             dir,
+            clipboard: fake,
         }
     }
 
@@ -41,10 +44,20 @@ impl Window {
     }
 
     fn frame(&mut self) {
+        self.input(Vec::new());
+    }
+
+    fn input(&mut self, events: Vec<egui::Event>) {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(880.0, 640.0),
+            )),
+            events,
+            ..Default::default()
+        };
         let app = &mut self.app;
-        let mut output = self
-            .ctx
-            .run_ui(egui::RawInput::default(), |ui| app.draw(ui, None));
+        let mut output = self.ctx.run_ui(input, |ui| app.draw(ui, None));
         // Nothing is painted, so the textures are dropped on purpose.
         output.textures_delta.clear();
     }
@@ -72,6 +85,38 @@ impl Window {
         self.apply(Action::Go(Screen::Unlock(field)));
         self.apply(Action::Submit);
         self.wait();
+    }
+
+    /// A new vault holding one entry, with that entry's window open.
+    fn with_open_entry(name: &str) -> Self {
+        let mut window = Self::new(name);
+        window.type_new_password(PASSWORD, PASSWORD);
+        let new = NewEntry {
+            name: "bank".to_owned(),
+            password: Zeroizing::new("s3cret-value".to_owned()),
+            ..NewEntry::default()
+        };
+        window.app.worker.session().unwrap().add(new).unwrap();
+        window.apply(Action::Search);
+        window.apply(Action::Open("bank".to_owned()));
+        window.frame();
+        window
+    }
+
+    fn detail(&self) -> Option<&Detail> {
+        match &self.app.screen {
+            Screen::Unlocked(browser) => browser.detail.as_deref(),
+            _ => None,
+        }
+    }
+
+    fn entry_action(&mut self, action: DetailAction) {
+        self.apply(Action::Detail(action));
+        self.frame();
+    }
+
+    fn copied(&self) -> Option<String> {
+        self.clipboard.0.lock().unwrap().clone()
     }
 
     fn error(&self) -> Option<&str> {
@@ -244,4 +289,94 @@ fn lists_entries_and_searches_username_and_email() {
         let names: Vec<&str> = browser.rows.iter().map(|row| row.name.as_str()).collect();
         assert_eq!(names, expected, "query {query:?}");
     }
+}
+
+fn key(key: egui::Key) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+fn click(pos: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+#[test]
+fn escape_closes_the_entry_window() {
+    let mut window = Window::with_open_entry("escape");
+    assert!(window.detail().is_some());
+    window.input(vec![key(egui::Key::Escape)]);
+    assert!(window.detail().is_none());
+}
+
+#[test]
+fn a_click_outside_closes_the_entry_window() {
+    let mut window = Window::with_open_entry("outside");
+    window.frame();
+    let corner = egui::pos2(4.0, 4.0);
+    window.input(vec![egui::Event::PointerMoved(corner)]);
+    window.input(vec![click(corner, true)]);
+    window.input(vec![click(corner, false)]);
+    assert!(window.detail().is_none());
+}
+
+#[test]
+fn a_shown_password_is_hidden_again() {
+    let mut window = Window::with_open_entry("reveal");
+    let shown = |window: &Window| window.detail().unwrap().is_revealed(Secret::Password);
+    window.entry_action(DetailAction::Reveal(Secret::Password));
+    assert!(shown(&window));
+    window.entry_action(DetailAction::Reveal(Secret::Password));
+    assert!(!shown(&window), "the same button hides it");
+
+    window.entry_action(DetailAction::Reveal(Secret::Password));
+    window
+        .app
+        .tick(&window.ctx, Instant::now() + Duration::from_secs(16));
+    assert!(!shown(&window), "it hides by itself");
+
+    window.entry_action(DetailAction::Reveal(Secret::Password));
+    window.entry_action(DetailAction::Close);
+    window.apply(Action::Open("bank".to_owned()));
+    assert!(!shown(&window), "a reopened window starts hidden");
+}
+
+#[test]
+fn a_copied_password_is_cleared() {
+    let mut window = Window::with_open_entry("copy");
+    window.entry_action(DetailAction::Copy(Secret::Password));
+    assert_eq!(window.copied().as_deref(), Some("s3cret-value"));
+    window.entry_action(DetailAction::Close);
+    window
+        .app
+        .tick(&window.ctx, Instant::now() + Duration::from_secs(21));
+    assert_eq!(window.copied(), None);
+
+    window.apply(Action::Open("bank".to_owned()));
+    window.entry_action(DetailAction::Copy(Secret::Password));
+    window.apply(Action::Lock);
+    assert_eq!(window.copied(), None);
+}
+
+#[test]
+fn an_entry_is_deleted_from_its_window() {
+    let mut window = Window::with_open_entry("delete");
+    window.entry_action(DetailAction::Qr);
+    assert_eq!(window.error(), None);
+    window.entry_action(DetailAction::Delete);
+    assert!(window.detail().is_none());
+    let Screen::Unlocked(browser) = &window.app.screen else {
+        panic!("the vault is open");
+    };
+    assert!(browser.rows.is_empty());
+    assert!(window.app.worker.session().unwrap().entry("bank").is_err());
 }
