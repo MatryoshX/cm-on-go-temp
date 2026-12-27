@@ -6,7 +6,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP32, versi 3.11.0** (penilaian keamanan: `docs/KEAMANAN.md`). Fase berjalan: `docs/ROADMAP-V5.md`.
+**Status saat ini: CP33, versi 3.12.0** (penilaian keamanan: `docs/KEAMANAN.md`). Fase berjalan: `docs/ROADMAP-V5.md`.
 Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 4, kunci rahasia, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
 Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md`, `docs/ROADMAP-V2.md`, dan `docs/ROADMAP-V3.md`.
 
@@ -182,7 +182,7 @@ Aplikasi tanpa terminal. Di Windows, klik dua kali `cm.exe` (atau jalankan tanpa
 ```powershell
 .\cm.exe                            # membuka aplikasi: jendela tanpa tab, tanpa jendela hitam yang tertinggal
 .\cm.exe ui --browser-profile       # jendela dengan profil browser harianmu (termasuk ekstensinya)
-.\cm.exe gui                        # jendela native (dikembangkan bertahap: buat, buka, pulihkan, Install)
+.\cm.exe gui                        # jendela native (dikembangkan bertahap: vault, daftar, rincian, tambah/ubah entri, Install)
 .\cm.exe --help                     # daftar perintah (bantuan tidak lagi tampil bila tanpa argumen)
 ```
 

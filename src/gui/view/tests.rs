@@ -110,6 +110,30 @@ impl Window {
         }
     }
 
+    fn form(&mut self) -> Option<&mut EntryForm> {
+        match &mut self.app.screen {
+            Screen::Unlocked(browser) => browser.form.as_deref_mut(),
+            _ => None,
+        }
+    }
+
+    /// Fills in the open form.
+    fn fill(&mut self, name: &str, kind: Secret, value: &str) {
+        let form = self.form().expect("the form is open");
+        form.fields.name = name.to_owned();
+        type_into(form.secret_mut(kind), value);
+    }
+
+    fn save(&mut self) {
+        self.apply(Action::Form(FormAction::Save));
+        self.frame();
+    }
+
+    fn stored(&mut self, name: &str, which: Secret) -> String {
+        let session = self.app.worker.session().unwrap();
+        session.secret(name, which).unwrap().to_owned()
+    }
+
     fn entry_action(&mut self, action: DetailAction) {
         self.apply(Action::Detail(action));
         self.frame();
@@ -379,4 +403,86 @@ fn an_entry_is_deleted_from_its_window() {
     };
     assert!(browser.rows.is_empty());
     assert!(window.app.worker.session().unwrap().entry("bank").is_err());
+}
+
+#[test]
+fn adds_an_entry_with_the_form() {
+    let mut window = Window::new("form-add");
+    window.type_new_password(PASSWORD, PASSWORD);
+    window.apply(Action::New);
+    window.frame();
+    window.fill("Mail", Secret::Key, "ab12-cd34 ef56");
+    window.save();
+    assert_eq!(window.error(), None);
+    assert!(window.form().is_none());
+    assert_eq!(window.stored("Mail", Secret::Key), "ab12cd34ef56");
+}
+
+#[test]
+fn a_refused_entry_keeps_the_form_as_typed() {
+    let mut window = Window::with_open_entry("form-refused");
+    window.apply(Action::New);
+    window.fill("BANK", Secret::Password, "another-value");
+    window.save();
+    assert!(window.error().is_some());
+    let form = window.form().expect("still open");
+    assert_eq!(form.secret_mut(Secret::Password).as_str(), "another-value");
+}
+
+#[test]
+fn editing_keeps_the_secrets_that_were_left_empty() {
+    let mut window = Window::with_open_entry("form-edit");
+    window.entry_action(DetailAction::Edit);
+    window.fill("Savings", Secret::Pin, "4321");
+    window.save();
+    assert_eq!(window.error(), None);
+    assert_eq!(window.detail().unwrap().name, "Savings");
+    assert_eq!(window.stored("Savings", Secret::Password), "s3cret-value");
+    assert_eq!(window.stored("Savings", Secret::Pin), "4321");
+}
+
+#[test]
+fn escape_asks_before_discarding_what_was_typed() {
+    let mut window = Window::with_open_entry("form-discard");
+    window.entry_action(DetailAction::Edit);
+    window.frame();
+    // The name field has the focus, as it does for a user.
+    window.input(vec![egui::Event::Text("x".to_owned())]);
+    window.input(vec![key(egui::Key::Escape)]);
+    window.frame();
+    assert!(window.form().is_some(), "asks first");
+    window.apply(Action::Form(FormAction::Close));
+    assert!(window.form().is_none());
+    assert_eq!(window.detail().unwrap().name, "bank");
+}
+
+#[test]
+fn escape_closes_an_untouched_form() {
+    let mut window = Window::with_open_entry("form-escape");
+    window.apply(Action::New);
+    window.frame();
+    window.frame();
+    window.input(vec![key(egui::Key::Escape)]);
+    assert!(window.form().is_none());
+}
+
+#[test]
+fn enter_saves_the_form() {
+    let mut window = Window::new("form-enter");
+    window.type_new_password(PASSWORD, PASSWORD);
+    window.apply(Action::New);
+    window.fill("Mail", Secret::Password, "a-value");
+    window.frame();
+    window.frame();
+    window.input(vec![key(egui::Key::Enter)]);
+    assert!(window.form().is_none());
+    assert_eq!(window.stored("Mail", Secret::Password), "a-value");
+}
+
+#[test]
+fn locking_discards_the_form() {
+    let mut window = Window::with_open_entry("form-lock");
+    window.apply(Action::New);
+    window.app.tick(&window.ctx, Instant::now() + IDLE * 2);
+    assert!(matches!(window.app.screen, Screen::Unlock(_)));
 }

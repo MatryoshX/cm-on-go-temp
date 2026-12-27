@@ -27,8 +27,8 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 | CP29 | 3.8.0 | Logika aplikasi dipisah dari HTTP, tanpa perubahan tampilan (15) | 400 | halaman web berperilaku sama; lapisan baru dites tanpa HTTP | Selesai (2026-12-25) |
 | CP30 | 3.9.0 | Kerangka jendela native: tema Glacier (14), font, buka/buat/restore, Install di layar awal (13) | 500 | `cm gui` jalan tanpa browser; Install bekerja sebelum vault ada; kunci otomatis bekerja | Selesai (2026-12-26) |
 | CP31 | 3.10.0 | Sidebar (1, 2) dan daftar entri (4-8) | 500 | panah di logo; satu tombol tema; tabel hanya Name; pencarian username dan email tetap bekerja | Selesai (2026-12-26) |
-| CP32 | 3.11.0 | Rincian mengambang (9, 10): lihat, salin, QR, hapus | 450 | `Esc` dan klik latar menutup; rahasia tersembunyi lagi; clipboard tetap dibersihkan | Menunggu verifikasi |
-| CP33 | 3.12.0 | Form Add/Edit dan pemilih ikon | 500 | semua bidang vault v4 bisa diisi dan diubah; tidak ada data hilang saat disimpan | Direncanakan |
+| CP32 | 3.11.0 | Rincian mengambang (9, 10): lihat, salin, QR, hapus | 450 | `Esc` dan klik latar menutup; rahasia tersembunyi lagi; clipboard tetap dibersihkan | Selesai (diverifikasi pemilik, 2026-12-27) |
+| CP33 | 3.12.0 | Form Add/Edit dan pemilih ikon | 500 | semua bidang vault v4 bisa diisi dan diubah; tidak ada data hilang saat disimpan | Menunggu verifikasi |
 | CP34 | 3.13.0 | Generator (11, 12, dan keputusan 3-5) | 450 | teks opsi tidak bergeser; Length 4-256 bisa diketik dan diubah dengan panah; jumlah kanji sesuai pilihan (dites); perkiraan bit memperhitungkannya | Direncanakan |
 | CP35 | 3.14.0 | Ganti password, backup/restore, Install, About (3), pintasan keyboard | 450 | semua fitur halaman web ada di GUI (daftar periksa di `APPLY.md`) | Direncanakan |
 | CP36 | 4.0.0 | Peralihan: klik dua kali membuka GUI native; halaman web, server, dan opsi browser dihapus | 300 | tidak ada port dibuka; `tiny_http` hilang dari `Cargo.lock`; CLI tetap bekerja | Direncanakan |
@@ -197,3 +197,16 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   Ukuran: sekitar 400 baris efektif (perkiraan 450). Diuji di sandbox Linux dengan Rust 1.100.1:
   `check.ps1`, `clippy -D warnings` (target Linux dan Windows), 308 tes, dan jendela di layar virtual.
   BELUM diuji: apa pun di Windows, tema terang, keyboard, pembaca layar, clipboard sungguhan, dan CI.
+- 2026-12-27, verifikasi CP32: `check.ps1` semua `[OK]`, Q1-Q12 sesuai, CI hijau; commit `19c8587`.
+- CP33 (3.12.0): (1) Keputusan pemilik: form berupa jendela mengambang seperti rincian, dan isian yang belum
+  disimpan ditanyakan dulu sebelum dibuang (`Esc`, klik di luar, X, Cancel). (2) Form di `src/gui/form.rs`,
+  pemilih ikon di `src/gui/picker.rs`; simpan lewat `app::Session`. (3) Saat mengubah, hanya bidang yang
+  berbeda yang dikirim; entri yang tidak diubah tidak ditulis ulang. (4) Jenis rahasia dipilih lewat tiga
+  tombol, bukan daftar turun, supaya `Esc` tidak berebut dengan menu. (5) Kolom rahasia menampung 1024
+  karakter agar secret key berkelompok tidak terpotong diam-diam; batas sebenarnya diperiksa vault.
+  (6) Menutup jendela program (tombol X sistem) dan kunci otomatis tetap membuang isian tanpa bertanya.
+  (7) `Ctrl+C` dan `Ctrl+X` diabaikan pada kolom rahasia yang sedang ditampilkan: sebelumnya salinan lewat
+  keyboard tidak dibersihkan otomatis (ditemukan saat memeriksa, dikunci dengan tes).
+  Ukuran: sekitar 540 baris efektif (perkiraan 550). Diuji di sandbox Linux dengan Rust 1.100.1:
+  `fmt`, `clippy -D warnings` (target Linux dan Windows), 322 tes, dan jendela di layar virtual.
+  BELUM diuji: apa pun di Windows, `check.ps1`, tema terang, pembaca layar, IME, dan CI.

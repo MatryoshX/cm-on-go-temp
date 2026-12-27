@@ -2,6 +2,7 @@
 
 use super::browse::{Browser, Row};
 use super::detail::{Detail, DetailAction, Shown};
+use super::form::{EntryForm, FormAction};
 use super::icons;
 use super::idle::IdleLock;
 use super::screens::{self, Action, Screen};
@@ -150,6 +151,8 @@ impl App {
             Action::Search => self.refresh(),
             Action::Open(name) => self.open_entry(&name),
             Action::Detail(action) => self.entry_action(action),
+            Action::New => self.add_entry(),
+            Action::Form(action) => self.form_action(action),
         }
     }
 
@@ -185,6 +188,59 @@ impl App {
         }
     }
 
+    fn add_entry(&mut self) {
+        if let Screen::Unlocked(browser) = &mut self.screen {
+            browser.form = Some(Box::new(EntryForm::add()));
+            self.message = None;
+        }
+    }
+
+    /// Saves or closes the add or edit form. A refused entry keeps the form as typed.
+    fn form_action(&mut self, action: FormAction) {
+        let (Some(session), Screen::Unlocked(browser)) = (self.worker.session(), &mut self.screen)
+        else {
+            return;
+        };
+        let Some(form) = &browser.form else {
+            return;
+        };
+        self.message = None;
+        // Saving an unchanged entry writes nothing and keeps its "Updated" time.
+        let unchanged = form.editing.is_some() && !form.changed();
+        if matches!(action, FormAction::Close) || unchanged {
+            browser.form = None;
+            return;
+        }
+        let saved = match &form.editing {
+            Some(name) => session.edit(name, form.edits()),
+            None => session.add(form.new_entry()),
+        };
+        let edited = form.editing.is_some();
+        match saved {
+            Ok(name) => {
+                browser.form = None;
+                browser.detail = None;
+                self.refresh();
+                if edited {
+                    self.open_entry(&name);
+                }
+                let done = if edited {
+                    "Entry saved."
+                } else {
+                    "Entry added."
+                };
+                self.message = Some(info(done));
+            }
+            Err(e) => {
+                self.message = Some(error(e.message));
+                // A failed write locks the vault.
+                if session.check_unlocked().is_err() {
+                    self.screen = Screen::home(session.vault_exists());
+                }
+            }
+        }
+    }
+
     /// What was asked for in the window of one entry.
     fn entry_action(&mut self, action: DetailAction) {
         let (Some(session), Screen::Unlocked(browser)) = (self.worker.session(), &mut self.screen)
@@ -195,9 +251,19 @@ impl App {
             return;
         };
         self.message = None;
+        if matches!(action, DetailAction::Edit) {
+            detail.hide();
+            match session.entry(&detail.name) {
+                Ok(entry) => browser.form = Some(Box::new(EntryForm::edit(entry))),
+                Err(e) => self.message = Some(error(e.message)),
+            }
+            return;
+        }
         let now = Instant::now();
         let deleting = matches!(action, DetailAction::Delete);
         let outcome = match action {
+            // Handled above: it opens the form and changes nothing by itself.
+            DetailAction::Edit => Ok(None),
             DetailAction::Close => {
                 browser.detail = None;
                 Ok(None)

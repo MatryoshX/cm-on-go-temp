@@ -1,5 +1,5 @@
 // One entry in a floating window over the list (CP32): look at it, show, copy, or QR its
-// secrets, and delete it. A secret is read from the vault only when asked for, and what shows
+// secrets, edit it, or delete it. A secret is read from the vault only when asked for, and what shows
 // it is dropped after a short time, when the window is closed, and when the vault locks.
 
 use super::browse::letter;
@@ -37,6 +37,7 @@ pub enum DetailAction {
     Reveal(Secret),
     Copy(Secret),
     Qr,
+    Edit,
     /// The user has confirmed.
     Delete,
 }
@@ -169,6 +170,9 @@ impl Detail {
                 if icon_button(ui, colors, Glyph::Trash, "Delete entry").clicked() {
                     self.confirming = true;
                     self.hide();
+                }
+                if icon_button(ui, colors, Glyph::Edit, "Edit entry").clicked() {
+                    action = Some(DetailAction::Edit);
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     ui.add(Label::new(RichText::new(&self.name).heading()).truncate());

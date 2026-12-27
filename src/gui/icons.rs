@@ -68,6 +68,7 @@ pub enum Glyph {
     Copy,
     Qr,
     Trash,
+    Edit,
     Close,
 }
 
@@ -87,6 +88,7 @@ impl Glyph {
             Self::Copy => "M9 9h11v11H9zM5 15H4V4h11v1",
             Self::Qr => "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h2M20 14h1M14 17v4M17 18h4M17 21h4",
             Self::Trash => "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
+            Self::Edit => "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
             Self::Close => "M6 6l12 12M18 6L6 18",
         }
     }
@@ -102,8 +104,13 @@ fn named(name: &str) -> Option<&'static str> {
     services().get_key_value(name).map(|(key, _)| key.as_str())
 }
 
+/// Every service icon, sorted by name.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    services().keys().map(String::as_str)
+}
+
 /// Lower case without spaces and punctuation: "Google Drive" becomes "googledrive".
-fn slug(text: &str) -> String {
+pub fn slug(text: &str) -> String {
     text.to_lowercase()
         .chars()
         .filter(char::is_ascii_alphanumeric)
