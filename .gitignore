@@ -20,3 +20,6 @@
 !/tests/fixtures/v1-vault.cmv
 !/tests/fixtures/v2-vault.cmv
 !/tests/fixtures/v3-vault.cmv
+
+# Window and web settings (the chosen theme), written beside a vault
+*.cmv.settings

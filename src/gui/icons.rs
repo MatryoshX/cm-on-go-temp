@@ -72,6 +72,11 @@ pub enum Glyph {
     Trash,
     Edit,
     Close,
+    Key,
+    Backup,
+    Drive,
+    Help,
+    Info,
 }
 
 impl Glyph {
@@ -94,6 +99,11 @@ impl Glyph {
             Self::Trash => "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
             Self::Edit => "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
             Self::Close => "M6 6l12 12M18 6L6 18",
+            Self::Key => "M12 15a4 4 0 1 1-8 0 4 4 0 0 1 8 0M11 12l8-8M16 7l3 3",
+            Self::Backup => "M12 4v11M7 10l5 5 5-5M4 16v4h16v-4",
+            Self::Drive => "M7 9h10v12H7zM9 9V3h6v6M11 5v1M13 5v1",
+            Self::Help => "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01",
+            Self::Info => "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 11v6M12 7h.01",
         }
     }
 }
