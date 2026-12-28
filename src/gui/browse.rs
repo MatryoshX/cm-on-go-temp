@@ -4,6 +4,7 @@
 use super::detail::Detail;
 use super::form::EntryForm;
 use super::icons::{self, Glyph};
+use super::pages::{self, Dialog, Nav, Page, PageAction};
 use super::screens::{message_line, theme_glyph, Action};
 use super::theme::Palette;
 use super::view::Message;
@@ -46,6 +47,11 @@ pub struct Browser {
     pub detail: Option<Box<Detail>>,
     /// The add or edit form; it is drawn instead of the detail window.
     pub form: Option<Box<EntryForm>>,
+    /// The page beside the sidebar, and the window over it.
+    pub page: Page,
+    pub dialog: Option<Dialog>,
+    /// Put the keyboard focus in the search field the next time it is shown.
+    pub focus_search: bool,
     /// Services (lower case) whose group is closed.
     folded: BTreeSet<String>,
     /// The sidebar is shrunk to its icons.
@@ -72,12 +78,26 @@ pub fn show(
     colors: &Palette,
     browser: &mut Browser,
     theme: Theme,
+    busy: bool,
     message: Option<&Message>,
 ) -> Option<Action> {
-    let mut action = sidebar(ui, colors, browser, theme);
+    // Not wrapped in a scope of its own: a panel inside one would leave no room for the page.
+    let mut action = sidebar(ui, colors, browser, theme, busy);
     // While a window is open the message belongs there, above the list.
     let below = message.filter(|_| browser.detail.is_none() && browser.form.is_none());
     egui::CentralPanel::default().show(ui, |ui| {
+        if busy {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label("Working...");
+            });
+            ui.disable();
+        }
+        if !matches!(browser.page, Page::Entries) {
+            let chosen = pages::show(ui, colors, &mut browser.page, below);
+            action = chosen.map(Action::Page).or(action.take());
+            return;
+        }
         let margin = ((ui.available_width() - LIST_WIDTH) / 2.0).max(0.0);
         ui.horizontal_top(|ui| {
             ui.add_space(margin);
@@ -97,6 +117,10 @@ pub fn show(
         action = detail
             .show(ui.ctx(), colors, message)
             .map(Action::Detail)
+            .or(action);
+    } else if let Some(dialog) = &browser.dialog {
+        action = pages::dialog(ui.ctx(), colors, dialog)
+            .map(Action::Page)
             .or(action);
     }
     action
@@ -192,6 +216,7 @@ fn sidebar(
     colors: &Palette,
     browser: &mut Browser,
     theme: Theme,
+    busy: bool,
 ) -> Option<Action> {
     let width = if browser.rail {
         RAIL_WIDTH
@@ -204,11 +229,23 @@ fn sidebar(
         .exact_size(width)
         .frame(Frame::new().fill(colors.surface).inner_margin(8))
         .show(ui, |ui| {
+            if busy {
+                ui.disable();
+            }
             brand(ui, colors, &mut browser.rail);
             ui.add_space(8.0);
             let rail = browser.rail;
-            // Always the current page: the other pages come with their checkpoints.
-            nav(ui, colors, Glyph::Entries, "Entries", true, rail);
+            let current = browser.page.nav();
+            for (page, glyph, label) in [
+                (Nav::Entries, Glyph::Entries, "Entries"),
+                (Nav::Password, Glyph::Key, "Change password"),
+                (Nav::Backup, Glyph::Backup, "Backup and restore"),
+                (Nav::Install, Glyph::Drive, "Install to a drive"),
+            ] {
+                if nav(ui, colors, glyph, label, page == current, rail).clicked() {
+                    action = Some(Action::Page(PageAction::Go(page)));
+                }
+            }
             ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
                 if nav(ui, colors, Glyph::Power, "Lock", false, rail).clicked() {
                     action = Some(Action::Lock);
@@ -216,6 +253,12 @@ fn sidebar(
                 let label = format!("Theme: {theme:?}");
                 if nav(ui, colors, theme_glyph(theme), &label, false, rail).clicked() {
                     action = Some(Action::NextTheme);
+                }
+                if nav(ui, colors, Glyph::Info, "About", false, rail).clicked() {
+                    action = Some(Action::Page(PageAction::Show(Dialog::About)));
+                }
+                if nav(ui, colors, Glyph::Help, "Help", false, rail).clicked() {
+                    action = Some(Action::Page(PageAction::Show(Dialog::Help)));
                 }
             });
         });
@@ -238,6 +281,9 @@ fn list(
                 .hint_text("Search name, username, email...")
                 .desired_width(ui.available_width());
             let response = ui.add(field);
+            if std::mem::take(&mut browser.focus_search) {
+                response.request_focus();
+            }
             response.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, "Search entries"));
             if response.changed() {
                 action = Some(Action::Search);

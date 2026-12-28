@@ -88,6 +88,12 @@ impl Detail {
         }
     }
 
+    /// The secret the `c` shortcut copies: the first one the entry has. None while the window
+    /// is asking a question.
+    pub fn first_secret(&self) -> Option<Secret> {
+        self.secrets.first().copied().filter(|_| !self.confirming)
+    }
+
     pub fn show_secret(&mut self, shown: Shown, now: Instant) {
         let time = match shown {
             Shown::Value(..) => REVEAL_TIME,

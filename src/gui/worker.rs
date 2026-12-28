@@ -14,6 +14,8 @@ pub enum Done {
     Opened(Result<usize, AppError>),
     Restored(Result<Restored, AppError>),
     Installed(Result<Installed, AppError>),
+    /// The names of the old copies that still open with the previous password.
+    PasswordChanged(Result<Vec<String>, AppError>),
 }
 
 pub struct Worker {

@@ -5,6 +5,7 @@ use super::browse::{self, Browser};
 use super::detail::DetailAction;
 use super::form::FormAction;
 use super::icons::{self, Glyph};
+use super::pages::{Page, PageAction};
 use super::secret::SecretInput;
 use super::theme::Palette;
 use super::view::Message;
@@ -68,7 +69,12 @@ impl Screen {
             Self::Unlock(password) => password.focus = true,
             Self::Create(form) => form.password.focus = true,
             Self::Restore(form) => form.password.focus = true,
-            Self::Start | Self::Install(_) | Self::Unlocked(_) => {}
+            Self::Unlocked(browser) => match &mut browser.page {
+                Page::Password(form) => form.current.focus = true,
+                Page::Backup(form) => form.password.focus = true,
+                Page::Entries | Page::Install(_) => {}
+            },
+            Self::Start | Self::Install(_) => {}
         }
     }
 }
@@ -92,6 +98,8 @@ pub enum Action {
     /// "+ Add" was chosen.
     New,
     Form(FormAction),
+    /// Something was done in the sidebar, on another page, or in its window.
+    Page(PageAction),
 }
 
 /// Draws the whole window.
@@ -104,7 +112,7 @@ pub fn show(
     message: Option<&Message>,
 ) -> Option<Action> {
     if let Screen::Unlocked(browser) = screen {
-        return browse::show(ui, colors, browser, theme, message);
+        return browse::show(ui, colors, browser, theme, busy, message);
     }
     let mut action = None;
     egui::CentralPanel::default().show(ui, |ui| {

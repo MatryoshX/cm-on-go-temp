@@ -5,15 +5,18 @@ use super::detail::{Detail, DetailAction, Shown};
 use super::form::{EntryForm, FormAction};
 use super::icons;
 use super::idle::IdleLock;
+use super::pages::{self, Dialog, Nav, Page, PageAction, Shortcut};
 use super::screens::{self, Action, Screen};
 use super::theme;
 use super::worker::{Done, Worker};
 use crate::app::{AppError, Session};
+use crate::clock;
 use crate::master_password;
 use crate::settings::Theme;
 use eframe::egui;
 use std::fs::File;
-use std::io::Read;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 use zeroize::Zeroizing;
 
@@ -108,10 +111,26 @@ impl App {
                 Some(info(format!("Vault restored from the backup.{kept}")))
             }),
             Done::Installed(result) => result.map(|done| Some(info(screens::installed(&done)))),
+            Done::PasswordChanged(result) => result.map(|old_copies| {
+                if let Screen::Unlocked(browser) = &mut self.screen {
+                    browser.page = Page::Entries;
+                    browser.dialog =
+                        (!old_copies.is_empty()).then_some(Dialog::OldCopies(old_copies));
+                }
+                Some(info(
+                    "Master password changed; the .bak backup file was updated too.",
+                ))
+            }),
         };
         self.message = outcome.unwrap_or_else(|e: AppError| {
             // Ready for the next attempt.
             self.screen.focus_password();
+            // A failed write locks the vault.
+            if let (Screen::Unlocked(_), Some(session)) = (&self.screen, self.worker.session()) {
+                if session.check_unlocked().is_err() {
+                    self.screen = Screen::home(session.vault_exists());
+                }
+            }
             Some(Message::error(e.message))
         });
     }
@@ -162,6 +181,213 @@ impl App {
             Action::Detail(action) => self.entry_action(action),
             Action::New => self.add_entry(),
             Action::Form(action) => self.form_action(action),
+            Action::Page(action) => self.page_action(ctx, frame, action),
+        }
+    }
+
+    /// The sidebar, the other pages, and their windows.
+    fn page_action(
+        &mut self,
+        ctx: &egui::Context,
+        frame: Option<&eframe::Frame>,
+        action: PageAction,
+    ) {
+        // While the worker has the session nothing else can be asked for.
+        if self.worker.busy() {
+            return;
+        }
+        let Screen::Unlocked(browser) = &mut self.screen else {
+            return;
+        };
+        match action {
+            PageAction::Go(nav) => {
+                browser.page = Page::open(nav);
+                browser.dialog = None;
+                self.message = None;
+                if nav == Nav::Entries {
+                    self.refresh();
+                }
+            }
+            PageAction::Show(dialog) => {
+                // A restore is only asked about when it has what it needs.
+                if matches!(dialog, Dialog::Restore) {
+                    let Page::Backup(form) = &browser.page else {
+                        return;
+                    };
+                    if form.file.is_none() || form.password.is_empty() {
+                        self.message = Some(Message::error(
+                            "choose a backup file and type its master password first",
+                        ));
+                        return;
+                    }
+                }
+                browser.dialog = Some(dialog);
+            }
+            PageAction::Dismiss => browser.dialog = None,
+            PageAction::Suggest => {
+                if let Page::Password(form) = &mut browser.page {
+                    form.suggestion = Some(master_password::passphrase());
+                }
+            }
+            PageAction::ChangePassword => self.change_password(ctx),
+            PageAction::ChooseBackup => {
+                if let Page::Backup(form) = &mut browser.page {
+                    let dialog = with_parent(rfd::FileDialog::new(), frame);
+                    if let Some(file) = dialog.add_filter("cm backup", &["cmb"]).pick_file() {
+                        form.file = Some(file);
+                    }
+                }
+            }
+            PageAction::SaveBackup => {
+                let today = clock::format_utc(clock::now_unix());
+                let name = format!("cm-backup-{}.cmb", today.get(..10).unwrap_or_default());
+                let dialog = with_parent(rfd::FileDialog::new(), frame)
+                    .add_filter("cm backup", &["cmb"])
+                    .set_file_name(name);
+                if let Some(path) = dialog.save_file() {
+                    self.save_backup(path);
+                }
+            }
+            PageAction::ChooseFolder => {
+                if let Page::Install(form) = &mut browser.page {
+                    if let Some(folder) = with_parent(rfd::FileDialog::new(), frame).pick_folder() {
+                        form.target = folder.display().to_string();
+                    }
+                }
+            }
+            PageAction::AskInstall => {
+                if let Page::Install(form) = &browser.page {
+                    let target = form.target.trim().to_owned();
+                    self.message = None;
+                    if target.is_empty() {
+                        self.message = Some(Message::error("type a drive letter or a folder"));
+                    } else {
+                        browser.dialog = Some(Dialog::Install(target));
+                    }
+                }
+            }
+            PageAction::Install(target) => {
+                browser.dialog = None;
+                self.message = None;
+                self.worker.start(ctx, move |session| {
+                    Done::Installed(session.install(&target))
+                });
+            }
+            PageAction::Restore => {
+                browser.dialog = None;
+                let Page::Backup(form) = &mut browser.page else {
+                    return;
+                };
+                let Some(path) = form.file.clone() else {
+                    return;
+                };
+                let password = form.password.take();
+                self.message = None;
+                self.worker.start(ctx, move |session| {
+                    Done::Restored(
+                        read_backup(&path).and_then(|file| session.restore(&file, &password)),
+                    )
+                });
+            }
+            PageAction::DeleteOldCopies => {
+                browser.dialog = None;
+                if let Some(session) = self.worker.session() {
+                    self.message = Some(match session.delete_old_copies() {
+                        Ok(count) => info(format!("Old copies deleted: {count}.")),
+                        Err(e) => Message::error(e.message),
+                    });
+                }
+            }
+        }
+    }
+
+    fn change_password(&mut self, ctx: &egui::Context) {
+        let Screen::Unlocked(browser) = &mut self.screen else {
+            return;
+        };
+        let Page::Password(form) = &mut browser.page else {
+            return;
+        };
+        if form.current.is_empty() || form.new.is_empty() {
+            self.message = Some(Message::error("type the current and the new password"));
+            return;
+        }
+        if form.new.as_str() != form.repeat.as_str() {
+            form.repeat.clear();
+            form.repeat.focus = true;
+            self.message = Some(Message::error("the two new passwords are not the same"));
+            return;
+        }
+        let current = form.current.take();
+        // Kept until it is accepted, so a refused one can be corrected.
+        let new = Zeroizing::new(form.new.as_str().to_owned());
+        self.message = None;
+        self.worker.start(ctx, move |session| {
+            Done::PasswordChanged(session.change_password(&current, &new))
+        });
+    }
+
+    fn save_backup(&mut self, path: PathBuf) {
+        let Some(session) = self.worker.session() else {
+            return;
+        };
+        let saved = session.backup().and_then(|(bytes, entries)| {
+            write_backup(path, &bytes)?;
+            Ok(entries)
+        });
+        self.message = Some(match saved {
+            Ok(entries) => info(format!(
+                "Backup saved ({entries} {}).",
+                if entries == 1 { "entry" } else { "entries" }
+            )),
+            Err(e) => Message::error(e.message),
+        });
+    }
+
+    fn shortcut(&mut self, ctx: &egui::Context) {
+        let Screen::Unlocked(browser) = &mut self.screen else {
+            return;
+        };
+        // The form and the windows of the pages handle their own keys.
+        if self.worker.busy() || browser.form.is_some() || browser.dialog.is_some() {
+            return;
+        }
+        let detail = browser.detail.is_some();
+        let on_page = !matches!(browser.page, Page::Entries);
+        let Some(shortcut) = pages::shortcut(ctx) else {
+            return;
+        };
+        match shortcut {
+            // The entry's window closes itself on Esc and only takes `c`.
+            Shortcut::Copy => {
+                if let Some(which) = browser.detail.as_ref().and_then(|d| d.first_secret()) {
+                    self.entry_action(DetailAction::Copy(which));
+                }
+            }
+            _ if detail => {}
+            Shortcut::Leave => {
+                if on_page {
+                    self.page_action(ctx, None, PageAction::Go(Nav::Entries));
+                }
+            }
+            Shortcut::Search => {
+                if on_page {
+                    self.page_action(ctx, None, PageAction::Go(Nav::Entries));
+                }
+                if let Screen::Unlocked(browser) = &mut self.screen {
+                    browser.focus_search = true;
+                }
+            }
+            Shortcut::Add | Shortcut::Generate => {
+                browser.page = Page::Entries;
+                browser.form = Some(Box::new(if shortcut == Shortcut::Add {
+                    EntryForm::add()
+                } else {
+                    EntryForm::add_with_generator()
+                }));
+                self.message = None;
+                self.refresh();
+            }
         }
     }
 
@@ -384,6 +610,7 @@ impl App {
         if ui.input(|input| input.events.iter().any(is_user_input)) {
             self.idle.note_input(Instant::now());
         }
+        self.shortcut(ui.ctx());
         let colors = theme::palette(ui.visuals().dark_mode);
         let action = screens::show(
             ui,
@@ -463,6 +690,32 @@ fn read_backup(path: &std::path::Path) -> Result<Vec<u8>, AppError> {
         return Err(AppError::invalid("that file is too large to be a backup"));
     }
     Ok(bytes)
+}
+
+/// Writes a backup beside its final name first, so a failure leaves no half file. The name
+/// always ends in `.cmb`, so the vault itself can never be overwritten from the Save window.
+fn write_backup(mut path: PathBuf, bytes: &[u8]) -> Result<(), AppError> {
+    let failed = |e: std::io::Error| AppError::failed(format!("the backup was not saved: {e}"));
+    let is_backup = |p: &Path| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("cmb"));
+    if !is_backup(&path) {
+        path.as_mut_os_string().push(".cmb");
+        // The Save window asked about the name as typed, not about this one.
+        if path.exists() {
+            return Err(AppError::invalid(format!(
+                "{} already exists; choose it in the list to replace it",
+                path.display()
+            )));
+        }
+    }
+    let mut partial = path.clone();
+    partial.as_mut_os_string().push(".tmp");
+    let written = File::create(&partial)
+        .and_then(|mut file| file.write_all(bytes).and_then(|()| file.sync_all()))
+        .and_then(|()| std::fs::rename(&partial, &path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&partial);
+    }
+    written.map_err(failed)
 }
 
 fn info(text: impl Into<String>) -> Message {

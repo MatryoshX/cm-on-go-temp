@@ -104,3 +104,6 @@ dan `title` yang sama; pada tombol tampilkan/sembunyikan, ikon, nama, dan toolti
 
 Tabel ini sengaja tetap di `app.js` (roadmap menyebut "memindahkan"): enam belas ikon hanya sekitar
 2 KB, dan berkas terpisah menambah satu pemuatan tak serempak yang membuat tombol kosong sesaat.
+
+Jendela native menggambar outline-nya sendiri (`Glyph` di `src/gui/icons.rs`), juga buatan sendiri; CP35
+menambah `Key`, `Backup`, `Drive`, `Help`, dan `Info`.
