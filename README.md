@@ -183,7 +183,7 @@ Aplikasi tanpa terminal. Di Windows, klik dua kali `cm.exe` (atau jalankan tanpa
 ```powershell
 .\cm.exe                            # membuka aplikasi: jendela tanpa tab, tanpa jendela hitam yang tertinggal
 .\cm.exe ui --browser-profile       # jendela dengan profil browser harianmu (termasuk ekstensinya)
-.\cm.exe gui                        # jendela native (dikembangkan bertahap: vault, daftar, rincian, tambah/ubah entri, Install)
+.\cm.exe gui                        # jendela native (dikembangkan bertahap: vault, daftar, rincian, tambah/ubah entri, ganti password, cadangan, Install)
 .\cm.exe --help                     # daftar perintah (bantuan tidak lagi tampil bila tanpa argumen)
 ```
 

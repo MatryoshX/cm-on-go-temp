@@ -7,6 +7,7 @@
 // - `detail`  : one entry, in a floating window over the list.
 // - `form`    : adding and editing an entry; `picker` chooses its icon.
 // - `generate_panel` : the password and PIN generator in the form; `spin` is its number box.
+// - `pages`   : password change, backup, install, Help, About, and the shortcuts.
 // - `icons`   : the embedded pictures.
 // - `worker`  : slow calls (Argon2id, writing to a drive) run off the window's thread.
 // - `idle`    : the automatic lock.
@@ -21,6 +22,7 @@ mod form;
 mod generate_panel;
 mod icons;
 mod idle;
+mod pages;
 mod picker;
 mod screens;
 mod secret;

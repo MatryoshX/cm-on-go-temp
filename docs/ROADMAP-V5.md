@@ -29,8 +29,8 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 | CP31 | 3.10.0 | Sidebar (1, 2) dan daftar entri (4-8) | 500 | panah di logo; satu tombol tema; tabel hanya Name; pencarian username dan email tetap bekerja | Selesai (2026-12-26) |
 | CP32 | 3.11.0 | Rincian mengambang (9, 10): lihat, salin, QR, hapus | 450 | `Esc` dan klik latar menutup; rahasia tersembunyi lagi; clipboard tetap dibersihkan | Selesai (diverifikasi pemilik, 2026-12-27) |
 | CP33 | 3.12.0 | Form Add/Edit dan pemilih ikon | 500 | semua bidang vault v4 bisa diisi dan diubah; tidak ada data hilang saat disimpan | Selesai (diverifikasi pemilik, 2026-12-27) |
-| CP34 | 3.13.0 | Generator (11, 12, dan keputusan 3-5) | 450 | teks opsi tidak bergeser; Length 4-256 bisa diketik dan diubah dengan panah; jumlah kanji sesuai pilihan (dites); perkiraan bit memperhitungkannya | Menunggu verifikasi |
-| CP35 | 3.14.0 | Ganti password, backup/restore, Install, About (3), pintasan keyboard | 450 | semua fitur halaman web ada di GUI (daftar periksa di `APPLY.md`) | Direncanakan |
+| CP34 | 3.13.0 | Generator (11, 12, dan keputusan 3-5) | 450 | teks opsi tidak bergeser; Length 4-256 bisa diketik dan diubah dengan panah; jumlah kanji sesuai pilihan (dites); perkiraan bit memperhitungkannya | Selesai (diverifikasi pemilik, 2026-12-28) |
+| CP35 | 3.14.0 | Ganti password, backup/restore, Install, About (3), pintasan keyboard | 450 | semua fitur halaman web ada di GUI (daftar periksa di `APPLY.md`) | Menunggu verifikasi |
 | CP36 | 4.0.0 | Peralihan: klik dua kali membuka GUI native; halaman web, server, dan opsi browser dihapus | 300 | tidak ada port dibuka; `tiny_http` hilang dari `Cargo.lock`; CLI tetap bekerja | Direncanakan |
 | CP37 | 4.1.0 | Pengamanan aplikasi native dan dokumen keamanan (15) | 300 | `docs/KEAMANAN.md` diperbarui; tiap pengamanan punya tes atau langkah manual | Direncanakan |
 | CP38 | 4.2.0 | Workflow rilis (16) | 200 | tag `v4.2.0` menghasilkan rilis draf; berkas unduhan jalan di Windows 11 | Direncanakan |
@@ -224,3 +224,12 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   seluruh tes, dan jendela di layar virtual (tema gelap, 880x640).
   Ukuran: sekitar 390 baris efektif di luar tes (perkiraan 450). Tidak ada dependensi baru.
   BELUM diuji: apa pun di Windows, `check.ps1`, tema terang, pembaca layar, dan CI.
+- 2026-12-28, verifikasi CP34: `check.ps1` semua `[OK]`, S1-S12 sesuai, CI hijau; commit `f5ff6ff`.
+- CP35 (3.14.0): (1) Keputusan pemilik: ganti password, backup/restore, dan Install berupa halaman
+  penuh lewat sidebar (`src/gui/pages.rs`). (2) Nama cadangan selalu berakhiran `.cmb`, sehingga jendela
+  Save tidak bisa menimpa vault; ditulis ke `.tmp` lalu diganti nama. (3) Saat jendela entri terbuka
+  hanya pintasan `c` dan `Esc` yang bekerja. (4) `vault.cmv.settings` yang ikut ter-commit di CP34
+  dikeluarkan dan `*.cmv.settings` masuk `.gitignore`. Tanpa dependensi baru; format vault tetap.
+  Ukuran: sekitar 626 baris efektif (perkiraan 450): `pages.rs` dan aksi halaman di `view.rs` lebih besar
+  dari perkiraan. Diuji di Linux: `cargo test`, `clippy -D warnings` (target Linux dan Windows),
+  `fmt`, dan jendela di layar virtual. BELUM diuji: semuanya di Windows asli dan `check.ps1`.

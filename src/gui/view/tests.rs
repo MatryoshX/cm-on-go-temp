@@ -5,6 +5,7 @@ use super::*;
 use crate::app::{NewEntry, Secret};
 use crate::clipboard::test_support::Fake;
 use crate::clipboard::Clipboard;
+use crate::gui::browse::Browser;
 use crate::gui::secret::SecretInput;
 use std::path::PathBuf;
 use std::thread;
@@ -485,4 +486,126 @@ fn locking_discards_the_form() {
     window.apply(Action::New);
     window.app.tick(&window.ctx, Instant::now() + IDLE * 2);
     assert!(matches!(window.app.screen, Screen::Unlock(_)));
+}
+
+fn open_vault(name: &str) -> Window {
+    let mut window = Window::new(name);
+    window.type_new_password(PASSWORD, PASSWORD);
+    window
+}
+
+fn browser(window: &mut Window) -> &mut Browser {
+    match &mut window.app.screen {
+        Screen::Unlocked(browser) => browser,
+        _ => panic!("the vault is not open"),
+    }
+}
+
+fn change_password(window: &mut Window, current: &str, new: &str) {
+    window.apply(Action::Page(PageAction::Go(Nav::Password)));
+    let Page::Password(form) = &mut browser(window).page else {
+        panic!("not on the password page");
+    };
+    type_into(&mut form.current, current);
+    type_into(&mut form.new, new);
+    type_into(&mut form.repeat, new);
+    window.apply(Action::Page(PageAction::ChangePassword));
+    window.wait();
+    window.frame();
+}
+
+#[test]
+fn changes_the_master_password_and_offers_to_delete_old_copies() {
+    const NEW: &str = "harbor-violin-meadow-37";
+    let mut window = open_vault("passwd");
+    std::fs::write(window.dir.join("vault.cmv.v1"), b"old").unwrap();
+    change_password(&mut window, "not-the-password-1", NEW);
+    assert!(window.error().is_some());
+    change_password(&mut window, PASSWORD, NEW);
+    assert_eq!(window.error(), None);
+    assert!(matches!(
+        browser(&mut window).dialog,
+        Some(Dialog::OldCopies(_))
+    ));
+    window.apply(Action::Page(PageAction::DeleteOldCopies));
+    assert!(!window.dir.join("vault.cmv.v1").exists());
+    window.apply(Action::Lock);
+    window.unlock_with(NEW);
+    assert!(matches!(window.app.screen, Screen::Unlocked(_)));
+}
+
+#[test]
+fn saves_a_backup_and_restores_it_after_a_question() {
+    let mut window = Window::with_open_entry("backup");
+    window.entry_action(DetailAction::Close);
+    // The extension is added, so the vault cannot be named as the target.
+    window.app.save_backup(window.dir.join("vault.cmv"));
+    let file = window.dir.join("vault.cmv.cmb");
+    assert!(file.exists());
+    window.apply(Action::Search);
+    window.app.worker.session().unwrap().delete("bank").unwrap();
+    window.apply(Action::Page(PageAction::Go(Nav::Backup)));
+    window.apply(Action::Page(PageAction::Show(Dialog::Restore)));
+    assert!(browser(&mut window).dialog.is_none());
+    let Page::Backup(form) = &mut browser(&mut window).page else {
+        panic!("not on the backup page");
+    };
+    form.file = Some(file);
+    type_into(&mut form.password, PASSWORD);
+    window.apply(Action::Page(PageAction::Show(Dialog::Restore)));
+    window.frame();
+    window.apply(Action::Page(PageAction::Restore));
+    window.wait();
+    assert_eq!(window.stored("bank", Secret::Password), "s3cret-value");
+    assert!(matches!(browser(&mut window).page, Page::Entries));
+}
+
+#[test]
+fn shortcuts_work_outside_text_fields() {
+    let text = |t: &str| vec![egui::Event::Text(t.to_owned())];
+    let mut window = Window::with_open_entry("keys");
+    window.input(text("c"));
+    assert_eq!(window.copied().as_deref(), Some("s3cret-value"));
+    window.entry_action(DetailAction::Close);
+    window.apply(Action::Page(PageAction::Go(Nav::Install)));
+    window.input(vec![egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }]);
+    assert!(matches!(browser(&mut window).page, Page::Entries));
+    window.input(text("/"));
+    window.frame();
+    // Now in the search field: a letter is text, not a shortcut.
+    window.input(text("n"));
+    assert!(browser(&mut window).form.is_none());
+    assert_eq!(browser(&mut window).query, "n");
+}
+
+#[test]
+fn the_g_shortcut_opens_a_form_with_a_generated_password() {
+    let mut window = open_vault("generate-key");
+    window.frame();
+    window.input(vec![egui::Event::Text("g".to_owned())]);
+    assert!(window.form().is_some_and(|form| form.changed()));
+}
+
+/// Guards against the sidebar taking the whole window, which leaves the page blank.
+#[test]
+fn the_page_beside_the_sidebar_can_be_clicked() {
+    let mut window = open_vault("layout");
+    window.frame();
+    let add = egui::pos2(836.0, 24.0);
+    let button = |pressed| egui::Event::PointerButton {
+        pos: add,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    window.input(vec![egui::Event::PointerMoved(add)]);
+    window.input(vec![button(true)]);
+    window.input(vec![button(false)]);
+    assert!(window.form().is_some());
 }

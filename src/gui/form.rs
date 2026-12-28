@@ -88,6 +88,14 @@ impl EntryForm {
         Self::with(None, Fields::default(), [false; 3])
     }
 
+    /// A new entry with a password already generated and the options open.
+    pub fn add_with_generator() -> Self {
+        let mut form = Self::add();
+        let kind = form.kind;
+        form.generator.open(kind, &mut form.secrets[index(kind)]);
+        form
+    }
+
     pub fn edit(entry: &Entry) -> Self {
         let fields = Fields {
             name: entry.name.clone(),
