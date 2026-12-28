@@ -5,7 +5,11 @@ GitHub. Entri teratas ditulis "menunggu verifikasi"; tanggalnya diisi di paket C
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
-## 3.14.0 - CP35 - menunggu verifikasi
+## 3.14.1 - CP35.1 - menunggu verifikasi
+- Audit dependensi: `zbus` dan `zbus_macros` 5.19.0 ke 5.19.1 (RUSTSEC-2026-0724); tiga peringatan "unmaintained" diabaikan dengan alasan di `.cargo/audit.toml`.
+- Hanya dipakai di Linux/BSD. Perilaku program dan format vault tidak berubah.
+
+## 3.14.0 - CP35 - 2026-12-28
 - Jendela native: halaman Change master password, Backup and restore, dan Install to a drive lewat sidebar; dialog About dan Help; pintasan `/`, `n`, `g`, `c`, `Esc`.
 - `vault.cmv.settings` (hanya pilihan tema) dikeluarkan dari git. Tidak ada dependensi baru. Format vault tidak berubah.
 

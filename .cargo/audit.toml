@@ -1,0 +1,8 @@
+# CP35.1: advisories that `cargo audit` skips. Each one needs a reason and a way out.
+#
+# RUSTSEC-2026-0370 (zvariant), -0371 (zbus_names), -0372 (zvariant_derive): "unmaintained",
+# not a vulnerability. The crates were merged into zbus 6, but accesskit_unix (screen reader
+# support of eframe, Linux and BSD only, so not part of cm.exe) still needs zbus 5.
+# Remove these lines once accesskit_unix moves to zbus 6.
+[advisories]
+ignore = ["RUSTSEC-2026-0370", "RUSTSEC-2026-0371", "RUSTSEC-2026-0372"]
