@@ -408,6 +408,7 @@ fn generate(request: &GenerateRequest) -> Result<Value, AppError> {
             hiragana: request.hiragana,
             katakana: request.katakana,
             kanji: request.kanji,
+            kanji_count: None,
         })?
     };
     Ok(json!({

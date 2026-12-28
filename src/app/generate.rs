@@ -21,12 +21,9 @@ impl Generated {
 }
 
 pub fn generate_password(config: &Config) -> Result<Generated, AppError> {
-    let pool = generator::pool_size(config).map_err(AppError::invalid)?;
+    let bits = generator::password_bits(config).map_err(AppError::invalid)?;
     let value = generator::generate(config).map_err(AppError::invalid)?;
-    Ok(Generated::new(
-        value,
-        generator::entropy_bits(pool, config.length),
-    ))
+    Ok(Generated::new(value, bits))
 }
 
 pub fn generate_pin(length: usize) -> Result<Generated, AppError> {

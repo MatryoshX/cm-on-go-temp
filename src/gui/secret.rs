@@ -58,6 +58,12 @@ impl SecretInput {
         std::mem::replace(&mut self.text, Self::with_limit(self.limit).text)
     }
 
+    /// Puts a generated value in the field, in the same buffer.
+    pub fn set(&mut self, value: &str) {
+        self.text.zeroize();
+        self.text.extend(value.chars().take(self.limit));
+    }
+
     pub fn clear(&mut self) {
         self.text.zeroize();
     }
