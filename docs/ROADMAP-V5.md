@@ -30,7 +30,8 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 | CP32 | 3.11.0 | Rincian mengambang (9, 10): lihat, salin, QR, hapus | 450 | `Esc` dan klik latar menutup; rahasia tersembunyi lagi; clipboard tetap dibersihkan | Selesai (diverifikasi pemilik, 2026-12-27) |
 | CP33 | 3.12.0 | Form Add/Edit dan pemilih ikon | 500 | semua bidang vault v4 bisa diisi dan diubah; tidak ada data hilang saat disimpan | Selesai (diverifikasi pemilik, 2026-12-27) |
 | CP34 | 3.13.0 | Generator (11, 12, dan keputusan 3-5) | 450 | teks opsi tidak bergeser; Length 4-256 bisa diketik dan diubah dengan panah; jumlah kanji sesuai pilihan (dites); perkiraan bit memperhitungkannya | Selesai (diverifikasi pemilik, 2026-12-28) |
-| CP35 | 3.14.0 | Ganti password, backup/restore, Install, About (3), pintasan keyboard | 450 | semua fitur halaman web ada di GUI (daftar periksa di `APPLY.md`) | Menunggu verifikasi |
+| CP35 | 3.14.0 | Ganti password, backup/restore, Install, About (3), pintasan keyboard | 450 | semua fitur halaman web ada di GUI (daftar periksa di `APPLY.md`) | Selesai (diverifikasi pemilik, 2026-12-28) |
+| CP35.1 | 3.14.1 | Koreksi audit dependensi (`zbus`), tanpa perubahan fitur | - | `check.ps1` dan CI lulus; workflow Audit hijau | Menunggu verifikasi |
 | CP36 | 4.0.0 | Peralihan: klik dua kali membuka GUI native; halaman web, server, dan opsi browser dihapus | 300 | tidak ada port dibuka; `tiny_http` hilang dari `Cargo.lock`; CLI tetap bekerja | Direncanakan |
 | CP37 | 4.1.0 | Pengamanan aplikasi native dan dokumen keamanan (15) | 300 | `docs/KEAMANAN.md` diperbarui; tiap pengamanan punya tes atau langkah manual | Direncanakan |
 | CP38 | 4.2.0 | Workflow rilis (16) | 200 | tag `v4.2.0` menghasilkan rilis draf; berkas unduhan jalan di Windows 11 | Direncanakan |
@@ -233,3 +234,10 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   Ukuran: sekitar 626 baris efektif (perkiraan 450): `pages.rs` dan aksi halaman di `view.rs` lebih besar
   dari perkiraan. Diuji di Linux: `cargo test`, `clippy -D warnings` (target Linux dan Windows),
   `fmt`, dan jendela di layar virtual. BELUM diuji: semuanya di Windows asli dan `check.ps1`.
+- 2026-12-28, verifikasi CP35: `check.ps1` semua `[OK]`, S1-S12 sesuai, CI hijau; commit `8be6fe5`.
+- CP35.1 (3.14.1): (1) Audit gagal karena RUSTSEC-2026-0724 (`zbus` 5.19.0); diperbaiki dengan 5.19.1,
+  hanya `zbus` dan `zbus_macros` yang berubah di `Cargo.lock`. (2) Tiga peringatan "unmaintained"
+  (RUSTSEC-2026-0370, -0371, -0372) diabaikan di `.cargo/audit.toml` sampai `accesskit_unix` pindah ke
+  `zbus` 6. (3) `accesskit` tidak dimatikan supaya pembaca layar tetap bekerja.
+  Diuji di sandbox Linux: `cargo-audit` 0.22.2 `audit --deny warnings` lulus; `zbus` 5.19.1 lolos
+  `cargo check` (Rust 1.97). BELUM diuji: build dan tes seluruh proyek, Rust 1.100.1, Windows, dan CI.
