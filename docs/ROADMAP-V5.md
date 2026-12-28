@@ -1,7 +1,7 @@
 # Roadmap V5: GUI native, tampilan baru, pemasangan di awal, dan rilis
 
 Aturan di ROADMAP sampai ROADMAP-V4 tetap berlaku. Angka dalam kurung = nomor permintaan pemilik
-(2026-12-24). Acuan cara kerja: `CODING-AND-GIT-GUIDELINES.md` 1.2 di repo
+(2026-12-24). Acuan cara kerja: `CODING-AND-GIT-GUIDELINES.md` 1.5 di repo
 `MatryoshX/mtrshx-project-guidelines`, tingkat **Ketat**.
 
 ## 1. Keputusan pemilik (2026-12-24)
@@ -28,8 +28,8 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 | CP30 | 3.9.0 | Kerangka jendela native: tema Glacier (14), font, buka/buat/restore, Install di layar awal (13) | 500 | `cm gui` jalan tanpa browser; Install bekerja sebelum vault ada; kunci otomatis bekerja | Selesai (2026-12-26) |
 | CP31 | 3.10.0 | Sidebar (1, 2) dan daftar entri (4-8) | 500 | panah di logo; satu tombol tema; tabel hanya Name; pencarian username dan email tetap bekerja | Selesai (2026-12-26) |
 | CP32 | 3.11.0 | Rincian mengambang (9, 10): lihat, salin, QR, hapus | 450 | `Esc` dan klik latar menutup; rahasia tersembunyi lagi; clipboard tetap dibersihkan | Selesai (diverifikasi pemilik, 2026-12-27) |
-| CP33 | 3.12.0 | Form Add/Edit dan pemilih ikon | 500 | semua bidang vault v4 bisa diisi dan diubah; tidak ada data hilang saat disimpan | Menunggu verifikasi |
-| CP34 | 3.13.0 | Generator (11, 12, dan keputusan 3-5) | 450 | teks opsi tidak bergeser; Length 4-256 bisa diketik dan diubah dengan panah; jumlah kanji sesuai pilihan (dites); perkiraan bit memperhitungkannya | Direncanakan |
+| CP33 | 3.12.0 | Form Add/Edit dan pemilih ikon | 500 | semua bidang vault v4 bisa diisi dan diubah; tidak ada data hilang saat disimpan | Selesai (diverifikasi pemilik, 2026-12-27) |
+| CP34 | 3.13.0 | Generator (11, 12, dan keputusan 3-5) | 450 | teks opsi tidak bergeser; Length 4-256 bisa diketik dan diubah dengan panah; jumlah kanji sesuai pilihan (dites); perkiraan bit memperhitungkannya | Menunggu verifikasi |
 | CP35 | 3.14.0 | Ganti password, backup/restore, Install, About (3), pintasan keyboard | 450 | semua fitur halaman web ada di GUI (daftar periksa di `APPLY.md`) | Direncanakan |
 | CP36 | 4.0.0 | Peralihan: klik dua kali membuka GUI native; halaman web, server, dan opsi browser dihapus | 300 | tidak ada port dibuka; `tiny_http` hilang dari `Cargo.lock`; CLI tetap bekerja | Direncanakan |
 | CP37 | 4.1.0 | Pengamanan aplikasi native dan dokumen keamanan (15) | 300 | `docs/KEAMANAN.md` diperbarui; tiap pengamanan punya tes atau langkah manual | Direncanakan |
@@ -186,6 +186,7 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   Ukuran: sekitar 500 baris efektif (perkiraan 750).
   Diuji di sandbox Linux dengan Rust 1.100.1: `cargo fmt --check`, `clippy -D warnings` (target Linux dan
   Windows), seluruh tes, dan jendela sungguhan di layar virtual (tema gelap, daftar, sidebar terlipat).
+  Ukuran: sekitar 390 baris efektif di luar tes (perkiraan 450). Tidak ada dependensi baru.
   BELUM diuji: apa pun di Windows, tema terang di jendela sungguhan, keyboard, pembaca layar, dan CI.
 - 2026-12-26, verifikasi CP31: `check.ps1` semua `[OK]`, P1-P10 sesuai, CI hijau; commit `ee68eb8`.
 - CP32 (3.11.0): (1) Rincian entri di `src/gui/detail.rs`; aksinya lewat `app::Session`. (2) Waktu tampil
@@ -196,6 +197,7 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   tanggal setelah verifikasi; CP0, CP25, CP28 dilengkapi, tanggal CP30 dikoreksi ke 2026-12-26.
   Ukuran: sekitar 400 baris efektif (perkiraan 450). Diuji di sandbox Linux dengan Rust 1.100.1:
   `check.ps1`, `clippy -D warnings` (target Linux dan Windows), 308 tes, dan jendela di layar virtual.
+  Ukuran: sekitar 390 baris efektif di luar tes (perkiraan 450). Tidak ada dependensi baru.
   BELUM diuji: apa pun di Windows, tema terang, keyboard, pembaca layar, clipboard sungguhan, dan CI.
 - 2026-12-27, verifikasi CP32: `check.ps1` semua `[OK]`, Q1-Q12 sesuai, CI hijau; commit `19c8587`.
 - CP33 (3.12.0): (1) Keputusan pemilik: form berupa jendela mengambang seperti rincian, dan isian yang belum
@@ -209,4 +211,16 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   keyboard tidak dibersihkan otomatis (ditemukan saat memeriksa, dikunci dengan tes).
   Ukuran: sekitar 540 baris efektif (perkiraan 550). Diuji di sandbox Linux dengan Rust 1.100.1:
   `fmt`, `clippy -D warnings` (target Linux dan Windows), 322 tes, dan jendela di layar virtual.
+  Ukuran: sekitar 390 baris efektif di luar tes (perkiraan 450). Tidak ada dependensi baru.
   BELUM diuji: apa pun di Windows, `check.ps1`, tema terang, pembaca layar, IME, dan CI.
+- 2026-12-27, verifikasi CP33: `check.ps1` semua `[OK]`, R1-R12 sesuai, CI hijau; commit `a9fc207`.
+- CP34 (3.13.0): (1) Generator di `src/gui/generate_panel.rs`, spin box di `src/gui/spin.rs`. Tombol di
+  samping kolom rahasia mengisi kolom dan membuka opsi; mengubah opsi mengisi ulang. Secret key tidak
+  dibuatkan. Opsi kembali ke bawaan di setiap form baru. (2) Kanji diambil dengan jumlah pasti; bawaan
+  Length dibagi jumlah jenis (20 karakter, lima jenis: 4 kanji, sekitar 157 bit). Berlaku juga di CLI
+  (`--kanji-count`) dan halaman web. (3) PIN 4-32 digit, bawaan 6. (4) Roda mouse hanya bekerja bila
+  kotak terfokus dan kursor di atasnya, supaya menggulir form tidak mengubah angka.
+  Diuji di sandbox Linux dengan Rust 1.100.1: `fmt`, `clippy -D warnings` (target Linux dan Windows),
+  seluruh tes, dan jendela di layar virtual (tema gelap, 880x640).
+  Ukuran: sekitar 390 baris efektif di luar tes (perkiraan 450). Tidak ada dependensi baru.
+  BELUM diuji: apa pun di Windows, `check.ps1`, tema terang, pembaca layar, dan CI.

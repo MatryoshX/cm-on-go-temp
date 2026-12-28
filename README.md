@@ -6,7 +6,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP33, versi 3.12.0** (penilaian keamanan: `docs/KEAMANAN.md`). Fase berjalan: `docs/ROADMAP-V5.md`.
+**Status saat ini: CP34, versi 3.13.0** (penilaian keamanan: `docs/KEAMANAN.md`). Fase berjalan: `docs/ROADMAP-V5.md`.
 Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 4, kunci rahasia, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
 Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md`, `docs/ROADMAP-V2.md`, dan `docs/ROADMAP-V3.md`.
 
@@ -82,6 +82,7 @@ cargo run -- gen --length 16 --no-ambiguous   # tanpa karakter mirip (0 O 1 l I)
 cargo run -- gen --length 16 --group 4        # tampil per 4 karakter, mudah diketik
 cargo run -- gen --no-symbols --count 5       # 5 password tanpa simbol
 cargo run -- gen --kanji --hiragana           # tambah kanji jōyō dan hiragana (juga --katakana)
+cargo run -- gen --kanji --kanji-count 3      # tepat 3 kanji (bawaan: dibagi rata antar jenis)
 cargo run -- pin --length 6                   # PIN 6 digit
 cargo run -- gen --help                       # daftar semua opsi
 ```

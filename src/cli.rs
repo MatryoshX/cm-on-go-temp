@@ -144,6 +144,9 @@ struct GenArgs {
     /// Also use the 2136 jōyō kanji
     #[arg(long)]
     kanji: bool,
+    /// How many of the characters are kanji (default: the length shared evenly between the types)
+    #[arg(long, value_name = "N", requires = "kanji")]
+    kanji_count: Option<usize>,
     /// Display in groups of N characters separated by spaces, to be easy to type (spaces are not part of the password)
     #[arg(long, value_name = "N")]
     group: Option<usize>,
@@ -445,6 +448,7 @@ fn run_gen(args: &GenArgs) -> Result<(), String> {
         hiragana: args.hiragana,
         katakana: args.katakana,
         kanji: args.kanji,
+        kanji_count: args.kanji_count,
     };
 
     for _ in 0..args.count {
@@ -453,7 +457,7 @@ fn run_gen(args: &GenArgs) -> Result<(), String> {
     }
 
     let pool = generator::pool_size(&cfg)?;
-    let bits = generator::entropy_bits(pool, args.length);
+    let bits = generator::password_bits(&cfg)?;
     eprintln!(
         "Strength: about {:.0} bits ({}) | {} characters from {} possibilities",
         bits,
@@ -461,6 +465,12 @@ fn run_gen(args: &GenArgs) -> Result<(), String> {
         args.length,
         pool
     );
+    if generator::kanji_range(&cfg).is_some() {
+        let count = cfg
+            .kanji_count
+            .unwrap_or_else(|| generator::default_kanji_count(&cfg));
+        eprintln!("Kanji among them: {count}");
+    }
     if args.group.is_some() {
         eprintln!("Spaces are only a display separator, not part of the password.");
     }

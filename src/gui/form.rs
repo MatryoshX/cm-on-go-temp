@@ -2,6 +2,7 @@
 // what was typed; `view` saves it through `app::Session`. Closing with unsaved input asks first.
 
 use super::browse::letter;
+use super::generate_panel::GeneratePanel;
 use super::icons::{self, Glyph};
 use super::picker::{self, Picked};
 use super::screens::{icon_button, message_line, primary};
@@ -48,6 +49,8 @@ pub struct EntryForm {
     remove: [bool; 3],
     /// The secret field is shown in the clear.
     reveal: bool,
+    /// The generator's options; new for every form, so it starts from the defaults.
+    generator: GeneratePanel,
     /// The search text of the icon picker while it is open.
     picker: Option<String>,
     /// Asking whether to discard the input.
@@ -114,6 +117,7 @@ impl EntryForm {
             stored,
             remove: [false; 3],
             reveal: false,
+            generator: GeneratePanel::default(),
             picker: None,
             asking: false,
             focus: true,
@@ -349,6 +353,7 @@ impl EntryForm {
                     .clicked()
                 {
                     self.reveal = false;
+                    self.generator.close();
                 }
             }
         });
@@ -374,8 +379,19 @@ impl EntryForm {
                         self.reveal = !self.reveal;
                     }
                 });
+                // A secret key is given by the other side, never generated.
+                if kind != Secret::Key {
+                    ui.vertical(|ui| {
+                        ui.add_space(ui.text_style_height(&egui::TextStyle::Body) + 8.0);
+                        let label = format!("Generate a {}", noun(kind));
+                        if icon_button(ui, colors, Glyph::Generate, &label).clicked() {
+                            self.generator.open(kind, &mut self.secrets[at]);
+                        }
+                    });
+                }
             });
         });
+        self.generator.show(ui, colors, kind, &mut self.secrets[at]);
         if self.stored[at] {
             ui.weak(format!("Leave empty to keep the stored {}.", noun(kind)));
             ui.checkbox(&mut self.remove[at], format!("Remove the {}", noun(kind)));

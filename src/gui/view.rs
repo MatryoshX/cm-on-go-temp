@@ -26,6 +26,15 @@ pub struct Message {
     pub is_error: bool,
 }
 
+impl Message {
+    pub fn error(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            is_error: true,
+        }
+    }
+}
+
 pub struct App {
     worker: Worker,
     screen: Screen,
@@ -80,7 +89,7 @@ impl App {
             .flatten()
             .fold(self.idle.due(), Instant::min);
         for notice in session.take_notices() {
-            self.message = Some(error(notice));
+            self.message = Some(Message::error(notice));
         }
         ctx.request_repaint_after(wake.saturating_duration_since(now));
     }
@@ -103,7 +112,7 @@ impl App {
         self.message = outcome.unwrap_or_else(|e: AppError| {
             // Ready for the next attempt.
             self.screen.focus_password();
-            Some(error(e.message))
+            Some(Message::error(e.message))
         });
     }
 
@@ -169,7 +178,7 @@ impl App {
         };
         match session.entries(&browser.query) {
             Ok(found) => browser.rows = found.into_iter().map(Row::from).collect(),
-            Err(e) => self.message = Some(error(e.message)),
+            Err(e) => self.message = Some(Message::error(e.message)),
         }
     }
 
@@ -184,7 +193,7 @@ impl App {
                 let icon = icons::resolve(&entry.icon, &entry.service, &entry.url);
                 browser.detail = Some(Box::new(Detail::new(entry, icon)));
             }
-            Err(e) => self.message = Some(error(e.message)),
+            Err(e) => self.message = Some(Message::error(e.message)),
         }
     }
 
@@ -232,7 +241,7 @@ impl App {
                 self.message = Some(info(done));
             }
             Err(e) => {
-                self.message = Some(error(e.message));
+                self.message = Some(Message::error(e.message));
                 // A failed write locks the vault.
                 if session.check_unlocked().is_err() {
                     self.screen = Screen::home(session.vault_exists());
@@ -255,7 +264,7 @@ impl App {
             detail.hide();
             match session.entry(&detail.name) {
                 Ok(entry) => browser.form = Some(Box::new(EntryForm::edit(entry))),
-                Err(e) => self.message = Some(error(e.message)),
+                Err(e) => self.message = Some(Message::error(e.message)),
             }
             return;
         }
@@ -295,7 +304,7 @@ impl App {
         match outcome {
             Ok(message) => self.message = message,
             Err(e) => {
-                self.message = Some(error(e.message));
+                self.message = Some(Message::error(e.message));
                 // A failed write locks the vault.
                 if session.check_unlocked().is_err() {
                     self.screen = Screen::home(session.vault_exists());
@@ -323,7 +332,7 @@ impl App {
                 if form.password.as_str() != form.repeat.as_str() {
                     form.repeat.clear();
                     form.repeat.focus = true;
-                    self.message = Some(error("the two passwords are not the same"));
+                    self.message = Some(Message::error("the two passwords are not the same"));
                     return;
                 }
                 // Kept until the vault exists, so a refused password can be corrected.
@@ -333,7 +342,7 @@ impl App {
             }
             Screen::Restore(form) if !form.password.is_empty() => {
                 let Some(path) = form.file.clone() else {
-                    self.message = Some(error("choose a backup file first"));
+                    self.message = Some(Message::error("choose a backup file first"));
                     return;
                 };
                 let password = form.password.take();
@@ -365,7 +374,7 @@ impl App {
         ctx.set_theme(preference(self.theme));
         // A read-only drive must not get in the way; the choice then lasts until closing.
         if let Err(e) = session.set_theme(self.theme) {
-            self.message = Some(error(e.message));
+            self.message = Some(Message::error(e.message));
         }
     }
 
@@ -460,13 +469,6 @@ fn info(text: impl Into<String>) -> Message {
     Message {
         text: text.into(),
         is_error: false,
-    }
-}
-
-fn error(text: impl Into<String>) -> Message {
-    Message {
-        text: text.into(),
-        is_error: true,
     }
 }
 

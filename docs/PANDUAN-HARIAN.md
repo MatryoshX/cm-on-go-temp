@@ -130,6 +130,13 @@ dan hasilnya angka), atau **Secret key** (kolom kunci, tanpa generator). Menggan
 tampil; apa yang sudah kamu ketik di kolom lain tetap ikut tersimpan, dan form memberi tahu bila ada.
 Pilihanmu hanya diingat selama jendela terbuka. Password yang dihasilkan baru tersimpan setelah **Save**.
 
+**Generator di jendela native (`cm gui`).** Di form tambah atau ubah entri, tekan ikon panah
+melingkar di samping kolom Password atau PIN: kolom terisi dan opsinya terbuka. Mengubah opsi
+langsung membuat nilai baru. Nilai baru tersimpan hanya setelah **Save**.
+
+**Jumlah kanji.** Bila Kanji dicentang bersama jenis lain, jumlahnya pasti: bawaannya Length dibagi
+jumlah jenis, bisa diubah di "Kanji characters" atau dengan `--kanji-count`.
+
 **Karakter Jepang di generator.** Tiga chip Jepang di panel itu mati secara bawaan:
 hiragana (71 karakter), katakana (71), dan kanji jōyō (2136). Di terminal opsinya `--hiragana`,
 `--katakana`, `--kanji`; opsi itu menambah karakter ke yang sudah dipilih, jadi untuk password

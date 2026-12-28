@@ -81,6 +81,17 @@ fn gen_can_use_japanese_characters() {
 }
 
 #[test]
+fn gen_takes_a_kanji_count() {
+    let out = cm(&["gen", "--length", "20", "--kanji", "--kanji-count", "3"]);
+    assert!(out.status.success());
+    let password = text(&out.stdout);
+    let kanji = password.trim_end().chars().filter(|c| !c.is_ascii());
+    assert_eq!(kanji.count(), 3);
+    assert!(text(&out.stderr).contains("Kanji among them: 3"));
+    assert!(!cm(&["gen", "--kanji-count", "3"]).status.success());
+}
+
+#[test]
 fn nonsensical_settings_are_rejected_with_a_non_zero_exit_code() {
     assert_rejected(&["gen", "--length", "3"], "Error:");
     assert_rejected(&["gen", "--count", "0"], "--count");

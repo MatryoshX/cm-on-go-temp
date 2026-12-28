@@ -15,6 +15,7 @@
 use rand::rngs::OsRng;
 use rand::seq::SliceRandom;
 use rand::Rng;
+use std::ops::RangeInclusive;
 use zeroize::Zeroizing;
 
 const LOWER: &str = "abcdefghijklmnopqrstuvwxyz";
@@ -34,7 +35,8 @@ const KATAKANA: &str =
 // The 2136 jōyō kanji (the official list of 2010), all in the embedded font.
 const KANJI: &str = include_str!("generator/joyo_kanji.txt");
 
-const MAX_LENGTH: usize = 256;
+pub const MAX_LENGTH: usize = 256;
+pub const PIN_LENGTHS: std::ops::RangeInclusive<usize> = 4..=32;
 
 /// Settings for creating one password.
 pub struct Config {
@@ -47,6 +49,8 @@ pub struct Config {
     pub hiragana: bool,
     pub katakana: bool,
     pub kanji: bool,
+    /// How many characters are kanji; `None` for an even share. Only used with `kanji`.
+    pub kanji_count: Option<usize>,
 }
 
 impl Default for Config {
@@ -62,6 +66,7 @@ impl Default for Config {
             hiragana: false,
             katakana: false,
             kanji: false,
+            kanji_count: None,
         }
     }
 }
@@ -93,14 +98,35 @@ fn active_classes(cfg: &Config) -> Result<Vec<Vec<char>>, String> {
     Ok(classes)
 }
 
-/// How many distinct characters can appear (used to compute the strength).
+/// How many distinct characters can appear.
 pub fn pool_size(cfg: &Config) -> Result<usize, String> {
     Ok(active_classes(cfg)?.iter().map(|c| c.len()).sum())
 }
 
-/// Creates one password. Guaranteed to contain at least one character of every enabled class.
-pub fn generate(cfg: &Config) -> Result<Zeroizing<String>, String> {
-    let classes = active_classes(cfg)?;
+/// The kanji counts that leave room for one character of every other class. `None` when there is
+/// nothing to choose: kanji are off, they are the only class, or the length is too short.
+pub fn kanji_range(cfg: &Config) -> Option<RangeInclusive<usize>> {
+    let classes = active_classes(cfg).ok()?.len();
+    let most = (cfg.length + 1).checked_sub(classes)?;
+    (cfg.kanji && classes > 1 && most >= 1).then_some(1..=most)
+}
+
+/// The kanji count used when none is chosen: the length shared evenly between the classes.
+pub fn default_kanji_count(cfg: &Config) -> usize {
+    let classes = active_classes(cfg).map_or(1, |classes| classes.len());
+    (cfg.length / classes).max(1)
+}
+
+/// One group of positions: `count` characters drawn from `pool`, at least one per class in it.
+struct Part {
+    classes: Vec<Vec<char>>,
+    count: usize,
+}
+
+/// The kanji get their own part with an exact count, so that 2136 of them do not crowd out the
+/// other classes (CP34). Everything else shares the remaining positions.
+fn parts(cfg: &Config) -> Result<Vec<Part>, String> {
+    let mut classes = active_classes(cfg)?;
     if cfg.length > MAX_LENGTH {
         return Err(format!("length must be at most {MAX_LENGTH} characters"));
     }
@@ -110,28 +136,81 @@ pub fn generate(cfg: &Config) -> Result<Zeroizing<String>, String> {
             classes.len()
         ));
     }
+    let Some(range) = kanji_range(cfg) else {
+        if cfg.kanji && cfg.kanji_count.is_some_and(|count| count != cfg.length) {
+            return Err("with only kanji enabled, every character is a kanji".to_string());
+        }
+        return Ok(vec![Part {
+            classes,
+            count: cfg.length,
+        }]);
+    };
+    let count = cfg.kanji_count.unwrap_or_else(|| default_kanji_count(cfg));
+    if !range.contains(&count) {
+        return Err(format!(
+            "kanji count must be between {} and {}",
+            range.start(),
+            range.end()
+        ));
+    }
+    // `active_classes` lists the kanji last.
+    let kanji = classes.split_off(classes.len() - 1);
+    Ok(vec![
+        Part {
+            classes: kanji,
+            count,
+        },
+        Part {
+            classes,
+            count: cfg.length - count,
+        },
+    ])
+}
 
+/// Creates one password. Guaranteed to contain at least one character of every enabled class.
+pub fn generate(cfg: &Config) -> Result<Zeroizing<String>, String> {
+    let parts = parts(cfg)?;
     let mut rng = OsRng;
     let mut chars: Zeroizing<Vec<char>> = Zeroizing::new(Vec::with_capacity(cfg.length));
 
-    // 1) One character from each class, so the "at least one" rule holds.
-    for class in &classes {
-        chars.push(class[rng.gen_range(0..class.len())]);
+    for part in &parts {
+        let end = chars.len() + part.count;
+        // 1) One character from each class, so the "at least one" rule holds.
+        for class in &part.classes {
+            chars.push(class[rng.gen_range(0..class.len())]);
+        }
+        // 2) The rest of the part is drawn from its classes combined.
+        let pool: Vec<char> = part.classes.concat();
+        while chars.len() < end {
+            chars.push(pool[rng.gen_range(0..pool.len())]);
+        }
     }
-    // 2) The rest is drawn from all classes combined.
-    let pool: Vec<char> = classes.concat();
-    while chars.len() < cfg.length {
-        chars.push(pool[rng.gen_range(0..pool.len())]);
-    }
-    // 3) Shuffle, so the required characters are not always at the front.
+    // 3) Shuffle, so neither the required characters nor the kanji are always at the front.
     chars.shuffle(&mut rng);
 
     Ok(Zeroizing::new(chars.iter().collect()))
 }
 
+/// Estimated strength of a password in bits: the choices within each part, plus which positions
+/// hold the kanji. Slightly above the true value because of the "at least one per class" rule.
+pub fn password_bits(cfg: &Config) -> Result<f64, String> {
+    let parts = parts(cfg)?;
+    let mut bits: f64 = parts
+        .iter()
+        .map(|part| entropy_bits(part.classes.iter().map(Vec::len).sum(), part.count))
+        .sum();
+    if let [kanji, _] = parts.as_slice() {
+        // log2 of "length choose count".
+        for i in 0..kanji.count {
+            bits += ((cfg.length - i) as f64 / (i + 1) as f64).log2();
+        }
+    }
+    Ok(bits)
+}
+
 /// Creates a PIN made of digits only.
 pub fn generate_pin(length: usize) -> Result<Zeroizing<String>, String> {
-    if !(4..=32).contains(&length) {
+    if !PIN_LENGTHS.contains(&length) {
         return Err("PIN length must be between 4 and 32 digits".to_string());
     }
     let mut rng = OsRng;
@@ -142,8 +221,7 @@ pub fn generate_pin(length: usize) -> Result<Zeroizing<String>, String> {
     ))
 }
 
-/// Estimated strength in bits: length x log2(number of possible characters).
-/// Slightly above the true value because of the "at least one per class" rule.
+/// Bits of `length` independent characters: length x log2(number of possible characters).
 pub fn entropy_bits(pool_size: usize, length: usize) -> f64 {
     length as f64 * (pool_size as f64).log2()
 }

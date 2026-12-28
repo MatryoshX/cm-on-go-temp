@@ -5,7 +5,11 @@ GitHub. Entri teratas ditulis "menunggu verifikasi"; tanggalnya diisi di paket C
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
-## 3.12.0 - CP33 - menunggu verifikasi
+## 3.13.0 - CP34 - menunggu verifikasi
+- Jendela native: generator di form tambah/ubah untuk password dan PIN, dengan spin box Length (bisa diketik, panah, tombol panah, roda mouse) dan jumlah kanji yang bisa diatur.
+- Jumlah kanji kini pasti (bawaan: Length dibagi jumlah jenis), juga di `gen --kanji` (baru: `--kanji-count`) dan halaman web. Tidak ada dependensi baru. Format vault tidak berubah.
+
+## 3.12.0 - CP33 - 2026-12-27
 - Jendela native: tambah entri ("+ Add") dan ubah entri (ikon pensil di rincian) lewat form mengambang berisi semua bidang, termasuk pemilih ikon. Isian yang belum disimpan ditanyakan dulu sebelum dibuang. Generator belum ada di form.
 - Tidak ada dependensi baru. Format vault tidak berubah.
 

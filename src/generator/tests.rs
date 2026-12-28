@@ -208,3 +208,59 @@ fn ambiguity_filter_leaves_japanese_characters_alone() {
     cfg.no_ambiguous = true;
     assert_eq!(pool_size(&cfg).unwrap(), 71 + 71 + 2136);
 }
+
+fn latin_and_kanji(length: usize, kanji_count: Option<usize>) -> Config {
+    Config {
+        length,
+        kanji: true,
+        kanji_count,
+        ..Config::default()
+    }
+}
+
+fn kanji_in(password: &str) -> usize {
+    password.chars().filter(|c| KANJI.contains(*c)).count()
+}
+
+#[test]
+fn the_kanji_count_is_exact_and_even_by_default() {
+    for _ in 0..200 {
+        // Five classes and twenty characters: four of them kanji.
+        assert_eq!(kanji_in(&generate(&latin_and_kanji(20, None)).unwrap()), 4);
+        let chosen = latin_and_kanji(20, Some(16));
+        let password = generate(&chosen).unwrap();
+        assert_eq!(password.chars().count(), 20);
+        assert_eq!(kanji_in(&password), 16);
+    }
+}
+
+#[test]
+fn a_kanji_count_that_leaves_no_room_is_refused() {
+    // Four other classes need one position each.
+    assert_eq!(kanji_range(&latin_and_kanji(20, None)), Some(1..=16));
+    for count in [0, 17, 21] {
+        assert!(generate(&latin_and_kanji(20, Some(count))).is_err());
+    }
+}
+
+#[test]
+fn kanji_alone_fill_the_whole_password() {
+    let mut cfg = japanese(12);
+    cfg.hiragana = false;
+    cfg.katakana = false;
+    assert_eq!(kanji_range(&cfg), None);
+    assert_eq!(kanji_in(&generate(&cfg).unwrap()), 12);
+    cfg.kanji_count = Some(3);
+    assert!(generate(&cfg).is_err());
+}
+
+#[test]
+fn the_strength_accounts_for_the_kanji_count() {
+    // ROADMAP-V5, section 4: about 157 bits with 4 kanji in 20 characters.
+    let bits = password_bits(&latin_and_kanji(20, None)).unwrap();
+    assert!((156.5..157.6).contains(&bits), "{bits}");
+    // Without kanji it is length x log2(pool), as before.
+    let cfg = config(20);
+    let plain = entropy_bits(pool_size(&cfg).unwrap(), 20);
+    assert!((password_bits(&cfg).unwrap() - plain).abs() < 1e-9);
+}
