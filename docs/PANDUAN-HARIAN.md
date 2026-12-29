@@ -4,7 +4,7 @@ Panduan singkat memakai `cm` sehari-hari. Untuk cadangan dan pemulihan lihat
 `BACKUP-PEMULIHAN.md`; bila flashdisk hilang lihat `FLASHDISK-HILANG.md`.
 
 Catatan bahasa: panduan ini berbahasa Indonesia, tetapi teks yang ditampilkan program (pesan,
-teks bantuan `--help`, dan halaman web aplikasi) berbahasa Inggris. Kutipan pesan di bawah
+teks bantuan `--help`, dan jendela aplikasi) berbahasa Inggris. Kutipan pesan di bawah
 ditulis sebagaimana tampil di layar.
 
 Letak program: pada flashdisk yang dipasang lewat aplikasi (lihat "Memasang ke flashdisk lain"),
@@ -14,30 +14,21 @@ memakai folder `vault\` yang sama di akar flashdisk.
 
 ## Dua cara memakai `cm`
 
-**1. Aplikasi (cara biasa).** Klik dua kali `cm.exe` di flashdisk. Jendela hitam boleh
-berkedip sebentar, lalu jendela aplikasi terbuka (Brave, atau Edge bila Brave tidak ada, dalam mode aplikasi, tanpa tab
-dan bilah alamat; bila keduanya tidak ada, halaman terbuka sebagai tab di browser bawaan).
+**1. Aplikasi (cara biasa).** Klik dua kali `cm.exe` di flashdisk. Jendela hitam boleh berkedip
+sebentar, lalu jendela aplikasi terbuka. Tidak memakai browser dan tidak membuka port apa pun.
 
-- Pertama kali, halaman menawarkan membuat vault: pilih master password (minimal 12 karakter,
+- Pertama kali, aplikasi menawarkan membuat vault: pilih master password (minimal 12 karakter,
   tidak dipakai di tempat lain, jangan ditulis di flashdisk yang sama) dan ketik dua kali.
-  Paling aman tombol **Suggest a passphrase** (5 kata acak): catat di kertas, lalu ketik di kotak
-  ulangi. Pola yang mudah ditebak ditolak (lihat "Master password yang ditolak"). Membuat vault butuh beberapa detik karena komputer diukur
-  dulu untuk menentukan kekuatan Argon2id.
-- Selanjutnya halaman meminta master password untuk membuka vault.
-- Selesai? Klik **Lock and quit**. Menutup jendela dengan tombol X juga menghentikan program
-  sekitar 5 detik kemudian, dan program mengunci sendiri setelah 5 menit tanpa aktivitas
-  (membaca entri tanpa mengklik apa pun juga dihitung tidak aktif; atur dengan
-  `.\cm.exe ui --idle-minutes N`, 1 sampai 120).
-- Tampilan: klik logo untuk melipat atau membuka sidebar. Tiga ikon di bagian bawahnya memilih
-  tema System (mengikuti Windows), Light, atau Dark; pilihan
-  disimpan di `vault\vault.cmv.settings` (berkas kecil yang tidak rahasia, boleh ikut disalin).
-  Pintasan keyboard di luar kolom ketik: `/` cari, `n` tambah, `g` tambah dengan panel generator terbuka, `c` salin password
-  entri yang terbuka, `Esc` tutup panel. Notifikasi muncul di pojok kanan bawah dan hilang
-  sendiri (klik untuk menutup).
-- Klik dua kali lagi saat aplikasi sudah terbuka tidak membuka yang kedua: sebuah jendela hitam
-  muncul sekitar 3 detik dengan pesan "the vault is already open in another cm window or
-  command". Satu vault hanya boleh dipakai satu program pada satu waktu, supaya dua program
-  tidak saling menimpa perubahan.
+  Paling aman tombol **Suggest a passphrase** (5 kata acak): catat di kertas. Membuat vault butuh
+  beberapa detik karena komputer diukur dulu untuk menentukan kekuatan Argon2id.
+- Selanjutnya aplikasi meminta master password untuk membuka vault.
+- Selesai? Klik **Lock** atau tutup jendelanya. Vault juga terkunci sendiri setelah 5 menit tanpa
+  aktivitas (atur dari terminal: `.\cm.exe gui --idle-minutes N`, 1 sampai 120).
+- Daftar pintasan keyboard ada di halaman **Help**.
+- Klik dua kali lagi saat aplikasi sudah terbuka tidak membuka yang kedua: pesan "the vault is already
+  open" muncul. Satu vault hanya boleh dipakai satu program pada satu waktu.
+- Bila jendela tidak bisa dibuka (misalnya komputer tanpa dukungan grafis OpenGL), sebuah kotak pesan
+  menjelaskan sebabnya. Perintah terminal tetap bisa dipakai.
 
 **2. Terminal (perintah).** Di File Explorer buka folder flashdisk, klik bilah alamat, ketik
 `powershell`, lalu Enter. Semua perintah di bawah dijalankan dari folder itu .
@@ -92,15 +83,13 @@ Di aplikasi: **Install to a drive** di sidebar, ketik huruf drive tujuan (misaln
 | Ketik manual di HP | `.\cm.exe show bank --reveal --group 4` |
 | Password baru yang mudah diketik | `.\cm.exe gen --length 16 --group 4 --no-ambiguous` |
 | Password dengan kanji dan kana | `.\cm.exe gen --length 12 --no-lower --no-upper --no-digits --no-symbols --kanji` |
-| Aplikasi dari terminal | `.\cm.exe ui` |
-| Aplikasi dengan profil browser harianmu (dengan ekstensi) | `.\cm.exe ui --browser-profile` |
+| Aplikasi dari terminal | `.\cm.exe gui` |
 | Ganti master password | `.\cm.exe passwd` |
 | Saran master password (5 kata acak) | `.\cm.exe passphrase` |
 
 Isian **layanan** bersifat opsional. Entri yang layanannya sama (huruf besar/kecil diabaikan) muncul
 dalam satu baris grup di aplikasi, yang bisa dibuka dan ditutup dengan satu klik; grup terbuka
-kembali dengan sendirinya saat kamu mencari. Penutupan grup tidak diingat setelah halaman dimuat
-ulang.
+kembali dengan sendirinya saat kamu mencari. Penutupan grup tidak diingat setelah vault dikunci.
 
 **Ikon.** Ikon layanan (290 buah) ikut dengan program, tanpa unduhan. Entri memakai ikon yang kamu
 pilih sendiri; bila tidak ada, ikon yang cocok dengan nama layanan (huruf besar/kecil, spasi, dan
@@ -111,28 +100,15 @@ LinkedIn, Slack, Adobe) tidak ada di paket ikon yang dipakai, jadi layanan itu m
 Untuk memilih ikon sendiri, klik **Choose icon...** di form Add/Edit, cari namanya, lalu klik ikonnya;
 **Automatic** mengembalikan ke pencocokan otomatis. Tidak ada unggah gambar sendiri.
 
-**Tombol berikon.** Di rincian entri: mata = tampilkan atau sembunyikan (mata dicoret berarti sedang
-tampil), dua lembar = salin, kotak berpola = QR, pensil = ubah, tempat sampah = hapus (selalu
-bertanya dulu). Arahkan mouse ke tombolnya untuk melihat namanya; tombol juga bisa dicapai dengan Tab.
-
 **Kunci rahasia.** Beberapa layanan membuat sendiri sebuah kunci panjang (WhatsApp: 64 karakter heksadesimal untuk cadangan terenkripsi). Kunci itu bukan password dan bukan hasil generator; di form Add/Edit pilih **Type: Secret key** lalu isi kolomnya. Spasi dan tanda hubung dibuang saat disimpan, jadi kunci yang kamu salin dalam kelompok empat tetap utuh. Di bawah kolom tertulis jumlah karakternya; bila bukan 64 karakter heksadesimal, itu hanya catatan (layanan lain bisa berbeda). Kunci tertutup secara bawaan, tidak ada di daftar dan pencarian, dan **Copy** membersihkan clipboard otomatis seperti password. Sebuah entri boleh hanya punya kunci tanpa password. Untuk menghapus kunci dari sebuah entri, centang **Remove the secret key** saat Edit; entri harus tetap punya password, PIN, atau kunci.
 
 **Email dan PIN.** Email punya kolom sendiri, ikut dicari, dan tampil di rincian (tidak di daftar). PIN disimpan terpisah dari password, jadi satu entri bisa punya Password, PIN, dan Secret key sekaligus. PIN yang dulu disimpan sebagai password tidak pindah sendiri. Untuk memindahkannya: **Edit**, pilih **Type: PIN** dan isi PIN-nya, lalu pilih **Type: Password**, centang **Remove the password**, dan **Save**.
 
 **Format vault.** Vault sekarang berformat versi 4, dan program `cm` versi lama menolak membukanya (disengaja). Saat penyimpanan pertama, berkas lama disimpan sebagai `vault.cmv.v3` (atau `.v2`, `.v1`) di sebelah vault; salinan itu masih memakai master password lama dan memuat semua password lama, jadi hapus bila sudah yakin tidak membutuhkannya.
 
-**Generator password.** Generator ada di form Add/Edit: tombol dadu di samping kolom Password mengisinya
-dengan password acak, dan tombol penyetel di sebelahnya membuka panel berisi Length dan chip jenis karakter
-(`a-z`, `A-Z`, `0-9`, `!@#`, dan tiga chip Jepang). Minimal satu jenis karakter harus aktif.
-Length diubah dengan tombol **−** dan **+** di kiri dan kanan kolomnya, atau dengan mengetik angkanya.
-Pilihan **Type** di atas kolom menentukan isinya: **Password**, **PIN** (label berubah, panel hanya berisi Length
-dan hasilnya angka), atau **Secret key** (kolom kunci, tanpa generator). Mengganti Type hanya mengganti kolom yang
-tampil; apa yang sudah kamu ketik di kolom lain tetap ikut tersimpan, dan form memberi tahu bila ada.
-Pilihanmu hanya diingat selama jendela terbuka. Password yang dihasilkan baru tersimpan setelah **Save**.
-
-**Generator di jendela native (`cm gui`).** Di form tambah atau ubah entri, tekan ikon panah
-melingkar di samping kolom Password atau PIN: kolom terisi dan opsinya terbuka. Mengubah opsi
-langsung membuat nilai baru. Nilai baru tersimpan hanya setelah **Save**.
+**Generator password.** Di form Add/Edit, tekan ikon panah melingkar di samping kolom Password atau
+PIN: kolom terisi dan opsinya terbuka. Mengubah opsi langsung membuat nilai baru. Nilai baru tersimpan
+hanya setelah **Save**.
 
 **Jumlah kanji.** Bila Kanji dicentang bersama jenis lain, jumlahnya pasti: bawaannya Length dibagi
 jumlah jenis, bisa diubah di "Kanji characters" atau dengan `--kanji-count`.
@@ -178,22 +154,8 @@ tetap bisa dipakai.
 - **Orang yang mengintip layar** saat password ditampilkan, termasuk kamera di belakangmu.
 - **Master password yang lemah.** Orang yang memegang salinan file vault bisa menebaknya tanpa
   batas di komputernya sendiri; hanya Argon2id dan master password yang kuat yang menghalangi.
-- **Jendela aplikasi adalah jendela browser.** Data halaman ada di proses browser, dan string
-  JavaScript di sana tidak bisa ditimpa nol. Karena itu jendela memakai profil browser
-  sementara yang kosong (tanpa ekstensimu); itu bawaannya sejak 3.6.0. Profil itu dihapus bila
-  jendela ditutup dengan tombol X. Tombol "Lock and quit" menghentikan program selagi jendela
-  masih terbuka, jadi folder `cm-profile-*` di `%TEMP%` tertinggal; folder itu tidak berisi
-  rahasia, dan dihapus otomatis saat jendela berikutnya dibuka. Bila Brave dan Edge tidak ada,
-  halaman terbuka sebagai tab di browser bawaan, dengan ekstensinya, dan program mencetak
-  peringatan. Untuk sengaja memakai profil harianmu: `.\cm.exe ui --browser-profile`. Brave bisa menampilkan sekali pemberitahuan analitiknya di profil
-  baru ini; itu dari Brave, bukan dari `cm` (klik "Got it" atau "Disable").
-- **Browser yang dimatikan paksa.** Menutup jendela dengan X memberi tahu program, yang berhenti
-  sekitar 5 detik kemudian. Bila browser dimatikan paksa (End task di Task Manager) atau mogok,
-  pemberitahuan itu tidak terkirim: vault tetap terbuka di memori sampai batas tidak aktif
-  (5 menit bawaan), lalu program mengunci diri dan berhenti. Jendela yang hanya diminimalkan tidak
-  menghentikan program, tetapi tetap terkena batas tidak aktif yang sama bila tidak dipakai.
-  Memuat ulang jendela (F5) tidak menghentikan program; halaman kembali ke layar buka vault,
-  ketik master password lagi.
+- **Memori proses.** Rahasia yang sedang tampil atau diketik ada di memori selama aplikasi terbuka;
+  pustaka tampilan bisa menyimpan salinan yang tidak ditimpa nol. Pengamanannya ditinjau di CP37.
 - **Jeda setelah password salah** (2 sampai 60 detik mulai kesalahan ketiga) hanya mencegah salah
   ketik berulang di program ini. Ia tidak menghalangi penyalinan file vault, dan catatannya
   (`vault.cmv.fail`) bisa dihapus siapa pun yang bisa menulis di flashdisk.

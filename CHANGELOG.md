@@ -5,7 +5,14 @@ GitHub. Entri teratas ditulis "menunggu verifikasi"; tanggalnya diisi di paket C
 Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP7) dan
 `docs/ROADMAP-V2.md` (CP7.1 dan seterusnya). Versi di `Cargo.toml` dan entri teratas harus sama.
 
-## 3.14.1 - CP35.1 - menunggu verifikasi
+Catatan: CP31 sampai CP35.1 di-rebase pada 2026-12-29, sehingga GitHub menampilkan tanggal commit itu.
+Tanggal entri di bawah tetap tanggal asli commit masuk ke GitHub.
+
+## 4.0.0 - CP36 - menunggu verifikasi
+- Klik dua kali membuka jendela native. UI web, server lokal, opsi browser, dan perintah `cm ui` dihapus; `tiny_http` keluar. Format vault tidak berubah.
+- Mulai versi ini hanya tag versi `vX.Y.Z` yang dibuat (tanpa tag `cpN`).
+
+## 3.14.1 - CP35.1 - 2026-12-28
 - Audit dependensi: `zbus` dan `zbus_macros` 5.19.0 ke 5.19.1 (RUSTSEC-2026-0724); tiga peringatan "unmaintained" diabaikan dengan alasan di `.cargo/audit.toml`.
 - Hanya dipakai di Linux/BSD. Perilaku program dan format vault tidak berubah.
 

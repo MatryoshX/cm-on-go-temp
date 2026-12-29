@@ -56,20 +56,9 @@ fn default_vault_is_empty_and_can_be_overridden_before_or_after_the_command() {
 }
 
 #[test]
-fn ui_window_options() {
-    let Ok(Cli {
-        command: Command::Ui(args),
-        ..
-    }) = parse(&["ui", "--clean-profile"])
-    else {
-        panic!("the ui command could not be parsed");
-    };
-    assert!(args.clean_profile && !args.no_open);
-    // A clean profile only exists for an opened window.
-    assert!(parse(&["ui", "--clean-profile", "--no-open"]).is_err());
-    assert!(parse(&["ui", "--browser-profile"]).is_ok());
-    assert!(parse(&["ui", "--browser-profile", "--clean-profile"]).is_err());
-    assert!(parse(&["ui", "--no-open"]).is_ok());
+fn the_web_ui_command_is_gone() {
+    assert!(parse(&["ui"]).is_err());
+    assert!(parse(&["gui", "--error-dialog"]).is_ok());
 }
 
 #[test]
@@ -115,22 +104,22 @@ fn timeout_without_a_display_mode_is_rejected_before_asking_for_a_password() {
 }
 
 #[test]
-fn ui_idle_and_clipboard_limits_have_defaults_and_ranges() {
+fn window_idle_and_clipboard_limits_have_defaults_and_ranges() {
     let Ok(Cli {
-        command: Command::Ui(args),
+        command: Command::Gui(args),
         ..
-    }) = parse(&["ui"])
+    }) = parse(&["gui"])
     else {
-        panic!("the ui command could not be parsed");
+        panic!("the gui command could not be parsed");
     };
     assert_eq!(
         (args.timeouts.idle_minutes, args.timeouts.clear_seconds),
         (5, 20)
     );
-    assert!(parse(&["ui", "--idle-minutes", "0"]).is_err());
-    assert!(parse(&["ui", "--idle-minutes", "121"]).is_err());
-    assert!(parse(&["ui", "--clear-seconds", "4"]).is_err());
-    assert!(parse(&["ui", "--idle-minutes", "10", "--clear-seconds", "30"]).is_ok());
+    assert!(parse(&["gui", "--idle-minutes", "0"]).is_err());
+    assert!(parse(&["gui", "--idle-minutes", "121"]).is_err());
+    assert!(parse(&["gui", "--clear-seconds", "4"]).is_err());
+    assert!(parse(&["gui", "--idle-minutes", "10", "--clear-seconds", "30"]).is_ok());
 }
 
 #[test]

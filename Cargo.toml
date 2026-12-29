@@ -1,6 +1,6 @@
 [package]
 name = "cm"
-version = "3.14.1"
+version = "4.0.0"
 edition = "2021"
 description = "Portable credential manager: password/PIN generator + encrypted vault"
 license = "MIT"
@@ -29,6 +29,7 @@ publish = false
 # CP30: eframe/egui (the native window; OpenGL, with screen reader support; its default fonts
 #       and persistence are off) and rfd (the system's file dialogs). The "x11" feature only
 #       matters for building and testing on Linux, as does rfd's "xdg-portal".
+# CP36: tiny_http removed together with the web UI.
 # CP31: egui_extras (only its "svg" loader, which brings resvg) draws the embedded icons.
 [dependencies]
 arboard = { version = "3", default-features = false }
@@ -43,7 +44,6 @@ rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tiny_http = { version = "0.12", default-features = false }
 zeroize = "1"
 
 # Libraries (including Argon2id) are always optimized, also in debug builds. Without this,

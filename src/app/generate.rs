@@ -21,12 +21,12 @@ impl Generated {
 }
 
 pub fn generate_password(config: &Config) -> Result<Generated, AppError> {
-    let bits = generator::password_bits(config).map_err(AppError::invalid)?;
-    let value = generator::generate(config).map_err(AppError::invalid)?;
+    let bits = generator::password_bits(config).map_err(AppError::new)?;
+    let value = generator::generate(config).map_err(AppError::new)?;
     Ok(Generated::new(value, bits))
 }
 
 pub fn generate_pin(length: usize) -> Result<Generated, AppError> {
-    let value = generator::generate_pin(length).map_err(AppError::invalid)?;
+    let value = generator::generate_pin(length).map_err(AppError::new)?;
     Ok(Generated::new(value, generator::entropy_bits(10, length)))
 }

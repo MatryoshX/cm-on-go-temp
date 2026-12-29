@@ -1,4 +1,4 @@
-// The native window (`cm gui`, CP30), drawn with egui. Like the web API it is only a front end:
+// The native window (CP30), drawn with egui. It is only a front end:
 // it turns clicks into `app::Session` calls and shows the results.
 //
 // - `view`    : the window's state and what each click does.
@@ -41,12 +41,21 @@ use std::time::Duration;
 
 const TITLE: &str = "Credential Manager";
 
-/// Settings for `cm gui`.
+/// Settings for the window.
 pub struct Options {
     /// With no input for this long, the vault is locked and what was typed is discarded.
     pub idle: Duration,
     /// How long before a copied secret is cleared from the clipboard.
     pub clear_after: Duration,
+}
+
+/// Tells why the window could not open, when there is no terminal to print it in.
+pub fn show_error(message: &str) {
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title(TITLE)
+        .set_description(message)
+        .show();
 }
 
 /// Opens the window and returns when it is closed. The vault does not have to exist yet.

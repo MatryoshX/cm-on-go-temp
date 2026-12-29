@@ -678,8 +678,7 @@ fn with_parent(dialog: rfd::FileDialog, frame: Option<&eframe::Frame>) -> rfd::F
 }
 
 fn read_backup(path: &std::path::Path) -> Result<Vec<u8>, AppError> {
-    let failed =
-        |e: std::io::Error| AppError::failed(format!("the backup file cannot be read: {e}"));
+    let failed = |e: std::io::Error| AppError::new(format!("the backup file cannot be read: {e}"));
     let mut bytes = Vec::new();
     File::open(path)
         .map_err(failed)?
@@ -687,7 +686,7 @@ fn read_backup(path: &std::path::Path) -> Result<Vec<u8>, AppError> {
         .read_to_end(&mut bytes)
         .map_err(failed)?;
     if bytes.len() as u64 > MAX_BACKUP_BYTES {
-        return Err(AppError::invalid("that file is too large to be a backup"));
+        return Err(AppError::new("that file is too large to be a backup"));
     }
     Ok(bytes)
 }
@@ -695,13 +694,13 @@ fn read_backup(path: &std::path::Path) -> Result<Vec<u8>, AppError> {
 /// Writes a backup beside its final name first, so a failure leaves no half file. The name
 /// always ends in `.cmb`, so the vault itself can never be overwritten from the Save window.
 fn write_backup(mut path: PathBuf, bytes: &[u8]) -> Result<(), AppError> {
-    let failed = |e: std::io::Error| AppError::failed(format!("the backup was not saved: {e}"));
+    let failed = |e: std::io::Error| AppError::new(format!("the backup was not saved: {e}"));
     let is_backup = |p: &Path| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("cmb"));
     if !is_backup(&path) {
         path.as_mut_os_string().push(".cmb");
         // The Save window asked about the name as typed, not about this one.
         if path.exists() {
-            return Err(AppError::invalid(format!(
+            return Err(AppError::new(format!(
                 "{} already exists; choose it in the list to replace it",
                 path.display()
             )));

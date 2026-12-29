@@ -4,19 +4,17 @@
 // CP3: `add`, `list`, `show`, `search`, `edit`, `delete`, and `passwd` for managing entries.
 // CP4: the default vault location follows the program's location (see location.rs); `--vault`
 //      overrides it.
-// CP5: `ui` runs the local web UI (see web/mod.rs).
 // CP6: `show` can copy to the clipboard (--copy), show a QR (--qr), and clear the screen
 //      automatically; a delay after wrong passwords.
 // CP8: a version 1 vault is upgraded to format version 2 by the first command that saves it;
 //      the command prints a notice.
 // CP9: `cm` without arguments (a double-click) starts the application window without a console;
 //      commands that save to the vault take the instance lock (see instance_lock.rs).
-// CP9.1: the window announces its closing instead of sending a heartbeat.
-// CP10: the default idle limit of `cm ui` is 5 minutes (it was 2 in CP9.1).
 // CP11: entries have an optional service (`add --service`, `edit --service`, `list --service`).
 // CP13.1: `backup` and `restore` replace `export` and `import` (see vault/backup.rs).
 // CP13.2: `install` copies the program to a USB drive (see install.rs).
 // CP30: `gui` opens the native window (see gui/mod.rs).
+// CP36: a double-click opens the native window; `ui` and the web UI are gone.
 // CP24: entries have an email and a PIN (`--email`, `--pin`, `show --pin`); `edit` can remove
 //       each secret.
 //
@@ -39,7 +37,6 @@ use crate::master_password;
 use crate::qr;
 use crate::shell;
 use crate::vault::{self, Changes, Entry, KdfParams, Vault, VaultData};
-use crate::web;
 use clap::{Args, Parser, Subcommand};
 use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
@@ -103,9 +100,7 @@ enum Command {
     Delete(DeleteArgs),
     /// Change the master password
     Passwd,
-    /// Run the local web UI on 127.0.0.1 and open it in a window (also creates a missing vault)
-    Ui(UiArgs),
-    /// Open the new native window (in development: entries are still managed with `ui`)
+    /// Open the application window (a double-click does the same; also creates a missing vault)
     Gui(GuiArgs),
     /// Save an encrypted backup of the vault to a file
     Backup(BackupArgs),
@@ -173,31 +168,18 @@ struct InitArgs {
 }
 
 #[derive(Args)]
-struct UiArgs {
-    /// Do not open a window; the full address is printed in the terminal
-    #[arg(long)]
-    no_open: bool,
-    /// Open the window with your everyday browser profile, including its extensions (by default
-    /// it gets a temporary, empty profile)
-    #[arg(long, conflicts_with_all = ["no_open", "clean_profile"])]
-    browser_profile: bool,
-    /// Accepted for older shortcuts and scripts: a clean profile is now the default
-    #[arg(long, hide = true, conflicts_with = "no_open")]
-    clean_profile: bool,
-    #[command(flatten)]
-    timeouts: Timeouts,
-}
-
-#[derive(Args)]
 struct GuiArgs {
+    /// Show a failure in a dialog: a double-click has no terminal to print it in
+    #[arg(long, hide = true)]
+    error_dialog: bool,
     #[command(flatten)]
     timeouts: Timeouts,
 }
 
-/// The two timers of an open window.
+/// The two timers of the window.
 #[derive(Args)]
 struct Timeouts {
-    /// Minutes without activity before the vault is locked (`ui` also stops its server)
+    /// Minutes without activity before the vault is locked
     #[arg(long, value_name = "MINUTES", default_value_t = 5, value_parser = clap::value_parser!(u64).range(1..=120))]
     idle_minutes: u64,
     /// Seconds before a copied password is cleared from the clipboard
@@ -406,7 +388,6 @@ fn run_command(cli: Cli) -> Result<(), String> {
         Command::Edit(args) => vault.and_then(|path| run_edit(&path, args)),
         Command::Delete(args) => vault.and_then(|path| run_delete(&path, &args)),
         Command::Passwd => vault.and_then(|path| run_passwd(&path)),
-        Command::Ui(args) => vault.and_then(|path| run_ui(path, &args)),
         Command::Gui(args) => vault.and_then(|path| run_gui(path, &args)),
         Command::Backup(args) => vault.and_then(|path| run_backup(&path, &args)),
         Command::Restore(args) => vault.and_then(|path| run_restore(&path, &args)),
@@ -415,13 +396,13 @@ fn run_command(cli: Cli) -> Result<(), String> {
     }
 }
 
-/// Starts the application: this program again as `cm ui`, without a console window, so the
+/// Starts the application: this program again as `cm gui`, without a console window, so the
 /// window that is left is the application's own. The vault lock is checked first (and released
 /// again at once), so a second double-click says why nothing opened instead of failing out of
 /// sight in the hidden process.
 fn run_app(vault_path: &Path) -> Result<(), String> {
     InstanceLock::acquire(vault_path)?;
-    shell::spawn_hidden(&["ui".into()])
+    shell::spawn_hidden(&["gui".into(), "--error-dialog".into()])
 }
 
 fn check_count(count: usize) -> Result<(), String> {
@@ -996,24 +977,16 @@ fn offer_to_delete_old_copies(vault_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The vault does not have to exist: the page offers to create it. The master password is
-/// entered on the web page, not in the terminal.
-fn run_ui(vault_path: PathBuf, args: &UiArgs) -> Result<(), String> {
-    let options = web::Options {
-        open_browser: !args.no_open,
-        clean_profile: !args.browser_profile,
-        idle: args.timeouts.idle(),
-        clear_after: args.timeouts.clear_after(),
-    };
-    web::serve(vault_path, &options)
-}
-
 fn run_gui(vault_path: PathBuf, args: &GuiArgs) -> Result<(), String> {
     let options = gui::Options {
         idle: args.timeouts.idle(),
         clear_after: args.timeouts.clear_after(),
     };
-    gui::run(vault_path, &options)
+    let result = gui::run(vault_path, &options);
+    if let (Err(message), true) = (&result, args.error_dialog) {
+        gui::show_error(message);
+    }
+    result
 }
 
 impl Timeouts {

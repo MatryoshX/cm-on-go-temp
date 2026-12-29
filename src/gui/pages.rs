@@ -12,8 +12,7 @@ use zeroize::Zeroizing;
 
 const PAGE_WIDTH: f32 = 460.0;
 const DIALOG_WIDTH: f32 = 420.0;
-/// Goes away with the web page's folder in CP36, like the icon list (see `icons`).
-const FONT_LICENSE: &str = include_str!("../web/assets/fonts/OFL.txt");
+const FONT_LICENSE: &str = include_str!("assets/OFL.txt");
 
 #[derive(Default)]
 pub struct PasswordForm {

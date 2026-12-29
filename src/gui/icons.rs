@@ -1,4 +1,4 @@
-// The pictures of the window: the service icons the web page also uses (icons.json), a few
+// The pictures of the window: the service icons (icons.json), a few
 // outlines of our own (docs/ICONS.md), and the logo. All of them are SVG embedded in the
 // program, turned into images by egui_extras and coloured when they are painted.
 
@@ -6,11 +6,10 @@ use eframe::egui::{self, Color32, Image, Rect};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-const SERVICES: &str = include_str!("../web/assets/icons.json");
-const LOGO: &[u8] = include_bytes!("../web/assets/favicon.svg");
+const SERVICES: &str = include_str!("assets/icons.json");
+const LOGO: &[u8] = include_bytes!("assets/favicon.svg");
 
-/// Names people use for a service that differ from the icon's name (same list as app.js, which
-/// goes away in CP36).
+/// Names people use for a service that differ from the icon's name .
 const ALIASES: &[(&str, &str)] = &[
     ("fb", "facebook"),
     ("ig", "instagram"),
