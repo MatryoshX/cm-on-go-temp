@@ -56,6 +56,7 @@ const SECOND_LEVEL: &[&str] = &[
 pub enum Glyph {
     Entries,
     Power,
+    Minimize,
     Monitor,
     Sun,
     Moon,
@@ -83,6 +84,7 @@ impl Glyph {
         match self {
             Self::Entries => "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
             Self::Power => "M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0",
+            Self::Minimize => "M5 20h14M12 4v11M7 10l5 5 5-5",
             Self::Monitor => "M3 4h18v12H3zM9 20h6M12 16v4",
             Self::Sun => "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
             Self::Moon => "M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z",

@@ -44,13 +44,20 @@ pub struct App {
     theme: Theme,
     message: Option<Message>,
     idle: IdleLock,
+    lock_on_minimize: bool,
+    /// The add or edit form was open at the last look.
+    had_form: bool,
 }
 
 impl App {
     pub fn new(ctx: &egui::Context, session: Session) -> Self {
         let theme = session.theme();
         ctx.set_theme(preference(theme));
+        // Windows then leaves the window out of screenshots, recordings, and screen sharing.
+        ctx.send_viewport_cmd(egui::ViewportCommand::ContentProtected(true));
         Self {
+            lock_on_minimize: session.lock_on_minimize(),
+            had_form: false,
             idle: IdleLock::new(session.idle(), Instant::now()),
             screen: Screen::home(session.vault_exists()),
             worker: Worker::new(session),
@@ -67,16 +74,21 @@ impl App {
             self.idle.note_input(now);
             self.finish(done);
         }
+        let minimized =
+            self.lock_on_minimize && ctx.input(|input| input.viewport().minimized == Some(true));
         let Some(session) = self.worker.session() else {
             return;
         };
         session.tick(now);
+        if minimized && self.screen.holds_something() {
+            let what = discarded(&self.screen);
+            session.lock_keeping_clipboard();
+            self.screen = Screen::home(session.vault_exists());
+            self.message = Some(info(format!("Minimized: {what}.")));
+        }
         if self.idle.expired(now) {
             if self.screen.holds_something() {
-                let what = match self.screen {
-                    Screen::Unlocked(_) => "locked",
-                    _ => "what was typed was discarded",
-                };
+                let what = discarded(&self.screen);
                 session.lock();
                 self.screen = Screen::home(session.vault_exists());
                 self.message = Some(info(format!("No activity: {what}.")));
@@ -94,7 +106,19 @@ impl App {
         for notice in session.take_notices() {
             self.message = Some(Message::error(notice));
         }
+        self.forget_typed(ctx);
         ctx.request_repaint_after(wake.saturating_duration_since(now));
+    }
+
+    /// egui keeps the undo history of a text box, which holds copies of what was typed, also
+    /// after the box is gone. When the form closes (saved, dropped, or locked), drop it all.
+    /// Freed, not overwritten with zeros: egui offers no way to do that.
+    fn forget_typed(&mut self, ctx: &egui::Context) {
+        let has_form = matches!(&self.screen, Screen::Unlocked(browser) if browser.form.is_some());
+        if self.had_form && !has_form {
+            ctx.data_mut(|data| data.remove_by_type::<egui::text_edit::TextEditState>());
+        }
+        self.had_form = has_form;
     }
 
     fn finish(&mut self, done: Done) {
@@ -155,6 +179,7 @@ impl App {
                 }
             }
             Action::NextTheme => self.next_theme(ctx),
+            Action::ToggleLockOnMinimize => self.toggle_lock_on_minimize(),
             Action::Suggest => {
                 if let Screen::Create(form) = &mut self.screen {
                     form.suggestion = Some(master_password::passphrase());
@@ -604,6 +629,17 @@ impl App {
         }
     }
 
+    fn toggle_lock_on_minimize(&mut self) {
+        let Some(session) = self.worker.session() else {
+            return;
+        };
+        self.lock_on_minimize = !self.lock_on_minimize;
+        // As with the theme: if it cannot be saved, the choice lasts until closing.
+        if let Err(e) = session.set_lock_on_minimize(self.lock_on_minimize) {
+            self.message = Some(Message::error(e.message));
+        }
+    }
+
     fn draw(&mut self, ui: &mut egui::Ui, frame: Option<&eframe::Frame>) {
         // Only real input counts. It is read here and not in `tick`, because while the window
         // is hidden egui keeps reporting the input of the last frame it drew.
@@ -617,6 +653,7 @@ impl App {
             colors,
             &mut self.screen,
             self.theme,
+            self.lock_on_minimize,
             self.worker.busy(),
             self.message.as_ref(),
         );
@@ -624,6 +661,7 @@ impl App {
             self.apply(ui.ctx(), frame, action);
             ui.ctx().request_repaint();
         }
+        self.forget_typed(ui.ctx());
     }
 }
 
@@ -659,6 +697,14 @@ fn is_user_input(event: &egui::Event) -> bool {
             | Event::Touch { .. }
             | Event::AccessKitActionRequest(_)
     )
+}
+
+/// What an automatic lock did, for the message line.
+fn discarded(screen: &Screen) -> &'static str {
+    match screen {
+        Screen::Unlocked(_) => "locked",
+        _ => "what was typed was discarded",
+    }
 }
 
 fn preference(theme: Theme) -> egui::ThemePreference {

@@ -24,6 +24,9 @@ sebentar, lalu jendela aplikasi terbuka. Tidak memakai browser dan tidak membuka
 - Selanjutnya aplikasi meminta master password untuk membuka vault.
 - Selesai? Klik **Lock** atau tutup jendelanya. Vault juga terkunci sendiri setelah 5 menit tanpa
   aktivitas (atur dari terminal: `.\cm.exe gui --idle-minutes N`, 1 sampai 120).
+- **Lock on minimize** di sidebar (bawaan **Off**): bila **On**, meminimalkan jendela mengunci vault dan
+  membuang isian yang belum disimpan. Password yang sudah disalin tetap bisa ditempel sampai waktunya habis.
+- Jendela aplikasi sengaja tidak muncul di tangkapan layar, rekaman, atau berbagi layar.
 - Daftar pintasan keyboard ada di halaman **Help**.
 - Klik dua kali lagi saat aplikasi sudah terbuka tidak membuka yang kedua: pesan "the vault is already
   open" muncul. Satu vault hanya boleh dipakai satu program pada satu waktu.

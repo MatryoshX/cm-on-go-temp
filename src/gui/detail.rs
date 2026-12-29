@@ -12,7 +12,7 @@ use crate::clock;
 use crate::vault::Entry;
 use eframe::egui::{self, vec2, Align, Label, Layout, Rect, RichText, Sense};
 use std::time::{Duration, Instant};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 /// How long a revealed secret and a QR code stay on screen.
 const REVEAL_TIME: Duration = Duration::from_secs(15);
@@ -54,6 +54,14 @@ pub struct Detail {
     confirming: bool,
     /// Ask for the keyboard focus the next time the window is shown.
     focus: bool,
+}
+
+impl Drop for Detail {
+    fn drop(&mut self) {
+        for (_, text) in self.about.iter_mut().chain(&mut self.more) {
+            text.zeroize();
+        }
+    }
 }
 
 impl Detail {

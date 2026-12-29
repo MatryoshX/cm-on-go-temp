@@ -37,3 +37,18 @@ fn saving_into_a_missing_folder_reports_an_error() {
     let dir = scratch_dir("settings-no-folder");
     assert!(save_theme(&dir.join("vault.cmv"), Theme::Dark).is_err());
 }
+
+#[test]
+fn lock_on_minimize_is_off_until_chosen_and_keeps_the_theme() {
+    let dir = scratch_dir("settings-minimize");
+    fs::create_dir_all(&dir).unwrap();
+    let vault = dir.join("vault.cmv");
+    assert!(!load_lock_on_minimize(&vault));
+    save_theme(&vault, Theme::Dark).unwrap();
+    save_lock_on_minimize(&vault, true).unwrap();
+    assert!(load_lock_on_minimize(&vault));
+    assert_eq!(load_theme(&vault), Theme::Dark);
+    save_theme(&vault, Theme::Light).unwrap();
+    assert!(load_lock_on_minimize(&vault));
+    fs::remove_dir_all(&dir).unwrap();
+}

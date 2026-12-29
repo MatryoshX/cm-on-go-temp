@@ -78,11 +78,12 @@ pub fn show(
     colors: &Palette,
     browser: &mut Browser,
     theme: Theme,
+    lock_on_minimize: bool,
     busy: bool,
     message: Option<&Message>,
 ) -> Option<Action> {
     // Not wrapped in a scope of its own: a panel inside one would leave no room for the page.
-    let mut action = sidebar(ui, colors, browser, theme, busy);
+    let mut action = sidebar(ui, colors, browser, theme, lock_on_minimize, busy);
     // While a window is open the message belongs there, above the list.
     let below = message.filter(|_| browser.detail.is_none() && browser.form.is_none());
     egui::CentralPanel::default().show(ui, |ui| {
@@ -216,6 +217,7 @@ fn sidebar(
     colors: &Palette,
     browser: &mut Browser,
     theme: Theme,
+    lock_on_minimize: bool,
     busy: bool,
 ) -> Option<Action> {
     let width = if browser.rail {
@@ -249,6 +251,11 @@ fn sidebar(
             ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
                 if nav(ui, colors, Glyph::Power, "Lock", false, rail).clicked() {
                     action = Some(Action::Lock);
+                }
+                let on = if lock_on_minimize { "On" } else { "Off" };
+                let label = format!("Lock on minimize: {on}");
+                if nav(ui, colors, Glyph::Minimize, &label, lock_on_minimize, rail).clicked() {
+                    action = Some(Action::ToggleLockOnMinimize);
                 }
                 let label = format!("Theme: {theme:?}");
                 if nav(ui, colors, theme_glyph(theme), &label, false, rail).clicked() {
