@@ -87,6 +87,8 @@ minimum OWASP), dan tanpa server berarti tidak ada kebocoran server. Yang tidak 
 kedua, isi otomatis yang mengenali alamat situs, dan pemeriksaan oleh ahli. Karena tanpa isi
 otomatis, kamu sendiri yang harus memeriksa alamat situs sebelum menempel password.
 
+Pembaruan CP37 (4.1.0): lihat bagian 8. Sejak 4.0.0 tidak ada lagi browser atau server lokal.
+
 ## 6. Kandidat perbaikan
 
 Ukuran adalah perkiraan baris efektif.
@@ -126,3 +128,28 @@ menangani T7 untuk salinan di samping vault; salinan di tempat lain dan cadangan
 2. Dengan 3.6.0 ke atas profil bersih sudah bawaan; pada 3.5.0, jalankan `.\cm.exe ui --clean-profile`.
 3. Catat SHA-256 `cm.exe` di luar flashdisk, dan periksa bila flashdisk pernah lepas dari tanganmu.
 4. Aktifkan 2FA di akun GitHub dan di akun penting yang passwordnya ada di vault.
+
+## 8. Keadaan 4.1.0 (aplikasi native)
+
+Bagian 2 sampai 5 di atas menilai 3.5.0 yang berbasis browser dan disimpan sebagai catatan. Dasar
+bagian ini tetap pembacaan kode oleh asisten AI, bukan audit.
+
+| Ancaman | Yang ada sekarang | Sisa risiko |
+|---|---|---|
+| A1 berkas vault dicuri | Argon2id dan XChaCha20-Poly1305; aturan master password | Bergantung pada master password (bagian 3) |
+| A2 malware atau keylogger | Clipboard dibersihkan; rahasia tersembunyi; sebagian ditimpa nol | **Tidak dilindungi** |
+| A3, A4 server lokal dan ekstensi browser | Sudah tidak ada: tidak ada port atau browser | - |
+| A5 rantai pasok | `Cargo.lock`, toolchain dikunci, `cargo audit`, Actions dipatok ke hash | Sedang; pustaka GUI menambah banyak paket |
+| A6 `cm.exe` diganti | SHA-256 dari `build.ps1` | Diperiksa manual; tanpa tanda tangan |
+| A7 komputer ditinggal terbuka | Kunci otomatis; pilihan kunci saat diminimalkan | Layar Windows dikunci tidak terdeteksi (T10) |
+| A8 flashdisk rusak atau hilang | Tulis atomik, `.bak`, backup | Perlu salinan di tempat lain |
+| A9 tangkapan layar atau berbagi layar | Jendela dikecualikan lewat fitur Windows | Tidak menahan kamera, malware, atau jendela pilih berkas |
+
+Batas yang diketahui:
+
+- Penimpaan nol tidak lengkap: egui menyimpan salinan teks yang diketik, ditempel, atau digambar, dan
+  riwayat undo yang dilepas tidak ditimpa nol. Windows dapat menulis memori ke berkas swap.
+- Dengan "Lock on minimize", password yang sudah disalin tetap di clipboard sampai waktunya habis.
+- `vault.cmv.settings` tidak terenkripsi atau disahkan: orang yang bisa menulis ke flashdisk bisa
+  mematikan "Lock on minimize".
+- Pemblokiran tangkapan layar adalah permintaan ke Windows, bukan jaminan.

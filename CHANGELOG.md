@@ -8,7 +8,11 @@ Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP
 Catatan: CP31 sampai CP35.1 di-rebase pada 2026-12-29, sehingga GitHub menampilkan tanggal commit itu.
 Tanggal entri di bawah tetap tanggal asli commit masuk ke GitHub.
 
-## 4.0.0 - CP36 - menunggu verifikasi
+## 4.1.0 - CP37 - menunggu verifikasi
+- Jendela tidak ikut tangkapan layar, rekaman, atau berbagi layar; pilihan baru "Lock on minimize" (bawaan mati); isian form dan rincian entri ditimpa nol saat ditutup.
+- `docs/KEAMANAN.md` diperbarui untuk aplikasi native. Tidak ada dependensi baru. Format vault tidak berubah.
+
+## 4.0.0 - CP36 - 2026-12-29
 - Klik dua kali membuka jendela native. UI web, server lokal, opsi browser, dan perintah `cm ui` dihapus; `tiny_http` keluar. Format vault tidak berubah.
 - Mulai versi ini hanya tag versi `vX.Y.Z` yang dibuat (tanpa tag `cpN`).
 

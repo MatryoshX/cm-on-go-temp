@@ -32,8 +32,8 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 | CP34 | 3.13.0 | Generator (11, 12, dan keputusan 3-5) | 450 | teks opsi tidak bergeser; Length 4-256 bisa diketik dan diubah dengan panah; jumlah kanji sesuai pilihan (dites); perkiraan bit memperhitungkannya | Selesai (diverifikasi pemilik, 2026-12-28) |
 | CP35 | 3.14.0 | Ganti password, backup/restore, Install, About (3), pintasan keyboard | 450 | semua fitur halaman web ada di GUI (daftar periksa di `APPLY.md`) | Selesai (diverifikasi pemilik, 2026-12-28) |
 | CP35.1 | 3.14.1 | Koreksi audit dependensi (`zbus`), tanpa perubahan fitur | - | `check.ps1` dan CI lulus; workflow Audit hijau | Selesai (diverifikasi pemilik: CI dan workflow Audit hijau) |
-| CP36 | 4.0.0 | Peralihan: klik dua kali membuka GUI native; halaman web, server, dan opsi browser dihapus | 300 | tidak ada port dibuka; `tiny_http` hilang dari `Cargo.lock`; CLI tetap bekerja | Menunggu verifikasi |
-| CP37 | 4.1.0 | Pengamanan aplikasi native dan dokumen keamanan (15) | 300 | `docs/KEAMANAN.md` diperbarui; tiap pengamanan punya tes atau langkah manual | Direncanakan |
+| CP36 | 4.0.0 | Peralihan: klik dua kali membuka GUI native; halaman web, server, dan opsi browser dihapus | 300 | tidak ada port dibuka; `tiny_http` hilang dari `Cargo.lock`; CLI tetap bekerja | Selesai (diverifikasi pemilik, 2026-12-29) |
+| CP37 | 4.1.0 | Pengamanan aplikasi native dan dokumen keamanan (15) | 300 | `docs/KEAMANAN.md` diperbarui; tiap pengamanan punya tes atau langkah manual | Menunggu verifikasi |
 | CP38 | 4.2.0 | Workflow rilis (16) | 200 | tag `v4.2.0` menghasilkan rilis draf; berkas unduhan jalan di Windows 11 | Direncanakan |
 
 Sejak CP36 klik dua kali membuka GUI native. Uji tetap memakai vault uji.
@@ -251,3 +251,11 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   GitHub (menjadi 2026-12-29; tanggal author tetap), committer, dan pesan CP31, CP32, CP35, CP35.1
   (bertambah nomor PR `(#2)` sampai `(#5)`). Keputusan pemilik: tidak ditulis ulang lagi; tanggal di
   pelacak dan `CHANGELOG.md` tetap tanggal aslinya.
+- 2026-12-29, verifikasi CP36: `check.ps1` semua `[OK]`, W1-W8 sesuai, CI hijau; commit `bb9772e`.
+- CP37 (4.1.0): (1) `ContentProtected` diminta sejak jendela dibuat, tanpa pengaturan (keputusan pemilik).
+  (2) "Lock on minimize" di sidebar, bawaan mati, disimpan di `vault.cmv.settings`. Kunci ini tidak
+  mengosongkan clipboard lebih awal, supaya salin lalu minimalkan lalu tempel tetap bisa. (3) Bidang form
+  dan rincian ditimpa nol saat dibuang; riwayat undo kolom teks dilepas saat form ditutup (tidak bisa
+  ditimpa nol). (4) Pengiriman lewat patch saja (permintaan pemilik). Tanpa dependensi baru.
+  Diuji di sandbox Linux dengan Rust 1.100.1: `fmt`, `clippy -D warnings` (target Linux dan Windows),
+  257 tes. BELUM diuji: `check.ps1`, CI, dan semua perilaku di Windows.

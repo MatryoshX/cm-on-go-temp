@@ -69,6 +69,14 @@ impl Session {
         settings::save_theme(&self.path, theme).map_err(AppError::new)
     }
 
+    pub fn lock_on_minimize(&self) -> bool {
+        settings::load_lock_on_minimize(&self.path)
+    }
+
+    pub fn set_lock_on_minimize(&self, on: bool) -> Result<(), AppError> {
+        settings::save_lock_on_minimize(&self.path, on).map_err(AppError::new)
+    }
+
     /// Opens the vault file and keeps it open. Returns the number of entries.
     pub fn unlock(&mut self, password: &str) -> Result<usize, AppError> {
         let vault = vault::open_throttled(&self.path, password)?;
@@ -94,9 +102,15 @@ impl Session {
     /// Locks: the vault and its data key are dropped (overwritten with zeros), and the
     /// clipboard is cleared.
     pub fn lock(&mut self) {
-        self.unlocked = None;
+        self.lock_keeping_clipboard();
         let cleared = self.clipboard.clear_now();
         self.note_clear(cleared);
+    }
+
+    /// Locks, but leaves a copied secret until its time is up: for minimizing the window to
+    /// paste into another program.
+    pub fn lock_keeping_clipboard(&mut self) {
+        self.unlocked = None;
     }
 
     /// Clears the clipboard if its time has come.

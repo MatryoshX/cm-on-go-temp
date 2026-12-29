@@ -12,7 +12,7 @@ use super::view::Message;
 use crate::app::{EntryEdit, NewEntry, Secret, SecretEdit};
 use crate::vault::Entry;
 use eframe::egui::{self, vec2, Align, Layout, Sense};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 const WIDTH: f32 = 440.0;
 const SCROLL_BAR: f32 = 12.0;
@@ -57,6 +57,29 @@ pub struct EntryForm {
     asking: bool,
     /// Ask for the keyboard focus the next time the form is shown.
     focus: bool,
+}
+
+impl Fields {
+    /// Not secrets by name, but notes and account names are private too.
+    fn wipe(&mut self) {
+        for text in [
+            &mut self.name,
+            &mut self.service,
+            &mut self.email,
+            &mut self.username,
+            &mut self.url,
+            &mut self.notes,
+        ] {
+            text.zeroize();
+        }
+    }
+}
+
+impl Drop for EntryForm {
+    fn drop(&mut self) {
+        self.fields.wipe();
+        self.initial.wipe();
+    }
 }
 
 fn index(kind: Secret) -> usize {

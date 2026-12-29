@@ -609,3 +609,82 @@ fn the_page_beside_the_sidebar_can_be_clicked() {
     window.input(vec![button(false)]);
     assert!(window.form().is_some());
 }
+
+fn minimized() -> egui::RawInput {
+    let mut input = egui::RawInput::default();
+    let info = egui::ViewportInfo {
+        minimized: Some(true),
+        ..Default::default()
+    };
+    input.viewports.insert(egui::ViewportId::ROOT, info);
+    input
+}
+
+/// What eframe does for a window that is not painted.
+fn tick_minimized(window: &mut Window) {
+    let app = &mut window.app;
+    let _ = window
+        .ctx
+        .run_logic(&minimized(), |ctx| app.tick(ctx, Instant::now()));
+}
+
+#[test]
+fn minimizing_does_nothing_until_it_is_chosen() {
+    let mut window = Window::new("minimize-off");
+    window.type_new_password(PASSWORD, PASSWORD);
+    tick_minimized(&mut window);
+    assert!(matches!(window.app.screen, Screen::Unlocked(_)));
+}
+
+#[test]
+fn a_chosen_minimize_lock_closes_the_vault_and_keeps_the_copy_to_paste() {
+    let mut window = Window::new("minimize-on");
+    window.type_new_password(PASSWORD, PASSWORD);
+    window.apply(Action::ToggleLockOnMinimize);
+    let session = window.app.worker.session().unwrap();
+    assert!(session.lock_on_minimize());
+    session
+        .add(NewEntry {
+            name: "mail".into(),
+            password: Zeroizing::new("pasted-elsewhere".into()),
+            ..NewEntry::default()
+        })
+        .unwrap();
+    session.copy_secret("mail", Secret::Password).unwrap();
+
+    tick_minimized(&mut window);
+
+    assert!(matches!(window.app.screen, Screen::Unlock(_)));
+    let session = window.app.worker.session().unwrap();
+    assert!(session.check_unlocked().is_err());
+    assert!(session.clipboard_due().is_some());
+    assert_eq!(
+        window.clipboard.0.lock().unwrap().as_deref(),
+        Some("pasted-elsewhere")
+    );
+}
+
+#[test]
+fn the_window_asks_to_be_left_out_of_screen_captures() {
+    let window = Window::new("capture");
+    let mut output = window.ctx.run_ui(egui::RawInput::default(), |_| {});
+    output.textures_delta.clear();
+    assert!(output.viewport_output[&egui::ViewportId::ROOT]
+        .commands
+        .contains(&egui::ViewportCommand::ContentProtected(true)));
+}
+
+#[test]
+fn closing_the_form_drops_what_the_text_boxes_remember() {
+    let mut window = Window::new("forget");
+    window.type_new_password(PASSWORD, PASSWORD);
+    let remembered = egui::Id::unique("a-text-box");
+    window.apply(Action::New);
+    window.frame();
+    egui::text_edit::TextEditState::default().store(&window.ctx, remembered);
+
+    window.apply(Action::Lock);
+    window.frame();
+
+    assert!(egui::text_edit::TextEditState::load(&window.ctx, remembered).is_none());
+}

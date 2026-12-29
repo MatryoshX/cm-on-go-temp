@@ -85,6 +85,7 @@ pub enum Action {
     Home,
     Lock,
     NextTheme,
+    ToggleLockOnMinimize,
     Suggest,
     ChooseBackup,
     ChooseFolder,
@@ -108,11 +109,12 @@ pub fn show(
     colors: &Palette,
     screen: &mut Screen,
     theme: Theme,
+    lock_on_minimize: bool,
     busy: bool,
     message: Option<&Message>,
 ) -> Option<Action> {
     if let Screen::Unlocked(browser) = screen {
-        return browse::show(ui, colors, browser, theme, busy, message);
+        return browse::show(ui, colors, browser, theme, lock_on_minimize, busy, message);
     }
     let mut action = None;
     egui::CentralPanel::default().show(ui, |ui| {
