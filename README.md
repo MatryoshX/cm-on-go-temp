@@ -6,7 +6,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP34, versi 3.13.0** (penilaian keamanan: `docs/KEAMANAN.md`). Fase berjalan: `docs/ROADMAP-V5.md`.
+**Status saat ini: CP36, versi 4.0.0** (klik dua kali membuka jendela native; UI web sudah dihapus). Fase berjalan: `docs/ROADMAP-V5.md`.
 Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 4, kunci rahasia, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
 Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md`, `docs/ROADMAP-V2.md`, dan `docs/ROADMAP-V3.md`.
 
@@ -14,8 +14,8 @@ Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `doc
 
 | Bagian | Bahasa |
 |---|---|
-| Nama file, folder, fungsi, variabel, nama tes, data uji, komentar di kode (`.rs`, `.js`, `.html`, `.css`, `.toml`, `.ps1`) | Inggris |
-| Teks yang tampil dari program: pesan CLI, error, teks `--help`, halaman web `cm ui` | Inggris (opsi bahasa Indonesia untuk UI bisa dipertimbangkan kelak) |
+| Nama file, folder, fungsi, variabel, nama tes, data uji, komentar di kode (`.rs`, `.toml`, `.ps1`) | Inggris |
+| Teks yang tampil dari program: pesan CLI, error, teks `--help`, jendela aplikasi | Inggris (opsi bahasa Indonesia untuk UI bisa dipertimbangkan kelak) |
 | Isi dokumen `.md` dan `.txt` (README, `docs/`, `README.txt` USB) | Indonesia |
 | Pesan dan petunjuk yang dicetak skrip `.ps1` | Indonesia |
 
@@ -36,7 +36,7 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `docs/ROADMAP-V5.md` | Roadmap CP28-CP38: GUI native, tampilan baru, pemasangan di awal, rilis |
 | `docs/NATIVE.md` | Uji coba toolkit GUI native: hasil ukur dan pilihan |
 | `docs/SETUP-WINDOWS.md` | Cara memasang Rust, Git, dan VSCode di Windows 11 |
-| `scripts/common.ps1` | Fungsi bersama skrip verifikasi (hasil [OK]/[GAGAL], permintaan HTTP mentah, server uji); tidak dijalankan sendiri |
+| `scripts/common.ps1` | Fungsi bersama skrip verifikasi (hasil [OK]/[GAGAL]); tidak dijalankan sendiri |
 | `scripts/verify-cp0.ps1` | Skrip pengecekan lingkungan dan build |
 | `scripts/verify-cp1.ps1` | Skrip pengecekan generator (tes + uji perintah) |
 | `scripts/verify-cp2.ps1` | Skrip pengecekan vault (tes + uji `init`/`check` pada vault uji) |
@@ -70,6 +70,9 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `docs/FLASHDISK-HILANG.md` | Langkah bila flashdisk hilang |
 | `docs/FONTS.md` | Asal, lisensi, dan cara membuat ulang font yang ter-embed |
 | `docs/ICONS.md` | Asal, lisensi, daftar, dan cara membuat ulang ikon layanan yang ter-embed |
+
+Catatan: skrip verifikasi CP5 sampai CP18 yang menguji `cm ui` adalah arsip; sejak 4.0.0 bagian itu tidak
+bisa dijalankan lagi.
 
 Catatan: skrip `verify-cp0` sampai `verify-cp10` memeriksa versi dengan membandingkan `Cargo.toml`
 dan `cm --version`, sehingga tidak perlu diubah setiap kali versi naik.
@@ -141,22 +144,6 @@ Saat mengembangkan lewat `cargo run`, vault bawaan jatuh di `target\vault\vault.
 oleh `cargo clean`. Untuk vault uji, selalu pakai `--vault` ke folder TEMP; vault sungguhan dibuat
 dengan `dist\USB\bin\cm.exe` (lihat `APPLY.md` CP4).
 
-## Pemakaian (CP5)
-
-UI web lokal untuk semua fungsi CP3 (daftar, cari, lihat, tambah, ubah, hapus, ganti master password)
-plus generator.
-
-```powershell
-cargo run -- ui                        # server di 127.0.0.1 (port acak), jendela terbuka otomatis
-cargo run -- ui --no-open              # tanpa membuka jendela; alamat lengkap dicetak di terminal
-cargo run -- --vault D:\x\v.cmv ui     # pakai file vault lain
-```
-
-Dari flashdisk: `E:\bin\cm.exe ui`. Master password diketik di halaman (bukan di terminal dan bukan
-di alamat). Tutup dengan tombol **Lock and quit**; itu mengunci vault dan menghentikan server.
-Halaman hanya bisa dibuka lewat alamat yang berisi token acak sesi itu; membuka alamat yang sama dari
-program lain di komputer yang sama tanpa token ditolak. Batasan keamanannya dijelaskan di `APPLY.md` CP5.
-
 ## Pemakaian (CP6)
 
 ```powershell
@@ -167,7 +154,7 @@ cargo run -- show bank --qr                      # QR code password untuk kamera
 cargo run -- show bank --qr --timeout 60         # --timeout DETIK mengubah lamanya (5 sampai 300)
 cargo run -- backup cadangan.cmb                 # cadangan terenkripsi (master password saat dibuat)
 cargo run -- restore cadangan.cmb                # ganti seluruh vault dengan cadangan; yang lama disimpan
-cargo run -- ui --idle-minutes 2 --clear-seconds 20   # auto-lock server dan lama clipboard (bawaan)
+cargo run -- gui --idle-minutes 5 --clear-seconds 20  # auto-lock dan lama clipboard (bawaan)
 ```
 
 `--copy` menahan jendela terminal sampai clipboard dibersihkan (Ctrl+C membatalkan pembersihan).
@@ -176,30 +163,12 @@ memasukkan master password, ada jeda 2 sampai 60 detik; ini hanya mencegah salah
 bukan pelindung dari penyalinan file vault. File cadangan (`.cmb`) memuat semua password: simpan
 terpisah dari vault. Batasan keamanan tiap fitur dijelaskan di `APPLY.md` CP6.
 
-## Pemakaian (CP9)
+## Aplikasi
 
-Aplikasi tanpa terminal. Di Windows, klik dua kali `cm.exe` (atau jalankan tanpa argumen):
-
-```powershell
-.\cm.exe                            # membuka aplikasi: jendela tanpa tab, tanpa jendela hitam yang tertinggal
-.\cm.exe ui --browser-profile       # jendela dengan profil browser harianmu (termasuk ekstensinya)
-.\cm.exe gui                        # jendela native (dikembangkan bertahap: vault, daftar, rincian, tambah/ubah entri, ganti password, cadangan, Install)
-.\cm.exe --help                     # daftar perintah (bantuan tidak lagi tampil bila tanpa argumen)
-```
-
-- Jendela adalah browser dalam mode aplikasi (`--app=`): Brave dulu, lalu Edge; bila keduanya tidak
-  ada, halaman terbuka sebagai tab di browser bawaan (dengan ekstensinya; program mencetak peringatan).
-  Jendela memakai profil sementara yang kosong, tanpa ekstensimu (`--browser-profile` untuk profil harian).
-- Bila vault belum ada, halaman menawarkan membuatnya (master password dua kali; komputer diukur dulu
-  untuk parameter Argon2id, beberapa detik). `cm ui` tidak lagi menolak vault yang belum ada.
-- Saat jendela ditutup (tombol X), halaman memberi tahu server (`/api/closed`, tidak menunda auto-lock).
-  Server menunggu sekitar 5 detik, lalu mengunci vault dan berhenti; bila halaman memanggil server lagi
-  dalam waktu itu (muat ulang dengan F5), server tetap berjalan. Jendela yang hanya diminimalkan tidak
-  mengirim apa pun, jadi tidak membuat server berhenti. Bila browser dimatikan paksa atau mogok,
-  pemberitahuan tidak terkirim dan berlaku batas tidak aktif (bawaan 5 menit, `--idle-minutes`).
-- Satu vault, satu program: `cm ui` dan perintah yang menyimpan (`add`, `edit`, `delete`, `restore`,
-  `passwd`) mengambil kunci `vault.cmv.lock`. Di Windows kunci itu dipegang sistem operasi dan lepas
-  sendiri bila `cm` mati mendadak. Perintah yang hanya membaca tidak butuh kunci.
+Di Windows, klik dua kali `cm.exe` (atau jalankan tanpa argumen) untuk membuka jendela native; dari
+terminal `.\cm.exe gui`. Tanpa browser, tanpa server, tanpa port. Bila vault belum ada, aplikasi
+menawarkan membuatnya atau memulihkan cadangan. Satu vault, satu program: aplikasi dan perintah yang
+menyimpan (`add`, `edit`, `delete`, `restore`, `passwd`) mengambil kunci `vault.cmv.lock`.
 
 ## Pemakaian (CP13.2)
 
@@ -258,12 +227,11 @@ di rincian entri (tombol mata dan tombol salin; tampil per 4 karakter).
 
 ## Struktur tes
 
-Logika aplikasi ada di `src/app/` (CP29); `src/web/` menerjemahkannya untuk halaman web dan `src/gui/`
-(CP30) untuk jendela native.
+Logika aplikasi ada di `src/app/` (CP29); `src/gui/` (CP30) menerjemahkannya untuk jendela.
 
 Tes unit ada di file terpisah di samping modulnya: `src/<modul>/tests.rs` (untuk `src/vault/mod.rs`
-tesnya di `src/vault/tests.rs`, untuk `src/web/mod.rs` di `src/web/tests.rs`). Pembantu tes vault ada
-di `src/vault/test_support.rs`, dan clipboard palsu untuk tes di `src/clipboard/test_support.rs`.
+tesnya di `src/vault/tests.rs`). Pembantu tes vault ada di `src/vault/test_support.rs`, dan clipboard
+palsu untuk tes di `src/clipboard/test_support.rs`.
 
 Tes integrasi ada di `tests/`: `vault_integrity.rs` (file rusak, terpotong, penulisan terputus,
 pemulihan dari `.bak`), `vault_data.rs` (password sangat panjang, Unicode, 1000 entri),

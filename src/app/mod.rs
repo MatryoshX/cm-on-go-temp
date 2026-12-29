@@ -17,7 +17,7 @@ mod generate;
 mod maintenance;
 
 pub use entries::{EntryEdit, NewEntry, Secret, SecretEdit};
-pub use error::{AppError, ErrorKind};
+pub use error::AppError;
 pub use generate::{generate_password, generate_pin, Generated};
 pub use maintenance::Restored;
 
@@ -66,7 +66,7 @@ impl Session {
     }
 
     pub fn set_theme(&self, theme: Theme) -> Result<(), AppError> {
-        settings::save_theme(&self.path, theme).map_err(AppError::failed)
+        settings::save_theme(&self.path, theme).map_err(AppError::new)
     }
 
     /// Opens the vault file and keeps it open. Returns the number of entries.
@@ -82,9 +82,9 @@ impl Session {
     /// measurement reflects the speed of the running program.
     pub fn create(&mut self, password: &str) -> Result<usize, AppError> {
         master_password::check(password)
-            .map_err(|why| AppError::invalid(format!("master password {why}")))?;
+            .map_err(|why| AppError::new(format!("master password {why}")))?;
         if self.vault_exists() {
-            return Err(AppError::conflict("a vault already exists"));
+            return Err(AppError::new("a vault already exists"));
         }
         let params = vault::calibrate(self.unlock_target)?;
         vault::create(&self.path, password, params)?;
@@ -151,7 +151,7 @@ impl Session {
             }
             Err(e) => {
                 self.lock();
-                Err(AppError::failed(format!(
+                Err(AppError::new(format!(
                     "{e}; vault locked again, reopen it to check its contents"
                 )))
             }

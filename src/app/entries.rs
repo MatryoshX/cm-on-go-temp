@@ -89,7 +89,7 @@ impl Session {
 
     /// The QR code of an entry's password: its width and one character per module.
     pub fn password_qr(&self, name: &str) -> Result<(usize, String), AppError> {
-        qr::modules(self.secret(name, Secret::Password)?).map_err(AppError::invalid)
+        qr::modules(self.secret(name, Secret::Password)?).map_err(AppError::new)
     }
 
     /// Adds an entry and returns the name it was stored under.
@@ -141,23 +141,15 @@ impl Session {
     pub fn copy_secret(&mut self, name: &str, which: Secret) -> Result<(), AppError> {
         let secret = Zeroizing::new(self.secret(name, which)?.to_string());
         if secret.is_empty() {
-            return Err(AppError::invalid(
-                "this entry has nothing of that kind to copy",
-            ));
+            return Err(AppError::new("this entry has nothing of that kind to copy"));
         }
         self.put_on_clipboard(&secret)
-    }
-
-    /// Like `copy_secret`, for text that is not stored (a generator result).
-    pub fn copy_text(&mut self, text: &str) -> Result<(), AppError> {
-        self.open()?;
-        self.put_on_clipboard(text)
     }
 
     fn put_on_clipboard(&mut self, text: &str) -> Result<(), AppError> {
         self.clipboard
             .copy(text, Instant::now())
-            .map_err(AppError::failed)
+            .map_err(AppError::new)
     }
 
     /// Applies `change` to the open vault and then saves it to disk.

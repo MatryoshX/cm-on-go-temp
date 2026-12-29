@@ -8,7 +8,6 @@
 #![forbid(unsafe_code)]
 
 mod app;
-mod base64;
 mod cli;
 mod clipboard;
 mod clock;
@@ -22,6 +21,5 @@ mod qr;
 mod settings;
 mod shell;
 pub mod vault;
-mod web;
 
 pub use cli::run;

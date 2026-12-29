@@ -13,16 +13,13 @@ ISI FOLDER INI
 
 CARA MEMAKAI: APLIKASI (tanpa terminal)
 Klik dua kali cm.exe. Sebuah jendela hitam boleh berkedip sebentar, lalu jendela
-aplikasi terbuka (memakai Brave, atau Edge bila Brave tidak ada, tanpa tab dan bilah alamat).
-- Pertama kali: halaman menawarkan membuat vault. Pilih master password (minimal 12
+aplikasi terbuka. Tidak memakai browser dan tidak membuka port apa pun.
+- Pertama kali: aplikasi menawarkan membuat vault. Pilih master password (minimal 12
   karakter; pola mudah ditebak ditolak) dan ketik dua kali.
 - Selanjutnya: ketik master password untuk membuka vault.
-- Selesai: klik "Lock and quit". Menutup jendela dengan tombol X juga menghentikan
-  program (sekitar 5 detik kemudian), dan program mengunci sendiri setelah 5 menit
-  tanpa aktivitas. Bila browser dimatikan paksa, berlaku batas 5 menit itu.
-- Klik dua kali lagi saat aplikasi sudah terbuka tidak membuka yang kedua; sebuah jendela
-  hitam muncul sebentar dengan pesan "already open". Satu vault hanya boleh dipakai
-  satu program pada satu waktu.
+- Selesai: klik "Lock" atau tutup jendela. Vault juga terkunci sendiri setelah 5 menit
+  tanpa aktivitas.
+- Satu vault hanya boleh dipakai satu program pada satu waktu.
 - File vault\vault.cmv.lock muncul selama program berjalan dan hilang sendiri. Tidak
   perlu dihapus.
 
@@ -38,8 +35,7 @@ lalu Enter. Setelah itu:
   .\cm.exe show bank --qr       QR code password untuk kamera HP; hilang setelah 30 detik
   .\cm.exe show bank --pin --copy  salin PIN (bila entrinya punya PIN)
   .\cm.exe gen --length 16 --group 4   password mudah diketik di HP
-  .\cm.exe ui                   aplikasi dari terminal (sama seperti klik dua kali)
-  .\cm.exe ui --browser-profile  jendela dengan profil browsermu (termasuk ekstensi)
+  .\cm.exe gui                  aplikasi dari terminal (sama seperti klik dua kali)
   .\cm.exe backup cadangan.cmb  cadangan terenkripsi (master password saat dibuat)
   .\cm.exe restore cadangan.cmb  ganti seluruh vault dengan cadangan (yang lama disimpan)
   .\cm.exe install E:              pasang program ini ke flashdisk lain (vault tidak ikut)
@@ -64,10 +60,6 @@ PENTING
 - Jika flashdisk rusak atau hilang tanpa salinan, data hilang. Salin folder vault\
   (vault.cmv dan vault.cmv.bak) ke tempat aman secara berkala.
 - Program tidak melindungi dari komputer yang terinfeksi keylogger atau malware.
-- Jendela aplikasi adalah jendela browser (Brave atau Edge). Jendela memakai profil
-  browser sementara yang kosong, jadi ekstensimu tidak ikut berjalan (kecuali dengan
-  --browser-profile). Folder cm-profile-* yang tertinggal di %TEMP% dihapus saat jendela
-  berikutnya dibuka; aman juga dihapus sendiri.
 - "show --reveal" dan "--qr" membersihkan layar dengan cls, jadi SELURUH isi jendela terminal
   ikut hilang. Ctrl+C membatalkan pembersihan layar dan clipboard; setelah Ctrl+C, bersihkan sendiri.
 - Jangan menutup jendela PowerShell saat "show --copy" menunggu: clipboard baru dibersihkan

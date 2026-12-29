@@ -1,7 +1,7 @@
 // Actions on the vault as a whole (master password, old copies, backup, restore) and
 // installing the program to a drive.
 
-use super::{AppError, ErrorKind, Session};
+use super::{AppError, Session};
 use crate::install::{self, Installed};
 use crate::master_password;
 use crate::vault::{self, VaultError};
@@ -9,7 +9,6 @@ use std::path::PathBuf;
 
 /// What a restore did.
 pub struct Restored {
-    pub entries: usize,
     /// Where the replaced vault was kept, if there was one.
     pub kept: Option<PathBuf>,
 }
@@ -23,9 +22,9 @@ impl Session {
     pub fn change_password(&mut self, current: &str, new: &str) -> Result<Vec<String>, AppError> {
         self.open()?;
         master_password::check(new)
-            .map_err(|why| AppError::invalid(format!("new master password {why}")))?;
+            .map_err(|why| AppError::new(format!("new master password {why}")))?;
         if new == current {
-            return Err(AppError::invalid(
+            return Err(AppError::new(
                 "new master password is the same as the old one",
             ));
         }
@@ -65,15 +64,13 @@ impl Session {
         self.check_open_or_new()?;
         let backup = vault::open_backup(file, password).map_err(|e| match e {
             VaultError::WrongPasswordOrCorrupt => AppError::new(
-                ErrorKind::Invalid,
                 "wrong password for this backup, or the backup file is corrupt/modified",
             ),
             other => other.into(),
         })?;
         let kept = vault::restore(&self.path, &backup)?;
-        let entries = backup.data.entries.len();
         self.unlocked = Some(backup);
-        Ok(Restored { entries, kept })
+        Ok(Restored { kept })
     }
 
     /// Copies the running program to a drive or folder. It writes files outside the vault

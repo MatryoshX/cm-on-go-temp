@@ -4,5 +4,4 @@
 *.ps1 text eol=crlf
 *.cmv binary
 *.cmx binary
-*.woff2 binary
 *.ttf binary

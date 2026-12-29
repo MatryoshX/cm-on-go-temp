@@ -31,13 +31,12 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 | CP33 | 3.12.0 | Form Add/Edit dan pemilih ikon | 500 | semua bidang vault v4 bisa diisi dan diubah; tidak ada data hilang saat disimpan | Selesai (diverifikasi pemilik, 2026-12-27) |
 | CP34 | 3.13.0 | Generator (11, 12, dan keputusan 3-5) | 450 | teks opsi tidak bergeser; Length 4-256 bisa diketik dan diubah dengan panah; jumlah kanji sesuai pilihan (dites); perkiraan bit memperhitungkannya | Selesai (diverifikasi pemilik, 2026-12-28) |
 | CP35 | 3.14.0 | Ganti password, backup/restore, Install, About (3), pintasan keyboard | 450 | semua fitur halaman web ada di GUI (daftar periksa di `APPLY.md`) | Selesai (diverifikasi pemilik, 2026-12-28) |
-| CP35.1 | 3.14.1 | Koreksi audit dependensi (`zbus`), tanpa perubahan fitur | - | `check.ps1` dan CI lulus; workflow Audit hijau | Menunggu verifikasi |
-| CP36 | 4.0.0 | Peralihan: klik dua kali membuka GUI native; halaman web, server, dan opsi browser dihapus | 300 | tidak ada port dibuka; `tiny_http` hilang dari `Cargo.lock`; CLI tetap bekerja | Direncanakan |
+| CP35.1 | 3.14.1 | Koreksi audit dependensi (`zbus`), tanpa perubahan fitur | - | `check.ps1` dan CI lulus; workflow Audit hijau | Selesai (diverifikasi pemilik: CI dan workflow Audit hijau) |
+| CP36 | 4.0.0 | Peralihan: klik dua kali membuka GUI native; halaman web, server, dan opsi browser dihapus | 300 | tidak ada port dibuka; `tiny_http` hilang dari `Cargo.lock`; CLI tetap bekerja | Menunggu verifikasi |
 | CP37 | 4.1.0 | Pengamanan aplikasi native dan dokumen keamanan (15) | 300 | `docs/KEAMANAN.md` diperbarui; tiap pengamanan punya tes atau langkah manual | Direncanakan |
 | CP38 | 4.2.0 | Workflow rilis (16) | 200 | tag `v4.2.0` menghasilkan rilis draf; berkas unduhan jalan di Windows 11 | Direncanakan |
 
-Sampai CP36, klik dua kali tetap membuka tampilan web yang lama, jadi aplikasi selalu bisa dipakai.
-GUI baru dicoba lewat `.\cm.exe gui`, dengan vault uji.
+Sejak CP36 klik dua kali membuka GUI native. Uji tetap memakai vault uji.
 
 ## 3. Toolkit (diputuskan di CP28)
 
@@ -189,7 +188,7 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   Windows), seluruh tes, dan jendela sungguhan di layar virtual (tema gelap, daftar, sidebar terlipat).
   Ukuran: sekitar 390 baris efektif di luar tes (perkiraan 450). Tidak ada dependensi baru.
   BELUM diuji: apa pun di Windows, tema terang di jendela sungguhan, keyboard, pembaca layar, dan CI.
-- 2026-12-26, verifikasi CP31: `check.ps1` semua `[OK]`, P1-P10 sesuai, CI hijau; commit `ee68eb8`.
+- 2026-12-26, verifikasi CP31: `check.ps1` semua `[OK]`, P1-P10 sesuai, CI hijau; commit `db529fc`.
 - CP32 (3.11.0): (1) Rincian entri di `src/gui/detail.rs`; aksinya lewat `app::Session`. (2) Waktu tampil
   sama dengan halaman web: rahasia 15 detik, QR 30 detik; hanya satu yang terbuka. (3) Nilai rahasia tidak
   bisa diseleksi, jadi menyalin hanya lewat tombol yang membersihkan clipboard. (4) Hapus dikonfirmasi di
@@ -200,7 +199,7 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   `check.ps1`, `clippy -D warnings` (target Linux dan Windows), 308 tes, dan jendela di layar virtual.
   Ukuran: sekitar 390 baris efektif di luar tes (perkiraan 450). Tidak ada dependensi baru.
   BELUM diuji: apa pun di Windows, tema terang, keyboard, pembaca layar, clipboard sungguhan, dan CI.
-- 2026-12-27, verifikasi CP32: `check.ps1` semua `[OK]`, Q1-Q12 sesuai, CI hijau; commit `19c8587`.
+- 2026-12-27, verifikasi CP32: `check.ps1` semua `[OK]`, Q1-Q12 sesuai, CI hijau; commit `707e0ec`.
 - CP33 (3.12.0): (1) Keputusan pemilik: form berupa jendela mengambang seperti rincian, dan isian yang belum
   disimpan ditanyakan dulu sebelum dibuang (`Esc`, klik di luar, X, Cancel). (2) Form di `src/gui/form.rs`,
   pemilih ikon di `src/gui/picker.rs`; simpan lewat `app::Session`. (3) Saat mengubah, hanya bidang yang
@@ -214,7 +213,7 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   `fmt`, `clippy -D warnings` (target Linux dan Windows), 322 tes, dan jendela di layar virtual.
   Ukuran: sekitar 390 baris efektif di luar tes (perkiraan 450). Tidak ada dependensi baru.
   BELUM diuji: apa pun di Windows, `check.ps1`, tema terang, pembaca layar, IME, dan CI.
-- 2026-12-27, verifikasi CP33: `check.ps1` semua `[OK]`, R1-R12 sesuai, CI hijau; commit `a9fc207`.
+- 2026-12-27, verifikasi CP33: `check.ps1` semua `[OK]`, R1-R12 sesuai, CI hijau; commit `b6ab18f`.
 - CP34 (3.13.0): (1) Generator di `src/gui/generate_panel.rs`, spin box di `src/gui/spin.rs`. Tombol di
   samping kolom rahasia mengisi kolom dan membuka opsi; mengubah opsi mengisi ulang. Secret key tidak
   dibuatkan. Opsi kembali ke bawaan di setiap form baru. (2) Kanji diambil dengan jumlah pasti; bawaan
@@ -225,7 +224,7 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   seluruh tes, dan jendela di layar virtual (tema gelap, 880x640).
   Ukuran: sekitar 390 baris efektif di luar tes (perkiraan 450). Tidak ada dependensi baru.
   BELUM diuji: apa pun di Windows, `check.ps1`, tema terang, pembaca layar, dan CI.
-- 2026-12-28, verifikasi CP34: `check.ps1` semua `[OK]`, S1-S12 sesuai, CI hijau; commit `f5ff6ff`.
+- 2026-12-28, verifikasi CP34: `check.ps1` semua `[OK]`, S1-S12 sesuai, CI hijau; commit `d7ec677`.
 - CP35 (3.14.0): (1) Keputusan pemilik: ganti password, backup/restore, dan Install berupa halaman
   penuh lewat sidebar (`src/gui/pages.rs`). (2) Nama cadangan selalu berakhiran `.cmb`, sehingga jendela
   Save tidak bisa menimpa vault; ditulis ke `.tmp` lalu diganti nama. (3) Saat jendela entri terbuka
@@ -234,10 +233,21 @@ Tanda tangan kode berbayar, K7 dan K8 (`docs/KEAMANAN.md`), sinkronisasi, dan is
   Ukuran: sekitar 626 baris efektif (perkiraan 450): `pages.rs` dan aksi halaman di `view.rs` lebih besar
   dari perkiraan. Diuji di Linux: `cargo test`, `clippy -D warnings` (target Linux dan Windows),
   `fmt`, dan jendela di layar virtual. BELUM diuji: semuanya di Windows asli dan `check.ps1`.
-- 2026-12-28, verifikasi CP35: `check.ps1` semua `[OK]`, S1-S12 sesuai, CI hijau; commit `8be6fe5`.
+- 2026-12-28, verifikasi CP35: `check.ps1` semua `[OK]`, S1-S12 sesuai, CI hijau; commit `c301127`.
 - CP35.1 (3.14.1): (1) Audit gagal karena RUSTSEC-2026-0724 (`zbus` 5.19.0); diperbaiki dengan 5.19.1,
   hanya `zbus` dan `zbus_macros` yang berubah di `Cargo.lock`. (2) Tiga peringatan "unmaintained"
   (RUSTSEC-2026-0370, -0371, -0372) diabaikan di `.cargo/audit.toml` sampai `accesskit_unix` pindah ke
   `zbus` 6. (3) `accesskit` tidak dimatikan supaya pembaca layar tetap bekerja.
   Diuji di sandbox Linux: `cargo-audit` 0.22.2 `audit --deny warnings` lulus; `zbus` 5.19.1 lolos
   `cargo check` (Rust 1.97). BELUM diuji: build dan tes seluruh proyek, Rust 1.100.1, Windows, dan CI.
+- CP36 (4.0.0): (1) `src/web/` dan perintah `cm ui` dihapus; `tiny_http` beserta tiga paket turunannya
+  keluar dari `Cargo.lock`. `icons.json`, `favicon.svg`, dan `OFL.txt` pindah ke `src/gui/assets/`.
+  (2) Kode yang hanya dipakai web dihapus (`base64.rs`, jenis galat `ErrorKind`, `copy_text`).
+  (3) Tambahan: bila jendela gagal dibuka setelah klik dua kali, kotak pesan menjelaskan sebabnya
+  (dulu pesan itu hilang di proses tersembunyi). (4) Keputusan pemilik (2026-12-29): tag `cpN` tidak
+  dipakai lagi dan yang lama dihapus; hanya tag versi `vX.Y.Z`. Ini menyimpang dari guideline 3.5.
+- 2026-12-29: riwayat `main` dari CP31 sampai CP35.1 ditulis ulang oleh pemilik (rebase). Isi berkas tiap
+  commit sama persis. Yang berubah: hash (hash di catatan ini sudah disesuaikan), tanggal commit di
+  GitHub (menjadi 2026-12-29; tanggal author tetap), committer, dan pesan CP31, CP32, CP35, CP35.1
+  (bertambah nomor PR `(#2)` sampai `(#5)`). Keputusan pemilik: tidak ditulis ulang lagi; tanggal di
+  pelacak dan `CHANGELOG.md` tetap tanggal aslinya.

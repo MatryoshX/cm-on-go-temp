@@ -14,7 +14,7 @@ use eframe::egui::{self, vec2, Align, Label, Layout, Rect, RichText, Sense};
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
-/// The same times as the web page.
+/// How long a revealed secret and a QR code stay on screen.
 const REVEAL_TIME: Duration = Duration::from_secs(15);
 const QR_TIME: Duration = Duration::from_secs(30);
 const WIDTH: f32 = 440.0;
