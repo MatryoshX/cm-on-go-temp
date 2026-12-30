@@ -23,7 +23,7 @@ password acak yang panjang menjadi mungkin.
 | A3 | Situs web mencoba menghubungi server lokal | Hanya `127.0.0.1`, pemeriksaan Host dan Origin, token acak 256 bit, CSP ketat | Kecil |
 | A4 | Ekstensi browser membaca halaman aplikasi | `--clean-profile` (pilihan, bukan bawaan) | **Nyata pada pemakaian bawaan** |
 | A5 | Pustaka atau alat build disusupi | `Cargo.lock`, `--locked`, toolchain dikunci, `cargo audit` mingguan, token CI hanya-baca | Sedang |
-| A6 | `cm.exe` di flashdisk diganti saat flashdisk dipinjam atau ditinggal | SHA-256 dicetak `build.ps1` untuk dicatat terpisah | Harus diperiksa manual; `cm.exe` tidak bertanda tangan |
+| A6 | `cm.exe` di flashdisk diganti saat flashdisk dipinjam atau ditinggal | SHA-256 di catatan rilis (atau dicetak `build.ps1`) untuk dicatat terpisah; rilis punya attestation (`docs/RILIS.md`) | Harus diperiksa manual; `cm.exe` tidak bertanda tangan |
 | A7 | Orang memakai komputer yang vault-nya masih terbuka | Kunci otomatis 5 menit, kunci saat jendela ditutup | Selama 5 menit itu terbuka |
 | A8 | Flashdisk rusak atau hilang | Tulis atomik, `.bak`, backup | Data hilang bila tidak ada salinan di tempat lain |
 
@@ -140,7 +140,7 @@ bagian ini tetap pembacaan kode oleh asisten AI, bukan audit.
 | A2 malware atau keylogger | Clipboard dibersihkan; rahasia tersembunyi; sebagian ditimpa nol | **Tidak dilindungi** |
 | A3, A4 server lokal dan ekstensi browser | Sudah tidak ada: tidak ada port atau browser | - |
 | A5 rantai pasok | `Cargo.lock`, toolchain dikunci, `cargo audit`, Actions dipatok ke hash | Sedang; pustaka GUI menambah banyak paket |
-| A6 `cm.exe` diganti | SHA-256 dari `build.ps1` | Diperiksa manual; tanpa tanda tangan |
+| A6 `cm.exe` diganti | SHA-256 dari rilis atau `build.ps1`; attestation | Diperiksa manual; tanpa tanda tangan |
 | A7 komputer ditinggal terbuka | Kunci otomatis; pilihan kunci saat diminimalkan | Layar Windows dikunci tidak terdeteksi (T10) |
 | A8 flashdisk rusak atau hilang | Tulis atomik, `.bak`, backup | Perlu salinan di tempat lain |
 | A9 tangkapan layar atau berbagi layar | Jendela dikecualikan lewat fitur Windows | Tidak menahan kamera, malware, atau jendela pilih berkas |
