@@ -8,7 +8,11 @@ Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP
 Catatan: CP31 sampai CP35.1 di-rebase pada 2026-12-29, sehingga GitHub menampilkan tanggal commit itu.
 Tanggal entri di bawah tetap tanggal asli commit masuk ke GitHub.
 
-## 4.1.0 - CP37 - menunggu verifikasi
+## 4.2.0 - CP38 - menunggu verifikasi
+- Workflow rilis: tag `vX.Y.Z` menghasilkan draf rilis berisi zip (program dan lisensi), `SHA256SUMS.txt`, dan attestation (`docs/RILIS.md`).
+- Perilaku program dan format vault tidak berubah; hanya teks checksum di `README.txt`. Tidak ada dependensi baru.
+
+## 4.1.0 - CP37 - 2026-12-29
 - Jendela tidak ikut tangkapan layar, rekaman, atau berbagi layar; pilihan baru "Lock on minimize" (bawaan mati); isian form dan rincian entri ditimpa nol saat ditutup.
 - `docs/KEAMANAN.md` diperbarui untuk aplikasi native. Tidak ada dependensi baru. Format vault tidak berubah.
 

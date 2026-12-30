@@ -80,8 +80,8 @@ Di PowerShell, di folder ini:
 
   Get-FileHash .\cm.exe -Algorithm SHA256
 
-Bandingkan hasilnya dengan checksum yang kamu catat di tempat terpisah saat program dibangun
-(scripts\build.ps1 mencetaknya). Berkas SHA256.txt (hanya pada susunan lama dist\USB, di mana
+Bandingkan hasilnya dengan checksum yang kamu catat di tempat terpisah: angka untuk cm.exe di
+catatan rilis GitHub, atau yang dicetak scripts\build.ps1 bila dibangun sendiri. Berkas SHA256.txt (hanya pada susunan lama dist\USB, di mana
 perintahnya .\bin\cm.exe) di flashdisk yang sama hanya mendeteksi berkas rusak, bukan berkas
 yang diganti orang lain. Flashdisk yang dibuat lewat "Install to a drive" tidak punya SHA256.txt;
 salinannya diperiksa byte demi byte saat dipasang, jadi sama persis dengan program yang
