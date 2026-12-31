@@ -11,6 +11,8 @@ use super::theme;
 use super::worker::{Done, Worker};
 use crate::app::{AppError, Session};
 use crate::clock;
+use crate::instance_lock::InstanceLock;
+use crate::location::Location;
 use crate::master_password;
 use crate::settings::Theme;
 use eframe::egui;
@@ -45,6 +47,9 @@ pub struct App {
     message: Option<Message>,
     idle: IdleLock,
     lock_on_minimize: bool,
+    places: screens::Places,
+    /// Keeps other cm programs away from the vault in use.
+    instance: Option<InstanceLock>,
     /// The add or edit form was open at the last look.
     had_form: bool,
 }
@@ -58,11 +63,45 @@ impl App {
         Self {
             lock_on_minimize: session.lock_on_minimize(),
             had_form: false,
+            places: screens::Places::new(session.path(), None),
+            instance: None,
             idle: IdleLock::new(session.idle(), Instant::now()),
             screen: Screen::home(session.vault_exists()),
             worker: Worker::new(session),
             theme,
             message: None,
+        }
+    }
+
+    /// Where the program looks for its vault. With only an old vault, the window asks first.
+    pub fn set_location(&mut self, location: Location, instance: Option<InstanceLock>) {
+        if let Some(old) = location.only_old() {
+            self.screen = Screen::Found(old.to_path_buf());
+            self.places = screens::Places::new(&location.vault, None);
+        } else {
+            self.places = screens::Places::new(&location.vault, location.old.as_deref());
+        }
+        self.instance = instance;
+    }
+
+    /// The answer to that question. It is not remembered: the next start asks again.
+    fn choose_vault(&mut self, ctx: &egui::Context, path: PathBuf) {
+        let Some(session) = self.worker.session() else {
+            return;
+        };
+        match InstanceLock::acquire(&path) {
+            Ok(instance) => {
+                self.instance = Some(instance);
+                session.use_vault(path);
+                // The settings belong to the vault.
+                self.theme = session.theme();
+                self.lock_on_minimize = session.lock_on_minimize();
+                ctx.set_theme(preference(self.theme));
+                self.screen = Screen::home(session.vault_exists());
+                self.places = screens::Places::new(session.path(), None);
+                self.message = None;
+            }
+            Err(e) => self.message = Some(Message::error(e)),
         }
     }
 
@@ -178,6 +217,13 @@ impl App {
                     self.message = None;
                 }
             }
+            Action::UseOldVault => {
+                if let Screen::Found(old) = &self.screen {
+                    let old = old.clone();
+                    self.choose_vault(ctx, old);
+                }
+            }
+            Action::UseNewVault => self.choose_vault(ctx, self.places.vault.clone()),
             Action::NextTheme => self.next_theme(ctx),
             Action::ToggleLockOnMinimize => self.toggle_lock_on_minimize(),
             Action::Suggest => {
@@ -656,6 +702,7 @@ impl App {
             self.lock_on_minimize,
             self.worker.busy(),
             self.message.as_ref(),
+            &self.places,
         );
         if let Some(action) = action {
             self.apply(ui.ctx(), frame, action);

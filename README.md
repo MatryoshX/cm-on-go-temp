@@ -140,10 +140,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
 Hasilnya di `dist\USB\` (`bin\cm.exe`, `README.txt`, `SHA256.txt`). Salin isinya ke flashdisk, atau pasang dari aplikasi (lihat CP13.2 di bawah);
 folder `vault\` dibuat otomatis saat vault pertama dibuat.
 
-Lokasi vault bawaan mengikuti lokasi `cm.exe`, bukan folder kerja: `<folder di atas bin>\vault\vault.cmv`
-(contoh: `E:\bin\cm.exe` dan `E:\cm.exe` sama-sama memakai `E:\vault\vault.cmv`). `--vault PATH` tetap menggantikannya.
+Lokasi vault bawaan mengikuti lokasi `cm.exe`, bukan folder kerja: `vault\vault.cmv` di sebelah `cm.exe`, atau di sebelah folder `bin` bila `cm.exe` ada di dalamnya
+(contoh: `E:\bin\cm.exe` dan `E:\cm.exe` sama-sama memakai `E:\vault\vault.cmv`). Vault yang hanya ada di lokasi lama
+(folder induk) ditawarkan oleh jendela; perintah terminal berhenti dan menyebut jalurnya. `--vault PATH` tetap menggantikannya.
 
-Saat mengembangkan lewat `cargo run`, vault bawaan jatuh di `target\vault\vault.cmv` dan ikut terhapus
+Saat mengembangkan lewat `cargo run`, vault bawaan jatuh di `target\debug\vault\vault.cmv` dan ikut terhapus
 oleh `cargo clean`. Untuk vault uji, selalu pakai `--vault` ke folder TEMP; vault sungguhan dibuat
 dengan `dist\USB\bin\cm.exe` (lihat `APPLY.md` CP4).
 
@@ -187,7 +188,7 @@ Di aplikasi: **Install to a drive** di sidebar. Tujuan diketik (huruf drive atau
 - Setelah disalin, berkas dibaca ulang dan dibandingkan byte demi byte; penyalinan lewat berkas sementara sehingga `cm.exe` lama tidak rusak bila penulisan gagal.
 - Vault tidak disalin dan folder `vault\` di tujuan tidak disentuh; untuk membawa isinya pakai cadangan dan pemulihan (CP13.1).
 - Drive yang berisi Windows (`%SystemDrive%`) ditolak. Tidak ada pemeriksaan ruang kosong di depan (butuh `unsafe` atau dependensi baru; flashdisk penuh ketahuan saat menulis).
-- Tujuan berupa subfolder memakai vault di folder induknya (aturan `location.rs`); hasil pemasangan menyebut vault yang akan dipakai.
+- Tujuan berupa subfolder memakai vault di dalam subfolder itu, kecuali namanya `bin` (aturan `location.rs`); hasil pemasangan menyebut vault yang akan dipakai.
 
 ## Format vault (CP8, CP17)
 

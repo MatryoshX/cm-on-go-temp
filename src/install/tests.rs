@@ -69,9 +69,7 @@ fn a_second_installation_replaces_the_first() {
 #[test]
 fn the_vault_is_never_touched_and_its_location_is_reported() {
     let (root, source, drive) = setup("install-vault");
-    // The test "drive" is a folder, so its vault is beside it, as for any program that is not at
-    // the root of a drive.
-    let vault = root.join("vault").join("vault.cmv");
+    let vault = drive.join("vault").join("vault.cmv");
     fs::create_dir_all(vault.parent().unwrap()).unwrap();
     fs::write(&vault, b"secret vault bytes").unwrap();
 
@@ -84,7 +82,7 @@ fn the_vault_is_never_touched_and_its_location_is_reported() {
 }
 
 #[test]
-fn a_subfolder_uses_the_vault_of_its_parent_folder() {
+fn a_subfolder_uses_its_own_vault() {
     let (root, source, drive) = setup("install-subfolder");
     let folder = drive.join("tools");
     fs::create_dir_all(&folder).unwrap();
@@ -92,7 +90,10 @@ fn a_subfolder_uses_the_vault_of_its_parent_folder() {
     let done = install(&source, &folder, None).unwrap();
 
     let drive = fs::canonicalize(&drive).unwrap();
-    assert_eq!(done.vault, drive.join("vault").join("vault.cmv"));
+    assert_eq!(
+        done.vault,
+        drive.join("tools").join("vault").join("vault.cmv")
+    );
     fs::remove_dir_all(&root).unwrap();
 }
 

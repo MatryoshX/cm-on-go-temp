@@ -44,9 +44,10 @@ lalu Enter. Setelah itu:
 Perintah yang mengubah vault (add, edit, delete, restore, passwd) ditolak selama jendela
 aplikasi terbuka; tutup aplikasinya dulu.
 
-Vault dicari di folder "vault" di akar flashdisk, di drive mana pun flashdisk ini dipasang
-(cm.exe di akar, atau di folder bin). Bila cm.exe ada di subfolder lain, vault dicari di
-folder induknya. Untuk memakai vault di lokasi lain: --vault PATH.
+Vault dicari di folder "vault" di sebelah cm.exe. Bila cm.exe ada di folder bernama "bin",
+folder "vault" ada di sebelah folder bin itu. Bila vault hanya ditemukan di folder induk
+(aturan sebelum versi 4.3.0), aplikasi bertanya dulu dan perintah terminal berhenti; vault
+tidak dipindahkan. Untuk memakai vault di lokasi lain: --vault PATH.
 
 MEMASANG KE FLASHDISK LAIN
 Di aplikasi, buka "Install to a drive" lalu ketik huruf drive tujuan (misalnya E:), atau

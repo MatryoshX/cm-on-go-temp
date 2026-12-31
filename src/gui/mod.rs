@@ -34,8 +34,8 @@ mod worker;
 use crate::app::Session;
 use crate::clipboard::Clipboard;
 use crate::instance_lock::InstanceLock;
+use crate::location::Location;
 use eframe::egui;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -59,14 +59,17 @@ pub fn show_error(message: &str) {
 }
 
 /// Opens the window and returns when it is closed. The vault does not have to exist yet.
-pub fn run(vault_path: PathBuf, options: &Options) -> Result<(), String> {
-    // Held while the window is open, so no other cm saves to this vault in the meantime.
-    let _lock = InstanceLock::acquire(&vault_path)?;
-    let session = Session::new(
-        vault_path,
-        Clipboard::system(options.clear_after),
-        options.idle,
-    );
+pub fn run(location: Location, options: &Options) -> Result<(), String> {
+    let only_old = location.only_old().map(|old| old.to_path_buf());
+    // Held while the window is open, so no other cm saves to this vault in the meantime. With
+    // only an old vault, it is taken when the user has chosen.
+    let lock = match only_old {
+        Some(_) => None,
+        None => Some(InstanceLock::acquire(&location.vault)?),
+    };
+    // With only an old vault the session starts there, so its theme is used while asking.
+    let start = only_old.clone().unwrap_or_else(|| location.vault.clone());
+    let session = Session::new(start, Clipboard::system(options.clear_after), options.idle);
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(TITLE)
@@ -81,7 +84,9 @@ pub fn run(vault_path: PathBuf, options: &Options) -> Result<(), String> {
         native,
         Box::new(|creation| {
             theme::install(&creation.egui_ctx);
-            Ok(Box::new(view::App::new(&creation.egui_ctx, session)))
+            let mut app = view::App::new(&creation.egui_ctx, session);
+            app.set_location(location, lock);
+            Ok(Box::new(app))
         }),
     )
     .map_err(|e| format!("could not open the window: {e}"))
