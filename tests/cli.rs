@@ -217,8 +217,7 @@ fn install_copies_the_program_and_never_touches_the_vault() {
     let scratch = Scratch::new("cli-install");
     let usb = scratch.path("usb");
     fs::create_dir(&usb).unwrap();
-    // The program in a subfolder uses the vault of the folder above it.
-    let vault = scratch.path("vault").join("vault.cmv");
+    let vault = usb.join("vault").join("vault.cmv");
     fs::create_dir_all(vault.parent().unwrap()).unwrap();
     fs::write(&vault, b"vault bytes").unwrap();
 
@@ -234,6 +233,29 @@ fn install_copies_the_program_and_never_touches_the_vault() {
     );
     assert!(usb.join("README.txt").is_file());
     assert_eq!(fs::read(&vault).unwrap(), b"vault bytes");
+}
+
+#[test]
+fn a_vault_at_the_old_place_stops_a_command_without_creating_another() {
+    let scratch = Scratch::new("cli-old-place");
+    let tools = scratch.path("tools");
+    fs::create_dir(&tools).unwrap();
+    let program = tools.join("cm.exe");
+    fs::copy(env!("CARGO_BIN_EXE_cm"), &program).unwrap();
+    let old = scratch.path("vault").join("vault.cmv");
+    fs::create_dir_all(old.parent().unwrap()).unwrap();
+    fs::write(&old, b"vault bytes").unwrap();
+
+    let out = Command::new(&program).arg("init").output().unwrap();
+
+    let stderr = text(&out.stderr);
+    assert!(!out.status.success());
+    assert!(
+        stderr.contains("old location") && stderr.contains("--vault"),
+        "{stderr}"
+    );
+    assert!(!tools.join("vault").exists());
+    assert_eq!(fs::read(&old).unwrap(), b"vault bytes");
 }
 
 #[test]

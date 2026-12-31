@@ -32,7 +32,7 @@ use crate::generator::{self, Config};
 use crate::gui;
 use crate::install::{self, Installed};
 use crate::instance_lock::InstanceLock;
-use crate::location;
+use crate::location::{self, Location};
 use crate::master_password;
 use crate::qr;
 use crate::shell;
@@ -67,7 +67,7 @@ const ERROR_PAUSE: Duration = Duration::from_secs(3);
     arg_required_else_help = true
 )]
 struct Cli {
-    /// Location of the vault file (default: the vault folder next to the folder cm.exe is in)
+    /// Location of the vault file (default: the vault folder next to cm.exe, or next to its bin folder)
     #[arg(long, global = true, value_name = "PATH")]
     vault: Option<PathBuf>,
     #[command(subcommand)]
@@ -354,7 +354,7 @@ pub fn run() -> ExitCode {
     // `gen` and `pin` do not use the vault, so a failure to determine its location is only
     // reported by the commands that need it.
     let result = if bare {
-        location::default_vault_path().and_then(|path| run_app(&path))
+        location::default_location().and_then(|location| run_app(&location))
     } else {
         run_command(Cli::parse())
     };
@@ -371,7 +371,15 @@ pub fn run() -> ExitCode {
 }
 
 fn run_command(cli: Cli) -> Result<(), String> {
-    let vault = cli.vault.map_or_else(location::default_vault_path, Ok);
+    let location = cli
+        .vault
+        .map_or_else(location::default_location, |path| Ok(Location::named(path)));
+    // The window asks about a vault at the old place itself; the commands cannot.
+    if let Command::Gui(args) = &cli.command {
+        return location.and_then(|location| run_gui(location, args));
+    }
+    let vault = location.as_ref().map_err(String::clone);
+    let vault = || vault.and_then(command_vault);
     match cli.command {
         Command::Gen(args) => run_gen(&args),
         Command::Pin(args) => run_pin(&args),
@@ -379,18 +387,18 @@ fn run_command(cli: Cli) -> Result<(), String> {
             println!("{}", master_password::passphrase().as_str());
             Ok(())
         }
-        Command::Init(args) => vault.and_then(|path| run_init(&path, &args)),
-        Command::Check => vault.and_then(|path| run_check(&path)),
-        Command::Add(args) => vault.and_then(|path| run_add(&path, args)),
-        Command::List(args) => vault.and_then(|path| run_list(&path, &args)),
-        Command::Show(args) => vault.and_then(|path| run_show(&path, &args)),
-        Command::Search(args) => vault.and_then(|path| run_search(&path, &args)),
-        Command::Edit(args) => vault.and_then(|path| run_edit(&path, args)),
-        Command::Delete(args) => vault.and_then(|path| run_delete(&path, &args)),
-        Command::Passwd => vault.and_then(|path| run_passwd(&path)),
-        Command::Gui(args) => vault.and_then(|path| run_gui(path, &args)),
-        Command::Backup(args) => vault.and_then(|path| run_backup(&path, &args)),
-        Command::Restore(args) => vault.and_then(|path| run_restore(&path, &args)),
+        Command::Init(args) => vault().and_then(|path| run_init(&path, &args)),
+        Command::Check => vault().and_then(|path| run_check(&path)),
+        Command::Add(args) => vault().and_then(|path| run_add(&path, args)),
+        Command::List(args) => vault().and_then(|path| run_list(&path, &args)),
+        Command::Show(args) => vault().and_then(|path| run_show(&path, &args)),
+        Command::Search(args) => vault().and_then(|path| run_search(&path, &args)),
+        Command::Edit(args) => vault().and_then(|path| run_edit(&path, args)),
+        Command::Delete(args) => vault().and_then(|path| run_delete(&path, &args)),
+        Command::Passwd => vault().and_then(|path| run_passwd(&path)),
+        Command::Gui(_) => unreachable!("handled above"),
+        Command::Backup(args) => vault().and_then(|path| run_backup(&path, &args)),
+        Command::Restore(args) => vault().and_then(|path| run_restore(&path, &args)),
         // The vault is neither opened nor copied, so its location does not matter here.
         Command::Install(args) => run_install(&args),
     }
@@ -400,9 +408,33 @@ fn run_command(cli: Cli) -> Result<(), String> {
 /// window that is left is the application's own. The vault lock is checked first (and released
 /// again at once), so a second double-click says why nothing opened instead of failing out of
 /// sight in the hidden process.
-fn run_app(vault_path: &Path) -> Result<(), String> {
-    InstanceLock::acquire(vault_path)?;
+fn run_app(location: &Location) -> Result<(), String> {
+    // With only an old vault nothing is chosen yet, and locking would create the new folder.
+    if location.only_old().is_none() {
+        InstanceLock::acquire(&location.vault)?;
+    }
     shell::spawn_hidden(&["gui".into(), "--error-dialog".into()])
+}
+
+/// The vault a command works on. An old vault is never used, or passed over, silently.
+fn command_vault(location: &Location) -> Result<PathBuf, String> {
+    if let Some(old) = location.only_old() {
+        return Err(format!(
+            "no vault at {new}, but one exists at the old location {old}.\n\
+             Use it with --vault \"{old}\", or move its vault folder so the file is at {new}.\n\
+             To start a new vault instead, pass --vault \"{new}\".",
+            new = location.vault.display(),
+            old = old.display()
+        ));
+    }
+    if let Some(old) = &location.old {
+        eprintln!(
+            "Note: using {}; another vault at the old location {} is not used.",
+            location.vault.display(),
+            old.display()
+        );
+    }
+    Ok(location.vault.clone())
 }
 
 fn check_count(count: usize) -> Result<(), String> {
@@ -977,12 +1009,12 @@ fn offer_to_delete_old_copies(vault_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn run_gui(vault_path: PathBuf, args: &GuiArgs) -> Result<(), String> {
+fn run_gui(location: Location, args: &GuiArgs) -> Result<(), String> {
     let options = gui::Options {
         idle: args.timeouts.idle(),
         clear_after: args.timeouts.clear_after(),
     };
-    let result = gui::run(vault_path, &options);
+    let result = gui::run(location, &options);
     if let (Err(message), true) = (&result, args.error_dialog) {
         gui::show_error(message);
     }

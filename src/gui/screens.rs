@@ -12,7 +12,7 @@ use super::view::Message;
 use crate::install::{self, Installed};
 use crate::settings::Theme;
 use eframe::egui::{self, Button, Response, RichText, Role, Sense, WidgetInfo};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use zeroize::Zeroizing;
 
 const COLUMN_WIDTH: f32 = 400.0;
@@ -36,7 +36,27 @@ pub struct InstallForm {
     pub target: String,
 }
 
+/// The vault paths the closed-vault screens name, in full.
+pub struct Places {
+    pub vault: PathBuf,
+    /// A second vault at the old location, which is not used.
+    pub unused: Option<PathBuf>,
+}
+
+impl Places {
+    pub fn new(vault: &Path, unused: Option<&Path>) -> Self {
+        // A relative --vault is shown from the working folder.
+        let full = |path: &Path| std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+        Self {
+            vault: full(vault),
+            unused: unused.map(full),
+        }
+    }
+}
+
 pub enum Screen {
+    /// Only a vault at the old location: use it, or start one at the new location.
+    Found(PathBuf),
     /// No vault yet: create one, restore a backup, or install to a drive.
     Start,
     Unlock(SecretInput),
@@ -58,7 +78,7 @@ impl Screen {
     /// Whether there is anything the automatic lock has to discard.
     pub fn holds_something(&self) -> bool {
         match self {
-            Self::Start => false,
+            Self::Start | Self::Found(_) => false,
             Self::Unlock(password) => !password.is_empty(),
             Self::Create(_) | Self::Restore(_) | Self::Install(_) | Self::Unlocked(_) => true,
         }
@@ -74,7 +94,7 @@ impl Screen {
                 Page::Backup(form) => form.password.focus = true,
                 Page::Entries | Page::Install(_) => {}
             },
-            Self::Start | Self::Install(_) => {}
+            Self::Start | Self::Found(_) | Self::Install(_) => {}
         }
     }
 }
@@ -84,6 +104,8 @@ pub enum Action {
     /// Back to the start or unlock screen.
     Home,
     Lock,
+    UseOldVault,
+    UseNewVault,
     NextTheme,
     ToggleLockOnMinimize,
     Suggest,
@@ -104,6 +126,8 @@ pub enum Action {
 }
 
 /// Draws the whole window.
+// Each argument is a separate piece of the window's state; a struct would only rename them.
+#[allow(clippy::too_many_arguments)]
 pub fn show(
     ui: &mut egui::Ui,
     colors: &Palette,
@@ -112,6 +136,7 @@ pub fn show(
     lock_on_minimize: bool,
     busy: bool,
     message: Option<&Message>,
+    places: &Places,
 ) -> Option<Action> {
     if let Screen::Unlocked(browser) = screen {
         return browse::show(ui, colors, browser, theme, lock_on_minimize, busy, message);
@@ -136,7 +161,7 @@ pub fn show(
                     ui.heading(RichText::new("Credential Manager").color(colors.accent));
                     ui.add_space(8.0);
                     let chosen = ui
-                        .add_enabled_ui(!busy, |ui| body(ui, colors, screen))
+                        .add_enabled_ui(!busy, |ui| body(ui, colors, screen, places))
                         .inner;
                     action = chosen.or(action.take());
                     if busy {
@@ -155,8 +180,26 @@ pub fn show(
     action
 }
 
-fn body(ui: &mut egui::Ui, colors: &Palette, screen: &mut Screen) -> Option<Action> {
+fn body(
+    ui: &mut egui::Ui,
+    colors: &Palette,
+    screen: &mut Screen,
+    places: &Places,
+) -> Option<Action> {
+    if matches!(
+        screen,
+        Screen::Start | Screen::Create(_) | Screen::Unlock(_)
+    ) {
+        ui.weak(format!("Vault: {}", install::display_path(&places.vault)));
+        if let Some(unused) = &places.unused {
+            ui.weak(format!(
+                "Another vault at the old location is not used: {}",
+                install::display_path(unused)
+            ));
+        }
+    }
     match screen {
+        Screen::Found(old) => found(ui, colors, old, &places.vault),
         Screen::Start => start(ui, colors),
         Screen::Unlock(password) => unlock(ui, colors, password),
         Screen::Create(form) => create(ui, colors, form),
@@ -182,6 +225,24 @@ fn start(ui: &mut egui::Ui, colors: &Palette) -> Option<Action> {
     }
     if ui.button("Install to a drive").clicked() {
         action = Some(Action::Go(Screen::Install(InstallForm::default())));
+    }
+    action
+}
+
+fn found(ui: &mut egui::Ui, colors: &Palette, old: &Path, new: &Path) -> Option<Action> {
+    ui.label("No vault was found at the new location, but one exists at the old location.");
+    ui.label(format!("Old: {}", install::display_path(old)));
+    ui.label(format!("New: {}", install::display_path(new)));
+    ui.weak(
+        "This is asked at every start. To stop it, close cm and move the old vault folder so \
+         that vault.cmv is at the new path.",
+    );
+    let mut action = None;
+    if primary(ui, colors, "Use the old vault") {
+        action = Some(Action::UseOldVault);
+    }
+    if ui.button("Start a new vault at the new location").clicked() {
+        action = Some(Action::UseNewVault);
     }
     action
 }

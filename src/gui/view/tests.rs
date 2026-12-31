@@ -7,6 +7,7 @@ use crate::clipboard::test_support::Fake;
 use crate::clipboard::Clipboard;
 use crate::gui::browse::Browser;
 use crate::gui::secret::SecretInput;
+use crate::location::Location;
 use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
@@ -687,4 +688,39 @@ fn closing_the_form_drops_what_the_text_boxes_remember() {
     window.frame();
 
     assert!(egui::text_edit::TextEditState::load(&window.ctx, remembered).is_none());
+}
+
+#[test]
+fn an_old_vault_is_used_only_when_chosen() {
+    for use_old in [true, false] {
+        let mut window = Window::new(if use_old { "old-yes" } else { "old-no" });
+        window.type_new_password(PASSWORD, PASSWORD);
+        window.apply(Action::Lock);
+        let old = window.dir.join("vault.cmv");
+        let new = window.dir.join("new").join("vault.cmv");
+        let location = Location {
+            vault: new.clone(),
+            old: Some(old.clone()),
+        };
+        window.app.set_location(location, None);
+        window.frame();
+        assert!(matches!(window.app.screen, Screen::Found(_)));
+        assert!(!new.parent().unwrap().exists());
+
+        window.apply(if use_old {
+            Action::UseOldVault
+        } else {
+            Action::UseNewVault
+        });
+        window.frame();
+        assert!(window.app.instance.is_some());
+        if use_old {
+            assert!(matches!(window.app.screen, Screen::Unlock(_)));
+            assert_eq!(window.app.places.vault, old);
+        } else {
+            assert!(matches!(window.app.screen, Screen::Start));
+            assert_eq!(window.app.places.vault, new);
+        }
+        assert!(old.exists() && !new.exists());
+    }
 }

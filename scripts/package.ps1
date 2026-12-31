@@ -60,7 +60,14 @@ if (($notes -join '').Trim() -eq '') { Stop-Packaging "CHANGELOG.md tidak punya 
 
 $out = Join-Path $root 'dist\release'
 $stage = Join-Path $out 'stage'
-if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+if (Test-Path $out) {
+    # A vault made by trying the program here would be deleted with the folder.
+    $vaults = @(Get-ChildItem -Path $out -Recurse -Directory -Force | Where-Object { $_.Name -eq 'vault' })
+    if ($vaults.Count -gt 0) {
+        Stop-Packaging "ada folder vault di $($vaults[0].FullName). Pindahkan atau hapus dulu."
+    }
+    Remove-Item $out -Recurse -Force
+}
 New-Item -ItemType Directory -Force $stage | Out-Null
 
 # Licenses of every library that is built into the Windows program.

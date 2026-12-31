@@ -8,7 +8,11 @@ Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP
 Catatan: CP31 sampai CP35.1 di-rebase pada 2026-12-29, sehingga GitHub menampilkan tanggal commit itu.
 Tanggal entri di bawah tetap tanggal asli commit masuk ke GitHub.
 
-## 4.2.0 - CP38 - menunggu verifikasi
+## 4.3.0 - CP39 - menunggu verifikasi
+- Vault bawaan ada di folder `vault` di sebelah `cm.exe` (atau di sebelah folder `bin`); layar awal, buat, dan buka menampilkan jalur lengkapnya.
+- Vault di lokasi lama ditawarkan jendela dan ditolak diam-diam oleh CLI, tanpa dipindahkan. `package.ps1` berhenti bila ada vault di `dist\release`.
+
+## 4.2.0 - CP38 - 2026-12-30
 - Workflow rilis: tag `vX.Y.Z` menghasilkan draf rilis berisi zip (program dan lisensi), `SHA256SUMS.txt`, dan attestation (`docs/RILIS.md`).
 - Perilaku program dan format vault tidak berubah; hanya teks checksum di `README.txt`. Tidak ada dependensi baru.
 

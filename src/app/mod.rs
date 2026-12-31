@@ -25,7 +25,7 @@ use crate::clipboard::Clipboard;
 use crate::master_password;
 use crate::settings::{self, Theme};
 use crate::vault::{self, Vault, VaultError};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 pub struct Session {
@@ -50,6 +50,16 @@ impl Session {
             unlock_target: vault::UNLOCK_TARGET,
             notices: Vec::new(),
         }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Changes which vault file is meant; only while none is open.
+    pub fn use_vault(&mut self, path: PathBuf) {
+        self.lock_keeping_clipboard();
+        self.path = path;
     }
 
     pub fn vault_exists(&self) -> bool {
