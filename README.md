@@ -6,7 +6,7 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP38, versi 4.2.0** (workflow rilis). Fase berjalan: `docs/ROADMAP-V5.md`.
+**Status saat ini: CP38, versi 4.2.0** (workflow rilis). Fase berjalan: `docs/ROADMAP-V6.md`.
 Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 4, kunci rahasia, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
 Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md`, `docs/ROADMAP-V2.md`, dan `docs/ROADMAP-V3.md`.
 
@@ -34,6 +34,7 @@ Nama file di `docs/` boleh Indonesia atau Inggris. Pertanyaan konfirmasi di CLI 
 | `docs/ROADMAP-V3.md` | Roadmap fase setelah v2.0.0 (CP14-CP19: CI, tampilan baru, kunci rahasia, ikon), pelacak status baru |
 | `docs/ROADMAP-V4.md` | Roadmap CP20-CP27: tampilan lanjutan, bidang email, keamanan |
 | `docs/ROADMAP-V5.md` | Roadmap CP28-CP38: GUI native, tampilan baru, pemasangan di awal, rilis |
+| `docs/ROADMAP-V6.md` | Roadmap CP39-CP47: lokasi vault, kepatuhan pedoman, font, palet, tata letak |
 | `.github/workflows/release.yml`, `scripts/package.ps1` | Rilis draf dari tag versi (zip, lisensi, checksum, attestation) |
 | `docs/RILIS.md` | Cara membuat dan memeriksa rilis |
 | `docs/NATIVE.md` | Uji coba toolkit GUI native: hasil ukur dan pilihan |
