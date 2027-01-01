@@ -89,6 +89,7 @@ impl SecretInput {
         }
         let mut output = egui::TextEdit::singleline(&mut *self.text)
             .id(id)
+            .font(egui::TextStyle::Monospace)
             .password(!reveal)
             .char_limit(self.limit)
             .desired_width(FIELD_WIDTH)

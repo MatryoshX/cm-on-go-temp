@@ -1,12 +1,29 @@
-// The Glacier palette (ROADMAP-V5, section 5) applied to egui's own widgets, and the embedded
-// font. The font is Noto Sans JP (OFL 1.1, see docs/FONTS.md), so Japanese text looks the same
-// as Latin text and nothing depends on the fonts of the computer.
+// The soft Glacier palette (ROADMAP-V6, CP41) applied to egui's own widgets, and the embedded
+// fonts (OFL 1.1, see docs/FONTS.md): Atkinson Hyperlegible Next, its Mono cut for secrets, IBM
+// Plex Sans JP for Japanese, and five kana signs from BIZ UDPGothic. Nothing depends on the
+// fonts of the computer.
 
 use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily, Stroke, Theme};
 use std::sync::Arc;
 
-const FONT_NAME: &str = "noto-sans-jp";
-const FONT: &[u8] = include_bytes!("assets/NotoSansJP-Regular.ttf");
+const SANS: (&str, &[u8]) = (
+    "atkinson",
+    include_bytes!("assets/AtkinsonHyperlegibleNext-Regular.ttf"),
+);
+const MONO: (&str, &[u8]) = (
+    "atkinson-mono",
+    include_bytes!("assets/AtkinsonHyperlegibleMono-Regular.ttf"),
+);
+const JAPANESE: (&str, &[u8]) = (
+    "japanese",
+    include_bytes!("assets/IBMPlexSansJP-Regular.ttf"),
+);
+const KANA_SIGNS: (&str, &[u8]) = ("kana-signs", include_bytes!("assets/BIZUDPGothic-Kana.ttf"));
+
+const ROW_SPACING: f32 = 6.0;
+const BUTTON_PADDING: egui::Vec2 = egui::vec2(12.0, 5.0);
+/// The smallest height of anything that can be clicked.
+const MIN_TARGET: f32 = 24.0;
 
 pub struct Palette {
     pub bg: Color32,
@@ -27,27 +44,27 @@ const fn rgb(hex: u32) -> Color32 {
 }
 
 const LIGHT: Palette = Palette {
-    bg: rgb(0xf4f6fb),
-    surface: rgb(0xffffff),
-    text: rgb(0x141a26),
-    muted: rgb(0x4a566b),
-    line: rgb(0xd8deea),
-    control: rgb(0x66748f),
-    accent: rgb(0x2f55d4),
+    bg: rgb(0xe6eaf1),
+    surface: rgb(0xf2f4f8),
+    text: rgb(0x1c2433),
+    muted: rgb(0x46526a),
+    line: rgb(0xc9d1e0),
+    control: rgb(0x5f6d87),
+    accent: rgb(0x2c4fc4),
     on_accent: rgb(0xffffff),
-    danger: rgb(0xb42318),
+    danger: rgb(0xa8201a),
 };
 
 const DARK: Palette = Palette {
-    bg: rgb(0x0b101a),
-    surface: rgb(0x121a29),
-    text: rgb(0xe6ebf5),
-    muted: rgb(0x9fabc2),
-    line: rgb(0x222d42),
-    control: rgb(0x7484a3),
-    accent: rgb(0x8aa8ff),
-    on_accent: rgb(0x08122b),
-    danger: rgb(0xff8f80),
+    bg: rgb(0x131924),
+    surface: rgb(0x1b2331),
+    text: rgb(0xdde3ee),
+    muted: rgb(0xa2adc2),
+    line: rgb(0x2c374b),
+    control: rgb(0x76859f),
+    accent: rgb(0x8fabf5),
+    on_accent: rgb(0x0c1530),
+    danger: rgb(0xff9a8c),
 };
 
 pub fn palette(dark: bool) -> &'static Palette {
@@ -69,8 +86,9 @@ pub fn install(ctx: &egui::Context) {
     }
     ctx.all_styles_mut(|style| {
         use egui::{FontId, TextStyle};
-        style.spacing.item_spacing = egui::vec2(8.0, 8.0);
-        style.spacing.button_padding = egui::vec2(14.0, 6.0);
+        style.spacing.item_spacing = egui::vec2(8.0, ROW_SPACING);
+        style.spacing.button_padding = BUTTON_PADDING;
+        style.spacing.interact_size.y = MIN_TARGET;
         for (text_style, size) in [
             (TextStyle::Heading, 22.0),
             (TextStyle::Body, 15.0),
@@ -86,11 +104,18 @@ pub fn install(ctx: &egui::Context) {
 
 fn fonts() -> FontDefinitions {
     let mut fonts = FontDefinitions::empty();
-    fonts
-        .font_data
-        .insert(FONT_NAME.to_owned(), Arc::new(FontData::from_static(FONT)));
-    for family in [FontFamily::Proportional, FontFamily::Monospace] {
-        fonts.families.insert(family, vec![FONT_NAME.to_owned()]);
+    for (name, bytes) in [SANS, MONO, JAPANESE, KANA_SIGNS] {
+        fonts
+            .font_data
+            .insert(name.to_owned(), Arc::new(FontData::from_static(bytes)));
+    }
+    // A character missing from the first font is taken from the next one.
+    for (family, first) in [
+        (FontFamily::Proportional, SANS),
+        (FontFamily::Monospace, MONO),
+    ] {
+        let chain = [first, JAPANESE, KANA_SIGNS].map(|(name, _)| name.to_owned());
+        fonts.families.insert(family, chain.to_vec());
     }
     fonts
 }

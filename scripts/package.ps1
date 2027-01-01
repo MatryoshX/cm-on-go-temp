@@ -104,7 +104,7 @@ function Add-Section {
 }
 
 [void]$text.Append("Third-party material built into cm.exe $version`n`n")
-[void]$text.Append("Fonts: Noto Sans JP, SIL Open Font License 1.1 (text below).`n")
+[void]$text.Append("Fonts: Atkinson Hyperlegible Next and Mono, IBM Plex Sans JP (as CM Sans JP), BIZ UDPGothic, SIL Open Font License 1.1 (text below).`n")
 [void]$text.Append("Passphrase words: EFF Large Wordlist, Electronic Frontier Foundation, CC BY 3.0 US`n")
 [void]$text.Append("  https://www.eff.org/dice  https://creativecommons.org/licenses/by/3.0/us/`n")
 [void]$text.Append("Kanji list: joyo kanji taken from KANJIDIC2, Electronic Dictionary Research and`n")
@@ -116,7 +116,7 @@ foreach ($package in $packages) {
     $name, $number, $license = $package.Split('|')
     [void]$text.Append("  $name $number ($license)`n")
 }
-Add-Section 'Noto Sans JP - OFL 1.1' (Read-Text (Join-Path $root 'src\gui\assets\OFL.txt'))
+Add-Section 'Fonts - OFL 1.1' (Read-Text (Join-Path $root 'src\gui\assets\OFL.txt'))
 
 # Some published libraries ship without a license file. They get the standard text of a license
 # they offer; a library that offers neither stops the packaging.

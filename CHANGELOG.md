@@ -8,7 +8,10 @@ Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP
 Catatan: CP31 sampai CP35.1 di-rebase pada 2026-12-29, sehingga GitHub menampilkan tanggal commit itu.
 Tanggal entri di bawah tetap tanggal asli commit masuk ke GitHub.
 
-## 4.3.1 - CP40 - menunggu verifikasi
+## 4.4.0 - CP41 - menunggu verifikasi
+- Font Atkinson Hyperlegible Next/Mono dan IBM Plex Sans JP (Noto Sans JP dihapus), palet Glacier lembut, spacing lebih rapat.
+
+## 4.3.1 - CP40 - 2027-01-01
 - Runtime C ditanam di `cm.exe`, jadi `VCRUNTIME140.dll` tidak diperlukan lagi; `package.ps1` menolak `cm.exe` yang masih mengimpornya.
 - Persyaratan sistem (Windows 11 x64, OpenGL 2.0) ditulis di README dan README paket.
 

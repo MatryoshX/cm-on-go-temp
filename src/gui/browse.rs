@@ -19,7 +19,7 @@ use std::collections::BTreeSet;
 const SIDEBAR_WIDTH: f32 = 220.0;
 const RAIL_WIDTH: f32 = 56.0;
 const LIST_WIDTH: f32 = 720.0;
-const ROW_HEIGHT: f32 = 40.0;
+const ROW_HEIGHT: f32 = 34.0;
 const ICON: f32 = 20.0;
 const BADGE: f32 = 28.0;
 
