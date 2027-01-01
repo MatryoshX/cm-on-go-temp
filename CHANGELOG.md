@@ -8,7 +8,11 @@ Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP
 Catatan: CP31 sampai CP35.1 di-rebase pada 2026-12-29, sehingga GitHub menampilkan tanggal commit itu.
 Tanggal entri di bawah tetap tanggal asli commit masuk ke GitHub.
 
-## 4.3.0 - CP39 - menunggu verifikasi
+## 4.3.1 - CP40 - menunggu verifikasi
+- Runtime C ditanam di `cm.exe`, jadi `VCRUNTIME140.dll` tidak diperlukan lagi; `package.ps1` menolak `cm.exe` yang masih mengimpornya.
+- Persyaratan sistem (Windows 11 x64, OpenGL 2.0) ditulis di README dan README paket.
+
+## 4.3.0 - CP39 - 2026-12-31
 - Vault bawaan ada di folder `vault` di sebelah `cm.exe` (atau di sebelah folder `bin`); layar awal, buat, dan buka menampilkan jalur lengkapnya.
 - Vault di lokasi lama ditawarkan jendela dan ditolak diam-diam oleh CLI, tanpa dipindahkan. `package.ps1` berhenti bila ada vault di `dist\release`.
 

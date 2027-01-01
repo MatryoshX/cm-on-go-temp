@@ -49,6 +49,17 @@ if (-not (Test-Path $Exe)) {
     Stop-Packaging "$Exe tidak ada. Jalankan dulu: cargo build --release --locked"
 }
 
+# CP40: the program must start on a clean Windows, so it may not need the C runtime as a DLL.
+if ($Exe -like '*.exe') {
+    $imports = @(Get-PeImports $Exe)
+    if ($imports.Count -eq 0) { Stop-Packaging "daftar impor $Exe kosong; pemeriksaan tidak bisa dipercaya." }
+    $runtime = @($imports | Where-Object { $_ -match '^(vcruntime|msvcp|ucrtbase|api-ms-win-crt-)' })
+    if ($runtime.Count -gt 0) {
+        Stop-Packaging "$Exe masih butuh $($runtime -join ', '). Periksa .cargo\config.toml dan variabel RUSTFLAGS."
+    }
+    Write-Host ('[OK]    tanpa DLL runtime C; impor: ' + (($imports | Sort-Object) -join ', ')) -ForegroundColor Green
+}
+
 # The CHANGELOG entry of this version, without its heading.
 $notes = New-Object System.Collections.Generic.List[string]
 $inside = $false

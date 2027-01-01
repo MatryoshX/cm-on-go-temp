@@ -4,6 +4,12 @@ cm - Credential Manager portabel
 Tool mirip password manager dan generator password/PIN. Tidak perlu instalasi,
 tidak ada koneksi internet, tidak ada cloud. Data disimpan di vault terenkripsi.
 
+KEBUTUHAN KOMPUTER
+  Windows 11, 64-bit (x64). Windows yang lebih lama dan ARM64 belum diuji.
+  OpenGL 2.0 atau lebih baru untuk jendela aplikasi; tanpa itu muncul kotak pesan, dan
+  perintah terminal tetap bisa dipakai.
+  Tidak ada komponen tambahan yang perlu dipasang.
+
 ISI FOLDER INI
   cm.exe        program (pada susunan lama dist\USB, ada di folder bin\; perintahnya sama,
                 tulis .\bin\cm.exe)

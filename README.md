@@ -6,9 +6,19 @@ Tool mirip password manager sekaligus generator password/PIN, ditulis dengan Rus
 Dirancang untuk berjalan dari USB flashdisk di Windows tanpa instalasi.
 Vault dienkripsi, tidak ada koneksi internet, tidak ada sinkronisasi cloud.
 
-**Status saat ini: CP38, versi 4.2.0** (workflow rilis). Fase berjalan: `docs/ROADMAP-V6.md`.
+**Status saat ini: CP40, versi 4.3.1** (runtime C ditanam, persyaratan sistem). Fase berjalan: `docs/ROADMAP-V6.md`.
 Password manager portabel: generator password/PIN (termasuk kana dan kanji), vault terenkripsi versi 4, kunci rahasia, terminal dan aplikasi berjendela tanpa instalasi, auto-lock, clipboard dibersihkan otomatis, QR code, layanan dan ikon, cadangan dan pemulihan terenkripsi, dan pemasangan ke flashdisk dari aplikasi.
 Riwayat per versi: `CHANGELOG.md`. Keputusan, alasan, dan angka hasil ukur: `docs/ROADMAP.md`, `docs/ROADMAP-V2.md`, dan `docs/ROADMAP-V3.md`.
+
+## Persyaratan sistem
+
+| Hal | Keterangan |
+|---|---|
+| Sistem operasi | Windows 11. Diuji di komputer pemilik (Home, 26H2, build 26300.10251); Windows 10 dan yang lebih lama **belum diuji** |
+| Arsitektur | x64. ARM64 belum diuji |
+| Grafis | OpenGL 2.0 atau lebih baru. Tanpa itu jendela tidak terbuka dan muncul kotak pesan; perintah terminal tetap bisa dipakai |
+| Komponen tambahan | Tidak ada. Runtime C ada di dalam `cm.exe`, jadi Visual C++ Redistributable tidak perlu dipasang |
+| Bentuk distribusi | Satu berkas `cm.exe` (portabel, di dalam zip rilis), tanpa installer |
 
 ## Konvensi bahasa
 
