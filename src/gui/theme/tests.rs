@@ -35,23 +35,33 @@ fn colours_keep_their_contrast() {
 }
 
 #[test]
-fn the_embedded_font_covers_kana_and_every_joyo_kanji() {
+fn the_embedded_fonts_cover_kana_and_every_joyo_kanji() {
     let ctx = egui::Context::default();
     install(&ctx);
     // Fonts are loaded at the start of a frame.
     ctx.run_ui(egui::RawInput::default(), |_| {})
         .textures_delta
         .clear();
-    let text = concat!(
+    let fixed = concat!(
         "AZaz09!@#",
-        "あんアンゐヱヵヶ、。",
+        "あんアンゐヱヵヶ、。\u{3099}\u{309A}\u{309F}\u{30A0}\u{30FF}",
         include_str!("../../generator/joyo_kanji.txt")
     );
-    let font = egui::FontId::proportional(15.0);
-    let missing: String = ctx.fonts_mut(|fonts| {
-        text.chars()
-            .filter(|c| !c.is_whitespace() && !fonts.has_glyph(&font, *c))
-            .collect()
-    });
-    assert_eq!(missing, "");
+    let text = [
+        fixed,
+        crate::generator::HIRAGANA,
+        crate::generator::KATAKANA,
+    ]
+    .concat();
+    for font in [
+        egui::FontId::proportional(15.0),
+        egui::FontId::monospace(15.0),
+    ] {
+        let missing: String = ctx.fonts_mut(|fonts| {
+            text.chars()
+                .filter(|c| !c.is_whitespace() && !fonts.has_glyph(&font, *c))
+                .collect()
+        });
+        assert_eq!(missing, "", "{font:?}");
+    }
 }

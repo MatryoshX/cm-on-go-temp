@@ -288,7 +288,7 @@ fn about(ui: &mut egui::Ui) -> Option<PageAction> {
     ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
     ui.label("Program: MIT License.");
     ui.label("Window toolkit: egui and eframe (MIT or Apache 2.0).");
-    ui.label("Font: Noto Sans JP (SIL Open Font License 1.1).");
+    ui.label("Fonts: Atkinson Hyperlegible Next and Mono, IBM Plex Sans JP (as CM Sans JP), BIZ UDPGothic (SIL OFL 1.1).");
     ui.label("Passphrase words: EFF Large Wordlist (CC BY 3.0 US).");
     ui.label("Service icons: Simple Icons (CC0); brands remain their owners' trademarks.");
     ui.collapsing("Font license", |ui| {

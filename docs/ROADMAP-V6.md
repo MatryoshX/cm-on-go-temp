@@ -27,8 +27,8 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 | CP | Versi | Isi | Ukuran | Status |
 |---|---|---|---|---|
 | CP39 | 4.3.0 | Lokasi vault dan jalurnya tampil | 200 | Selesai (2026-12-31) |
-| CP40 | 4.3.1 | Runtime C ditanam, pernyataan platform | 80 | Menunggu verifikasi |
-| CP41 | 4.4.0 | Font, palet, spacing | 250 | Belum |
+| CP40 | 4.3.1 | Runtime C ditanam, pernyataan platform | 80 | Selesai (2027-01-01) |
+| CP41 | 4.4.0 | Font, palet, spacing | 250 | Menunggu verifikasi |
 | CP42 | 4.5.0 | Tata letak rata kiri dan isian ruang kosong | 350 | Belum |
 | CP43 | 4.6.0 | Form, dialog, dan keamanan data di jendela | 450 | Belum |
 | CP44 | 4.7.0 | Menu Settings, Backup dan Restore terpisah | 300 | Belum |

@@ -270,7 +270,11 @@ impl Detail {
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     // Not selectable: copying goes through the button, which clears itself.
-                    ui.add(Label::new(text.as_str()).wrap().selectable(false));
+                    ui.add(
+                        Label::new(RichText::new(text.as_str()).monospace())
+                            .wrap()
+                            .selectable(false),
+                    );
                 });
             });
         });

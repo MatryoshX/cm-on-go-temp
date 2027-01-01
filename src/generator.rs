@@ -26,10 +26,10 @@ const SYMBOLS: &str = "!@#$%&*-_=+?.:;,";
 // Characters that are easy to mix up when reading: zero/O and one/l/I.
 const AMBIGUOUS: &str = "0O1lI";
 // The 46 basic kana plus the 25 with dakuten or handakuten (no small kana, no rare ones).
-const HIRAGANA: &str =
+pub(crate) const HIRAGANA: &str =
     "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん\
 がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ";
-const KATAKANA: &str =
+pub(crate) const KATAKANA: &str =
     "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン\
 ガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポ";
 // The 2136 jōyō kanji (the official list of 2010), all in the embedded font.
