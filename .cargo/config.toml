@@ -1,0 +1,5 @@
+# CP40: the C runtime is built into cm.exe, so it also starts on a Windows that never got the
+# Visual C++ Redistributable (VCRUNTIME140.dll). scripts/package.ps1 checks the result.
+# A RUSTFLAGS environment variable would replace this setting; the check catches that too.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

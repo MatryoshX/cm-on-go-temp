@@ -26,8 +26,8 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 
 | CP | Versi | Isi | Ukuran | Status |
 |---|---|---|---|---|
-| CP39 | 4.3.0 | Lokasi vault dan jalurnya tampil | 200 | Belum |
-| CP40 | 4.3.1 | Runtime C ditanam, pernyataan platform | 80 | Belum |
+| CP39 | 4.3.0 | Lokasi vault dan jalurnya tampil | 200 | Selesai (2026-12-31) |
+| CP40 | 4.3.1 | Runtime C ditanam, pernyataan platform | 80 | Menunggu verifikasi |
 | CP41 | 4.4.0 | Font, palet, spacing | 250 | Belum |
 | CP42 | 4.5.0 | Tata letak rata kiri dan isian ruang kosong | 350 | Belum |
 | CP43 | 4.6.0 | Form, dialog, dan keamanan data di jendela | 450 | Belum |
@@ -174,3 +174,14 @@ otomatis, dan platform selain Windows.
 ## 6. Catatan perubahan
 
 - 2026-12-31: disusun dari audit v4.2.0 dan keputusan pemilik, lalu disetujui.
+- 2026-12-31: verifikasi CP39: `check.ps1` semua [OK], A1-A7 sesuai, CI hijau.
+- 2027-01-01, CP40 (4.3.1): (1) `crt-static` dipasang di `.cargo/config.toml` untuk target MSVC.
+  (2) `package.ps1` membaca tabel impor `cm.exe` sendiri (tanpa `dumpbin`) dan menolak
+  `VCRUNTIME*`, `MSVCP*`, `UCRTBASE`, serta `api-ms-win-crt-*`. (3) Minimum yang dinyatakan adalah
+  Windows 11 x64, karena hanya itu yang bisa diuji. Tidak ada dependensi baru.
+- 2027-01-01, verifikasi CP40: A1-A3 sesuai. Komputer pemilik: Windows 11 Home Single Language 26H2
+  (build 26300.10251).
+  **Belum terpenuhi:** "aplikasi terbuka di Windows Sandbox yang bersih", karena edisi Home tidak
+  menyediakan Sandbox. Risiko: masalah di komputer bersih baru ketahuan saat dipakai di sana.
+  Pengganti: tabel impor `cm.exe` diperiksa `package.ps1` di setiap paket. Keputusan: pemilik.
+  Ditinjau lagi bila ada komputer atau mesin virtual Windows yang bersih.
