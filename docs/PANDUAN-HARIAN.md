@@ -110,8 +110,12 @@ Untuk memilih ikon sendiri, klik **Choose icon...** di form Add/Edit, cari naman
 **Format vault.** Vault sekarang berformat versi 4, dan program `cm` versi lama menolak membukanya (disengaja). Saat penyimpanan pertama, berkas lama disimpan sebagai `vault.cmv.v3` (atau `.v2`, `.v1`) di sebelah vault; salinan itu masih memakai master password lama dan memuat semua password lama, jadi hapus bila sudah yakin tidak membutuhkannya.
 
 **Generator password.** Di form Add/Edit, tekan ikon panah melingkar di samping kolom Password atau
-PIN: kolom terisi dan opsinya terbuka. Mengubah opsi langsung membuat nilai baru. Nilai baru tersimpan
-hanya setelah **Save**.
+PIN: kolom terisi. **Options** di bawahnya membuka pengaturan generator; mengubah pengaturan tidak
+mengubah isi kolom, jadi tekan ikon itu lagi untuk membuat nilai baru. Nilai baru tersimpan hanya
+setelah **Save**.
+
+**Menutup jendela.** Bila ada isian yang belum disimpan, aplikasi bertanya dulu. Selama restore, ganti
+password, atau install berjalan, jendela tidak bisa ditutup; coba lagi setelah selesai.
 
 **Jumlah kanji.** Bila Kanji dicentang bersama jenis lain, jumlahnya pasti: bawaannya Length dibagi
 jumlah jenis, bisa diubah di "Kanji characters" atau dengan `--kanji-count`.

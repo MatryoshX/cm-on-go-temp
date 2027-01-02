@@ -8,7 +8,11 @@ Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP
 Catatan: CP31 sampai CP35.1 di-rebase pada 2026-12-29, sehingga GitHub menampilkan tanggal commit itu.
 Tanggal entri di bawah tetap tanggal asli commit masuk ke GitHub.
 
-## 4.5.0 - CP42 - menunggu verifikasi
+## 4.6.0 - CP43 - menunggu verifikasi
+- Konfirmasi tampil di atas isi; menutup jendela dengan isian belum disimpan bertanya dulu, dan jendela tidak menutup selagi pekerjaan berjalan.
+- Opsi generator tidak lagi mengubah isian; Delete dan Replace vault berwarna bahaya; crash menampilkan pesan tanpa data rahasia.
+
+## 4.5.0 - CP42 - 2027-01-02
 - Halaman mulai dari kiri; daftar entri menampilkan nama, tanggal diperbarui (UTC), dan tombol Copy.
 - Change password dan Install punya kolom keterangan; Backup dan Restore berdampingan. Di jendela sempit kolom kedua turun ke bawah.
 

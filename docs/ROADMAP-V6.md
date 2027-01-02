@@ -29,8 +29,8 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 | CP39 | 4.3.0 | Lokasi vault dan jalurnya tampil | 200 | Selesai (2026-12-31) |
 | CP40 | 4.3.1 | Runtime C ditanam, pernyataan platform | 80 | Selesai (2027-01-01) |
 | CP41 | 4.4.0 | Font, palet, spacing | 250 | Selesai (2027-01-01) |
-| CP42 | 4.5.0 | Tata letak rata kiri dan isian ruang kosong | 350 | Menunggu verifikasi |
-| CP43 | 4.6.0 | Form, dialog, dan keamanan data di jendela | 450 | Belum |
+| CP42 | 4.5.0 | Tata letak rata kiri dan isian ruang kosong | 350 | Selesai (2027-01-02) |
+| CP43 | 4.6.0 | Form, dialog, dan keamanan data di jendela | 450 | Menunggu verifikasi |
 | CP44 | 4.7.0 | Menu Settings, Backup dan Restore terpisah | 300 | Belum |
 | CP45 | 4.8.0 | Aksesibilitas | 350 | Belum |
 | CP46 | 4.9.0 | Identitas `cm.exe` | 150 | Belum |
@@ -192,3 +192,12 @@ otomatis, dan platform selain Windows.
   di bawah 600; baris daftar di bawah 360 menaruh tanggal di bawah nama. (4) Tanggal diberi label
   UTC sampai CP45. (5) Pesan status daftar pindah ke bawah, karena di atas daftar ia mendorong
   baris yang baru diklik. Tidak ada dependensi baru. Format vault tidak berubah.
+- 2027-01-02, verifikasi CP42: lolos, sudah di-commit.
+- 2027-01-02, CP43 (4.6.0): (1) "Isian belum disimpan" = form Add/Edit, Change password, dan buat
+  vault; isian Restore dan Install tidak ditanyakan. (2) Jendela juga ditahan selagi vault dibuka
+  atau dibuat, bukan hanya restore, ganti password, dan install. (3) "Delete old copies" ikut memakai
+  tombol bahaya. (4) **Options** menjadi tombol sendiri di bawah kolom; ikon di samping kolom hanya
+  membuat nilai. Pintasan `g` tetap membuat nilai dan membuka opsi. (5) Pesan crash hanya menyebut
+  nama berkas sumber dan baris. Build release memakai `panic = "abort"`, jadi clipboard tidak bisa
+  dibersihkan saat crash; pesannya mengatakan itu. Tidak ada dependensi baru. Format vault tidak
+  berubah.

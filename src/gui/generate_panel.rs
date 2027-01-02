@@ -1,5 +1,6 @@
-// The generator inside the add and edit form (CP34). The button next to the secret field fills it
-// and opens the options; changing an option fills it again. A new form starts from the defaults.
+// The generator inside the add and edit form (CP34). The button next to the secret field fills it;
+// "Options" shows how, and changing an option leaves the field alone (CP43). A new form starts
+// from the defaults.
 
 use super::icons::Glyph;
 use super::screens::{icon_button, message_line};
@@ -42,16 +43,23 @@ impl GeneratePanel {
     pub fn open(&mut self, kind: Secret, field: &mut SecretInput) {
         self.open = true;
         self.scroll = true;
-        self.fill(kind, field);
+        self.generate(kind, field);
     }
 
-    pub fn close(&mut self) {
+    /// Shows or hides the options.
+    pub fn toggle(&mut self) {
+        self.open = !self.open;
+        self.scroll = self.open;
+    }
+
+    /// Closes and forgets the last result, which belongs to another field.
+    pub fn reset(&mut self) {
         self.open = false;
         self.result = None;
     }
 
     /// A refused combination leaves the field as it was and says why.
-    fn fill(&mut self, kind: Secret, field: &mut SecretInput) {
+    pub fn generate(&mut self, kind: Secret, field: &mut SecretInput) {
         let generated: Result<Generated, _> = match kind {
             Secret::Password => app::generate_password(&self.config),
             Secret::Pin => app::generate_pin(self.pin_length),
@@ -69,14 +77,13 @@ impl GeneratePanel {
         });
     }
 
-    pub fn show(
-        &mut self,
-        ui: &mut egui::Ui,
-        colors: &Palette,
-        kind: Secret,
-        field: &mut SecretInput,
-    ) {
+    /// The options, and under them what the last value was like. A refusal is also shown while
+    /// the options are closed.
+    pub fn show(&mut self, ui: &mut egui::Ui, colors: &Palette, kind: Secret) {
         if !self.open {
+            if let Some(Err(why)) = &self.result {
+                message_line(ui, colors, &Message::error(why.clone()));
+            }
             return;
         }
         let frame = egui::Frame::group(ui.style()).show(ui, |ui| {
@@ -86,7 +93,7 @@ impl GeneratePanel {
                 ui.strong("Generator");
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if icon_button(ui, colors, Glyph::Close, "Close the generator").clicked() {
-                        self.close();
+                        self.open = false;
                     }
                 });
             });
@@ -95,6 +102,10 @@ impl GeneratePanel {
             } else {
                 changed |= self.password_options(ui, colors);
             }
+            // The last result was made with other options.
+            if changed {
+                self.result = None;
+            }
             match &self.result {
                 Some(Ok(strength)) => {
                     ui.weak(strength);
@@ -102,13 +113,9 @@ impl GeneratePanel {
                 Some(Err(why)) => message_line(ui, colors, &Message::error(why.clone())),
                 None => {}
             }
-            changed
         });
         if std::mem::take(&mut self.scroll) {
             frame.response.scroll_to_me(None);
-        }
-        if frame.inner && self.open {
-            self.fill(kind, field);
         }
     }
 

@@ -31,6 +31,7 @@ fn colours_keep_their_contrast() {
             assert!(contrast(colors.control, background) >= 3.0);
         }
         assert!(contrast(colors.on_accent, colors.accent) >= 4.5);
+        assert!(contrast(colors.on_accent, colors.danger) >= 4.5);
     }
 }
 

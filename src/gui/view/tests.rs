@@ -749,3 +749,73 @@ fn a_row_copies_without_opening_and_the_copy_is_cleared() {
     click_at(&mut window, egui::pos2(500.0, 120.0));
     assert!(window.detail().is_some());
 }
+
+/// Asks the window to close; true when it refused.
+fn close_is_refused(window: &mut Window) -> bool {
+    let mut input = egui::RawInput::default();
+    input
+        .viewports
+        .entry(egui::ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(egui::ViewportEvent::Close);
+    let (app, ctx) = (&mut window.app, &window.ctx);
+    let mut output = ctx.run_ui(input, |ui| {
+        app.tick(ui.ctx(), Instant::now());
+        app.draw(ui, None);
+    });
+    output.textures_delta.clear();
+    output.viewport_output[&egui::ViewportId::ROOT]
+        .commands
+        .contains(&egui::ViewportCommand::CancelClose)
+}
+
+#[test]
+fn closing_asks_only_when_something_typed_would_be_lost() {
+    let mut window = Window::new("close-asks");
+    assert!(!close_is_refused(&mut window));
+
+    let mut form = crate::gui::screens::CreateForm::default();
+    form.password.set("typed");
+    window.app.screen = Screen::Create(form);
+    assert!(close_is_refused(&mut window));
+    assert!(window.app.closing == Closing::Asking);
+
+    window.app.closing = Closing::Confirmed;
+    assert!(!close_is_refused(&mut window));
+
+    // The automatic lock still works while the question is open.
+    window.app.closing = Closing::Asking;
+    window.app.tick(&window.ctx, Instant::now() + IDLE + IDLE);
+    assert!(!window.app.screen.holds_something());
+    assert!(window.app.closing == Closing::No);
+}
+
+/// The window's question is drawn over the form, and Esc answers only the question.
+#[test]
+fn escape_on_the_close_question_leaves_the_form_as_it_was() {
+    let mut window = Window::new("close-esc");
+    window.app.screen = Screen::Unlocked(Browser::default());
+    if let Screen::Unlocked(browser) = &mut window.app.screen {
+        let mut form = crate::gui::form::EntryForm::add();
+        form.fields.name = "typed".to_owned();
+        browser.form = Some(Box::new(form));
+    }
+    window.frame();
+    assert!(close_is_refused(&mut window));
+    window.frame();
+    window.input(vec![egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }]);
+    assert!(window.app.closing == Closing::No);
+    assert!(
+        matches!(&window.app.screen, Screen::Unlocked(b) if b.form.as_ref().is_some_and(|f| f.changed()))
+    );
+    // Nothing else was asked: a second frame finds the form, not "Discard what you typed?".
+    window.frame();
+    assert!(close_is_refused(&mut window));
+}
