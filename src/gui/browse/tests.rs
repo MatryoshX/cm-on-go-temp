@@ -5,6 +5,8 @@ fn row(name: &str, service: &str) -> Row {
         name: name.to_owned(),
         service: service.to_owned(),
         icon: None,
+        updated: String::new(),
+        secret: None,
     }
 }
 

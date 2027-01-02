@@ -28,8 +28,8 @@ Ukuran = perkiraan baris efektif (di luar tes, dokumen, dan skrip verifikasi).
 |---|---|---|---|---|
 | CP39 | 4.3.0 | Lokasi vault dan jalurnya tampil | 200 | Selesai (2026-12-31) |
 | CP40 | 4.3.1 | Runtime C ditanam, pernyataan platform | 80 | Selesai (2027-01-01) |
-| CP41 | 4.4.0 | Font, palet, spacing | 250 | Menunggu verifikasi |
-| CP42 | 4.5.0 | Tata letak rata kiri dan isian ruang kosong | 350 | Belum |
+| CP41 | 4.4.0 | Font, palet, spacing | 250 | Selesai (2027-01-01) |
+| CP42 | 4.5.0 | Tata letak rata kiri dan isian ruang kosong | 350 | Menunggu verifikasi |
 | CP43 | 4.6.0 | Form, dialog, dan keamanan data di jendela | 450 | Belum |
 | CP44 | 4.7.0 | Menu Settings, Backup dan Restore terpisah | 300 | Belum |
 | CP45 | 4.8.0 | Aksesibilitas | 350 | Belum |
@@ -185,3 +185,10 @@ otomatis, dan platform selain Windows.
   menyediakan Sandbox. Risiko: masalah di komputer bersih baru ketahuan saat dipakai di sana.
   Pengganti: tabel impor `cm.exe` diperiksa `package.ps1` di setiap paket. Keputusan: pemilik.
   Ditinjau lagi bila ada komputer atau mesin virtual Windows yang bersih.
+- 2027-01-01, verifikasi CP41: lolos, sudah di-commit.
+- 2027-01-02, CP42 (4.5.0): (1) "Semua halaman" diterapkan pada empat halaman sidebar; layar saat
+  vault terkunci tidak diubah. (2) Copy di baris menyalin rahasia pertama yang ada (password, lalu
+  PIN, lalu secret key), sama dengan pintasan `c`. (3) Kolom kedua turun ke bawah bila lebar halaman
+  di bawah 600; baris daftar di bawah 360 menaruh tanggal di bawah nama. (4) Tanggal diberi label
+  UTC sampai CP45. (5) Pesan status daftar pindah ke bawah, karena di atas daftar ia mendorong
+  baris yang baru diklik. Tidak ada dependensi baru. Format vault tidak berubah.

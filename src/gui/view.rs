@@ -9,7 +9,7 @@ use super::pages::{self, Dialog, Nav, Page, PageAction, Shortcut};
 use super::screens::{self, Action, Screen};
 use super::theme;
 use super::worker::{Done, Worker};
-use crate::app::{AppError, Session};
+use crate::app::{AppError, Secret, Session};
 use crate::clock;
 use crate::instance_lock::InstanceLock;
 use crate::location::Location;
@@ -249,6 +249,7 @@ impl App {
             Action::Submit => self.submit(ctx),
             Action::Search => self.refresh(),
             Action::Open(name) => self.open_entry(&name),
+            Action::CopyRow(name, which) => self.copy_row(&name, which),
             Action::Detail(action) => self.entry_action(action),
             Action::New => self.add_entry(),
             Action::Form(action) => self.form_action(action),
@@ -494,6 +495,17 @@ impl App {
         }
     }
 
+    /// Copies from the list, with the same clearing as from the entry's window.
+    fn copy_row(&mut self, name: &str, which: Secret) {
+        let Some(session) = self.worker.session() else {
+            return;
+        };
+        self.message = Some(match session.copy_secret(name, which) {
+            Ok(()) => copied(session),
+            Err(e) => Message::error(e.message),
+        });
+    }
+
     fn add_entry(&mut self) {
         if let Screen::Unlocked(browser) = &mut self.screen {
             browser.form = Some(Box::new(EntryForm::add()));
@@ -583,12 +595,9 @@ impl App {
                 detail.show_secret(Shown::Value(which, value), now);
                 None
             }),
-            DetailAction::Copy(which) => session.copy_secret(&detail.name, which).map(|()| {
-                Some(info(format!(
-                    "Copied; cleared automatically in {} seconds if you have not replaced it.",
-                    session.clear_after().as_secs()
-                )))
-            }),
+            DetailAction::Copy(which) => session
+                .copy_secret(&detail.name, which)
+                .map(|()| Some(copied(session))),
             DetailAction::Qr => session.password_qr(&detail.name).map(|(width, cells)| {
                 detail.show_secret(Shown::Qr(width, Zeroizing::new(cells)), now);
                 None
@@ -808,6 +817,14 @@ fn write_backup(mut path: PathBuf, bytes: &[u8]) -> Result<(), AppError> {
         let _ = std::fs::remove_file(&partial);
     }
     written.map_err(failed)
+}
+
+/// What the message line says after a secret was copied.
+fn copied(session: &Session) -> Message {
+    info(format!(
+        "Copied; cleared automatically in {} seconds if you have not replaced it.",
+        session.clear_after().as_secs()
+    ))
 }
 
 fn info(text: impl Into<String>) -> Message {

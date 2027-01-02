@@ -9,6 +9,7 @@ use super::pages::{Page, PageAction};
 use super::secret::SecretInput;
 use super::theme::Palette;
 use super::view::Message;
+use crate::app::Secret;
 use crate::install::{self, Installed};
 use crate::settings::Theme;
 use eframe::egui::{self, Button, Response, RichText, Role, Sense, WidgetInfo};
@@ -116,6 +117,8 @@ pub enum Action {
     Search,
     /// A row of the list was chosen: the name of the entry.
     Open(String),
+    /// The copy button of a row in the list.
+    CopyRow(String, Secret),
     /// Something was done in the window of one entry.
     Detail(DetailAction),
     /// "+ Add" was chosen.

@@ -1,32 +1,43 @@
 // The open vault (CP31): a sidebar, the list of entries, and the window over it. Rows are a copy of the names, so
 // drawing needs no access to the session; the list holds no secrets.
 
-use super::detail::Detail;
+use super::detail::{self, Detail};
 use super::form::EntryForm;
 use super::icons::{self, Glyph};
 use super::pages::{self, Dialog, Nav, Page, PageAction};
-use super::screens::{message_line, theme_glyph, Action};
+use super::screens::{icon_button, message_line, theme_glyph, Action};
 use super::theme::Palette;
 use super::view::Message;
+use crate::app::Secret;
+use crate::clock;
 use crate::settings::Theme;
 use crate::vault::Entry;
 use eframe::egui::{
     self, pos2, vec2, Align, Align2, Color32, CornerRadius, FontId, Frame, Layout, Rect, Response,
-    Role, Sense, Stroke, StrokeKind, WidgetInfo,
+    Role, Sense, Stroke, StrokeKind, UiBuilder, WidgetInfo,
 };
 use std::collections::BTreeSet;
 
 const SIDEBAR_WIDTH: f32 = 220.0;
 const RAIL_WIDTH: f32 = 56.0;
-const LIST_WIDTH: f32 = 720.0;
+const LIST_WIDTH: f32 = 960.0;
 const ROW_HEIGHT: f32 = 34.0;
 const ICON: f32 = 20.0;
 const BADGE: f32 = 28.0;
+const COPY: f32 = 32.0;
+const DATE_WIDTH: f32 = 104.0;
+/// A narrower row puts the date under the name instead of beside it.
+const NARROW_ROW: f32 = 360.0;
+const NARROW_ROW_HEIGHT: f32 = 48.0;
 
 pub struct Row {
     pub name: String,
     service: String,
     icon: Option<&'static str>,
+    /// The date of the last change (UTC).
+    updated: String,
+    /// What the row's copy button copies.
+    secret: Option<Secret>,
 }
 
 impl From<&Entry> for Row {
@@ -35,6 +46,11 @@ impl From<&Entry> for Row {
             name: entry.name.clone(),
             service: entry.service.clone(),
             icon: icons::resolve(&entry.icon, &entry.service, &entry.url),
+            updated: clock::format_utc(entry.updated_at)
+                .chars()
+                .take(10)
+                .collect(),
+            secret: detail::secrets_of(entry).next(),
         }
     }
 }
@@ -99,13 +115,23 @@ pub fn show(
             action = chosen.map(Action::Page).or(action.take());
             return;
         }
-        let margin = ((ui.available_width() - LIST_WIDTH) / 2.0).max(0.0);
+        // Under the list, not over it: a message must not move the rows that were just clicked.
+        if let Some(message) = below {
+            egui::Panel::bottom("list-message")
+                .frame(Frame::new().inner_margin(egui::Margin {
+                    left: pages::INDENT as i8,
+                    top: 6,
+                    ..Default::default()
+                }))
+                .show_separator_line(false)
+                .show(ui, |ui| message_line(ui, colors, message));
+        }
         ui.horizontal_top(|ui| {
-            ui.add_space(margin);
+            ui.add_space(pages::INDENT);
             ui.vertical(|ui| {
                 ui.set_width(LIST_WIDTH.min(ui.available_width()));
                 ui.add_space(12.0);
-                action = list(ui, colors, browser, below).or(action.take());
+                action = list(ui, colors, browser).or(action.take());
             });
         });
     });
@@ -129,11 +155,18 @@ pub fn show(
 
 /// A full-width clickable line that can be reached with the keyboard. Returns its response and
 /// whether the pointer or the focus is on it.
-fn strip(ui: &mut egui::Ui, colors: &Palette, label: &str, current: bool) -> (Response, bool) {
-    let size = vec2(ui.available_width(), ROW_HEIGHT);
+fn strip(
+    ui: &mut egui::Ui,
+    colors: &Palette,
+    label: &str,
+    current: bool,
+    height: f32,
+) -> (Response, bool) {
+    let size = vec2(ui.available_width(), height);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
-    let active = response.hovered() || response.has_focus();
+    // Not `hovered`: the row stays lit while the pointer is on its copy button.
+    let active = response.contains_pointer() || response.has_focus();
     if active || current {
         let strength = if current { 0.16 } else { 0.08 };
         ui.painter()
@@ -174,7 +207,7 @@ pub fn nav(
     current: bool,
     rail: bool,
 ) -> Response {
-    let (response, _) = strip(ui, colors, label, current);
+    let (response, _) = strip(ui, colors, label, current, ROW_HEIGHT);
     let line = response.rect;
     let icon = square(line, line.left() + 10.0, ICON);
     icons::glyph(ui, icon, glyph, colors.text);
@@ -272,12 +305,7 @@ fn sidebar(
     action
 }
 
-fn list(
-    ui: &mut egui::Ui,
-    colors: &Palette,
-    browser: &mut Browser,
-    message: Option<&Message>,
-) -> Option<Action> {
+fn list(ui: &mut egui::Ui, colors: &Palette, browser: &mut Browser) -> Option<Action> {
     let mut action = None;
     ui.horizontal(|ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -297,9 +325,6 @@ fn list(
             }
         });
     });
-    if let Some(message) = message {
-        message_line(ui, colors, message);
-    }
     Frame::new()
         .fill(colors.surface)
         .stroke(Stroke::new(1.0, colors.line))
@@ -307,12 +332,7 @@ fn list(
         .inner_margin(8)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.weak("Name");
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.weak(count_label(browser.rows.len()));
-                });
-            });
+            header(ui, colors, browser.rows.len());
             ui.separator();
             action = rows(ui, colors, browser).or(action.take());
         });
@@ -347,9 +367,7 @@ fn rows(ui: &mut egui::Ui, colors: &Palette, browser: &mut Browser) -> Option<Ac
                 continue;
             }
             for row in group {
-                if entry_row(ui, colors, row, grouped) {
-                    action = Some(Action::Open(row.name.clone()));
-                }
+                action = entry_row(ui, colors, row, grouped).or(action.take());
             }
         }
     });
@@ -379,7 +397,7 @@ pub fn letter(ui: &egui::Ui, rect: Rect, label: &str, color: Color32) {
 fn group_row(ui: &mut egui::Ui, colors: &Palette, group: &[Row], open: bool) -> bool {
     let first = &group[0];
     let label = format!("{} ({})", first.service, group.len());
-    let (response, _) = strip(ui, colors, &label, false);
+    let (response, _) = strip(ui, colors, &label, false, ROW_HEIGHT);
     let line = response.rect;
     let mark = square(line, line.left() + 4.0, 14.0);
     let glyph = if open { Glyph::Down } else { Glyph::Right };
@@ -391,22 +409,81 @@ fn group_row(ui: &mut egui::Ui, colors: &Palette, group: &[Row], open: bool) -> 
     response.clicked()
 }
 
-/// One entry; true when clicked. In a group the header already shows the icon.
-fn entry_row(ui: &mut egui::Ui, colors: &Palette, row: &Row, grouped: bool) -> bool {
-    let (response, active) = strip(ui, colors, &row.name, false);
+/// The left edge of the date column in a row or header that spans `line`.
+fn date_left(line: Rect) -> f32 {
+    line.right() - COPY - 12.0 - DATE_WIDTH
+}
+
+/// The column titles and the number of entries.
+fn header(ui: &mut egui::Ui, colors: &Palette, count: usize) {
+    let size = vec2(ui.available_width(), 20.0);
+    let (line, _) = ui.allocate_exact_size(size, Sense::hover());
+    let title = format!("Name ({})", count_label(count));
+    let right = if line.width() < NARROW_ROW {
+        line.right()
+    } else {
+        let left = date_left(line);
+        text(
+            ui,
+            left,
+            line.right(),
+            line.center().y,
+            "Updated (UTC)",
+            colors.muted,
+        );
+        left - 8.0
+    };
+    text(
+        ui,
+        line.left(),
+        right,
+        line.center().y,
+        &title,
+        colors.muted,
+    );
+}
+
+/// One entry: a click opens it, and its button copies without opening. In a group the header
+/// already shows the icon.
+fn entry_row(ui: &mut egui::Ui, colors: &Palette, row: &Row, grouped: bool) -> Option<Action> {
+    let narrow = ui.available_width() < NARROW_ROW;
+    let height = if narrow {
+        NARROW_ROW_HEIGHT
+    } else {
+        ROW_HEIGHT
+    };
+    let (response, _) = strip(ui, colors, &row.name, false, height);
     let line = response.rect;
     let area = square(line, line.left() + 24.0, BADGE);
     if !grouped {
         badge(ui, colors, area, row.icon, &row.name);
     }
-    let chevron = square(line, line.right() - 24.0, 16.0);
-    if active {
-        icons::glyph(ui, chevron, Glyph::Right, colors.muted);
-    }
+    let button = square(line, line.right() - COPY, COPY);
     let left = area.right() + 10.0;
-    let right = chevron.left() - 8.0;
-    text(ui, left, right, line.center().y, &row.name, colors.text);
-    response.clicked()
+    if narrow {
+        let right = button.left() - 4.0;
+        let middle = line.center().y;
+        text(ui, left, right, middle - 9.0, &row.name, colors.text);
+        text(ui, left, right, middle + 10.0, &row.updated, colors.muted);
+    } else {
+        let date = date_left(line);
+        let middle = line.center().y;
+        text(ui, left, date - 8.0, middle, &row.name, colors.text);
+        text(ui, date, button.left(), middle, &row.updated, colors.muted);
+    }
+    let mut action = response.clicked().then(|| Action::Open(row.name.clone()));
+    if let Some(which) = row.secret {
+        // A child of its own, placed over the row: it takes its clicks and moves nothing.
+        let builder = UiBuilder::new()
+            .id_salt(("copy", &row.name))
+            .max_rect(button);
+        let label = format!("Copy {} of {}", detail::noun(which), row.name);
+        let mut child = ui.new_child(builder);
+        if icon_button(&mut child, colors, Glyph::Copy, &label).clicked() {
+            action = Some(Action::CopyRow(row.name.clone(), which));
+        }
+    }
+    action
 }
 
 #[cfg(test)]

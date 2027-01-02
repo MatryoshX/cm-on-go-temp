@@ -724,3 +724,28 @@ fn an_old_vault_is_used_only_when_chosen() {
         assert!(old.exists() && !new.exists());
     }
 }
+
+fn click_at(window: &mut Window, pos: egui::Pos2) {
+    window.input(vec![egui::Event::PointerMoved(pos)]);
+    window.input(vec![click(pos, true)]);
+    window.input(vec![click(pos, false)]);
+}
+
+#[test]
+fn a_row_copies_without_opening_and_the_copy_is_cleared() {
+    let mut window = Window::with_open_entry("row-copy");
+    window.entry_action(DetailAction::Close);
+    window.frame();
+    // The copy button at the right end of the first row.
+    click_at(&mut window, egui::pos2(847.0, 120.0));
+    assert_eq!(window.copied().as_deref(), Some("s3cret-value"));
+    assert!(window.detail().is_none());
+    window
+        .app
+        .tick(&window.ctx, Instant::now() + Duration::from_secs(21));
+    assert_eq!(window.copied(), None);
+
+    // The rest of the row still opens the entry.
+    click_at(&mut window, egui::pos2(500.0, 120.0));
+    assert!(window.detail().is_some());
+}

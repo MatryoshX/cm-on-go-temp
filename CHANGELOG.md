@@ -8,7 +8,11 @@ Rincian keputusan, alasan, dan angka hasil ukur ada di `docs/ROADMAP.md` (CP0-CP
 Catatan: CP31 sampai CP35.1 di-rebase pada 2026-12-29, sehingga GitHub menampilkan tanggal commit itu.
 Tanggal entri di bawah tetap tanggal asli commit masuk ke GitHub.
 
-## 4.4.0 - CP41 - menunggu verifikasi
+## 4.5.0 - CP42 - menunggu verifikasi
+- Halaman mulai dari kiri; daftar entri menampilkan nama, tanggal diperbarui (UTC), dan tombol Copy.
+- Change password dan Install punya kolom keterangan; Backup dan Restore berdampingan. Di jendela sempit kolom kedua turun ke bawah.
+
+## 4.4.0 - CP41 - 2027-01-01
 - Font Atkinson Hyperlegible Next/Mono dan IBM Plex Sans JP (Noto Sans JP dihapus), palet Glacier lembut, spacing lebih rapat.
 
 ## 4.3.1 - CP40 - 2027-01-01
