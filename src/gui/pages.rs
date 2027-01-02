@@ -6,11 +6,19 @@ use super::screens::{message_line, primary, InstallForm};
 use super::secret::SecretInput;
 use super::theme::Palette;
 use super::view::Message;
-use eframe::egui::{self, Key, RichText};
+use eframe::egui::{self, CornerRadius, Frame, Key, RichText, Stroke};
 use std::path::PathBuf;
 use zeroize::Zeroizing;
 
-const PAGE_WIDTH: f32 = 460.0;
+/// The space between the sidebar's panel and what a page shows.
+pub const INDENT: f32 = 12.0;
+const MAIN_WIDTH: f32 = 460.0;
+const SIDE_WIDTH: f32 = 320.0;
+const MIN_SIDE_WIDTH: f32 = 240.0;
+const BACKUP_WIDTH: f32 = 420.0;
+const GAP: f32 = 24.0;
+/// Below this, the second column goes under the first.
+const MIN_TWO_COLUMNS: f32 = 600.0;
 const DIALOG_WIDTH: f32 = 420.0;
 const FONT_LICENSE: &str = include_str!("assets/OFL.txt");
 
@@ -104,26 +112,164 @@ pub fn show(
     message: Option<&Message>,
 ) -> Option<PageAction> {
     let mut action = None;
-    egui::ScrollArea::vertical().show(ui, |ui| {
-        let margin = ((ui.available_width() - PAGE_WIDTH) / 2.0).max(0.0);
-        ui.horizontal(|ui| {
-            ui.add_space(margin);
-            ui.vertical(|ui| {
-                ui.set_width(PAGE_WIDTH.min(ui.available_width()));
-                ui.add_space(12.0);
-                action = match page {
-                    Page::Entries => None,
-                    Page::Password(form) => password(ui, colors, form),
-                    Page::Backup(form) => backup(ui, colors, form),
-                    Page::Install(form) => install(ui, colors, form),
-                };
-                if let Some(message) = message {
-                    message_line(ui, colors, message);
-                }
+    egui::ScrollArea::vertical()
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.add_space(INDENT);
+                ui.vertical(|ui| {
+                    ui.add_space(12.0);
+                    action = match page {
+                        Page::Entries => None,
+                        Page::Password(form) => password_page(ui, colors, form),
+                        Page::Backup(form) => backup_page(ui, colors, form),
+                        Page::Install(form) => install_page(ui, colors, form),
+                    };
+                    if let Some(message) = message {
+                        message_line(ui, colors, message);
+                    }
+                });
             });
         });
-    });
     action
+}
+
+/// The widths of a page's two columns in `available` width, or `None` when they are stacked.
+/// With `equal`, both are forms; otherwise the second is a narrower note.
+fn split(available: f32, equal: bool) -> Option<(f32, f32)> {
+    if available < MIN_TWO_COLUMNS {
+        return None;
+    }
+    let room = available - GAP;
+    Some(if equal {
+        let half = (room / 2.0).min(BACKUP_WIDTH);
+        (half, half)
+    } else {
+        let side = (room * 0.4).clamp(MIN_SIDE_WIDTH, SIDE_WIDTH);
+        ((room - side).min(MAIN_WIDTH), side)
+    })
+}
+
+/// Two columns from the left, or one under the other in a narrow window.
+fn columns(
+    ui: &mut egui::Ui,
+    equal: bool,
+    first: impl FnOnce(&mut egui::Ui) -> Option<PageAction>,
+    second: impl FnOnce(&mut egui::Ui) -> Option<PageAction>,
+) -> Option<PageAction> {
+    // What is left of the indent on the right too.
+    let available = ui.available_width() - INDENT;
+    let Some((left, right)) = split(available, equal) else {
+        ui.set_width(MAIN_WIDTH.min(available));
+        let chosen = first(ui);
+        ui.add_space(GAP);
+        return second(ui).or(chosen);
+    };
+    ui.horizontal_top(|ui| {
+        let usual = ui.spacing().item_spacing.x;
+        ui.spacing_mut().item_spacing.x = GAP;
+        let chosen = column(ui, left, usual, first);
+        column(ui, right, usual, second).or(chosen)
+    })
+    .inner
+}
+
+fn column(
+    ui: &mut egui::Ui,
+    width: f32,
+    spacing: f32,
+    add: impl FnOnce(&mut egui::Ui) -> Option<PageAction>,
+) -> Option<PageAction> {
+    ui.vertical(|ui| {
+        ui.set_width(width);
+        ui.spacing_mut().item_spacing.x = spacing;
+        add(ui)
+    })
+    .inner
+}
+
+/// A framed side column: a title and one line per point.
+fn note(ui: &mut egui::Ui, colors: &Palette, title: &str, points: &[&str]) {
+    Frame::new()
+        .fill(colors.surface)
+        .stroke(Stroke::new(1.0, colors.line))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(12)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.strong(title);
+            for point in points {
+                ui.label(format!("\u{2022} {point}"));
+            }
+        });
+}
+
+fn password_page(
+    ui: &mut egui::Ui,
+    colors: &Palette,
+    form: &mut PasswordForm,
+) -> Option<PageAction> {
+    columns(
+        ui,
+        false,
+        |ui| password(ui, colors, form),
+        |ui| {
+            note(
+                ui,
+                colors,
+                "A new master password is refused if it",
+                &[
+                    "is shorter than 12 characters",
+                    "uses fewer than 6 different characters",
+                    "is only numbers, or one short piece repeated",
+                    "is mostly a common word or a keyboard or alphabet sequence",
+                    "is one word followed by numbers or symbols, under 20 characters",
+                ],
+            );
+            note(
+                ui,
+                colors,
+                "Older copies",
+                &[
+                    "The vault and its .bak file move to the new password.",
+                    "Other old copies beside the vault are listed, and you can delete them.",
+                    "Backups and copies kept elsewhere still open with the old password.",
+                ],
+            );
+            None
+        },
+    )
+}
+
+fn backup_page(ui: &mut egui::Ui, colors: &Palette, form: &mut BackupForm) -> Option<PageAction> {
+    columns(ui, true, |ui| backup(ui, colors), |ui| restore(ui, form))
+}
+
+fn install_page(ui: &mut egui::Ui, colors: &Palette, form: &mut InstallForm) -> Option<PageAction> {
+    columns(
+        ui,
+        false,
+        |ui| install(ui, colors, form),
+        |ui| {
+            note(
+                ui,
+                colors,
+                "Copied",
+                &[
+                    "cm.exe (this program)",
+                    "README.txt",
+                    "Files with these names are replaced.",
+                ],
+            );
+            note(
+                ui,
+                colors,
+                "Not copied",
+                &["Your vault", "Your backups", "Your settings"],
+            );
+            None
+        },
+    )
 }
 
 fn password(ui: &mut egui::Ui, colors: &Palette, form: &mut PasswordForm) -> Option<PageAction> {
@@ -152,9 +298,9 @@ fn password(ui: &mut egui::Ui, colors: &Palette, form: &mut PasswordForm) -> Opt
     action
 }
 
-fn backup(ui: &mut egui::Ui, colors: &Palette, form: &mut BackupForm) -> Option<PageAction> {
+fn backup(ui: &mut egui::Ui, colors: &Palette) -> Option<PageAction> {
     let mut action = None;
-    ui.heading("Backup and restore");
+    ui.heading("Backup");
     ui.label(
         "A backup is an encrypted copy of all your passwords, so keep it apart from the vault. \
          It opens with the master password you have now, even if you change it later.",
@@ -162,8 +308,12 @@ fn backup(ui: &mut egui::Ui, colors: &Palette, form: &mut BackupForm) -> Option<
     if primary(ui, colors, "Save backup...") {
         action = Some(PageAction::SaveBackup);
     }
-    ui.separator();
-    ui.strong("Restore a backup");
+    action
+}
+
+fn restore(ui: &mut egui::Ui, form: &mut BackupForm) -> Option<PageAction> {
+    let mut action = None;
+    ui.heading("Restore");
     ui.label("This replaces the whole vault. The old one is kept beside it.");
     if ui.button("Choose backup file...").clicked() {
         action = Some(PageAction::ChooseBackup);
@@ -343,3 +493,6 @@ pub fn shortcut(ctx: &egui::Context) -> Option<Shortcut> {
         found
     })
 }
+
+#[cfg(test)]
+mod tests;

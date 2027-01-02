@@ -42,6 +42,28 @@ pub enum DetailAction {
     Delete,
 }
 
+/// The kinds of secret an entry has, in the order the window lists them. The first one is
+/// what the list's copy button and the `c` shortcut copy.
+pub fn secrets_of(entry: &Entry) -> impl Iterator<Item = Secret> + '_ {
+    [
+        (Secret::Password, &entry.password),
+        (Secret::Pin, &entry.pin),
+        (Secret::Key, &entry.secret_key),
+    ]
+    .into_iter()
+    .filter(|(_, value)| !value.is_empty())
+    .map(|(kind, _)| kind)
+}
+
+/// A secret's name inside a sentence.
+pub fn noun(which: Secret) -> &'static str {
+    match which {
+        Secret::Password => "password",
+        Secret::Pin => "PIN",
+        Secret::Key => "secret key",
+    }
+}
+
 pub struct Detail {
     pub name: String,
     icon: Option<&'static str>,
@@ -66,11 +88,6 @@ impl Drop for Detail {
 
 impl Detail {
     pub fn new(entry: &Entry, icon: Option<&'static str>) -> Self {
-        let secrets = [
-            (Secret::Password, &entry.password),
-            (Secret::Pin, &entry.pin),
-            (Secret::Key, &entry.secret_key),
-        ];
         Self {
             name: entry.name.clone(),
             icon,
@@ -85,11 +102,7 @@ impl Detail {
                 ("Created", clock::format_utc(entry.created_at)),
                 ("Updated", clock::format_utc(entry.updated_at)),
             ],
-            secrets: secrets
-                .into_iter()
-                .filter(|(_, value)| !value.is_empty())
-                .map(|(kind, _)| kind)
-                .collect(),
+            secrets: secrets_of(entry).collect(),
             shown: None,
             confirming: false,
             focus: true,
@@ -234,11 +247,12 @@ impl Detail {
         colors: &Palette,
         which: Secret,
     ) -> Option<DetailAction> {
-        let (title, noun) = match which {
-            Secret::Password => ("Password", "password"),
-            Secret::Pin => ("PIN", "PIN"),
-            Secret::Key => ("Secret key", "secret key"),
+        let title = match which {
+            Secret::Password => "Password",
+            Secret::Pin => "PIN",
+            Secret::Key => "Secret key",
         };
+        let noun = noun(which);
         let value = match &self.shown {
             Some((Shown::Value(kind, value), _)) if *kind == which => Some(value),
             _ => None,
