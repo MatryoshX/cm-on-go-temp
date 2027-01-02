@@ -2,7 +2,7 @@
 // install to a drive; the Help, About, and question windows; and the single-key shortcuts. Like
 // the rest of the window it only draws: what was asked for is returned and done in `view`.
 
-use super::screens::{message_line, primary, InstallForm};
+use super::screens::{danger, just_opened, message_line, modal, primary, InstallForm};
 use super::secret::SecretInput;
 use super::theme::Palette;
 use super::view::Message;
@@ -28,6 +28,14 @@ pub struct PasswordForm {
     pub new: SecretInput,
     pub repeat: SecretInput,
     pub suggestion: Option<Zeroizing<String>>,
+}
+
+impl PasswordForm {
+    pub fn has_input(&self) -> bool {
+        [&self.current, &self.new, &self.repeat]
+            .iter()
+            .any(|field| !field.is_empty())
+    }
 }
 
 #[derive(Default)]
@@ -355,10 +363,14 @@ fn install(ui: &mut egui::Ui, colors: &Palette, form: &mut InstallForm) -> Optio
 /// Draws the open window. Esc and a click outside mean "no".
 pub fn dialog(ctx: &egui::Context, colors: &Palette, dialog: &Dialog) -> Option<PageAction> {
     let screen = ctx.content_rect().size();
-    let modal = egui::Modal::new(egui::Id::unique("page-dialog")).show(ctx, |ui| {
-        ui.set_width(DIALOG_WIDTH.min(screen.x - 48.0));
-        egui::ScrollArea::vertical()
-            .max_height(screen.y - 80.0)
+    let fresh = just_opened(ctx, "page-dialog");
+    let window = modal(ctx, "page-dialog").show(ctx, |ui| {
+        ui.set_width(DIALOG_WIDTH.min(screen.x - 80.0));
+        let mut scroll = egui::ScrollArea::vertical().max_height(screen.y - 108.0);
+        if fresh {
+            scroll = scroll.vertical_scroll_offset(0.0);
+        }
+        scroll
             .show(ui, |ui| match dialog {
                 Dialog::Help => help(ui),
                 Dialog::About => about(ui),
@@ -369,6 +381,7 @@ pub fn dialog(ctx: &egui::Context, colors: &Palette, dialog: &Dialog) -> Option<
                     "The vault is replaced by the backup, and its master password becomes the \
                      backup's. The vault it replaces is kept next to it.",
                     "Replace vault",
+                    true,
                 )
                 .then_some(PageAction::Restore),
                 Dialog::Install(target) => question(
@@ -378,6 +391,7 @@ pub fn dialog(ctx: &egui::Context, colors: &Palette, dialog: &Dialog) -> Option<
                     "cm.exe and README.txt are copied there; files with those names are \
                      replaced. Your vault is not copied or changed.",
                     "Install",
+                    false,
                 )
                 .then(|| PageAction::Install(target.clone())),
                 Dialog::OldCopies(names) => question(
@@ -389,22 +403,34 @@ pub fn dialog(ctx: &egui::Context, colors: &Palette, dialog: &Dialog) -> Option<
                         names.join(", ")
                     ),
                     "Delete them",
+                    true,
                 )
                 .then_some(PageAction::DeleteOldCopies),
             })
             .inner
     });
-    let closed = modal.should_close();
-    modal.inner.or(closed.then_some(PageAction::Dismiss))
+    let closed = window.should_close();
+    window.inner.or(closed.then_some(PageAction::Dismiss))
 }
 
 /// A heading, a sentence, and two buttons; true for "yes". "No" closes through the frame.
-fn question(ui: &mut egui::Ui, colors: &Palette, title: &str, text: &str, yes: &str) -> bool {
+fn question(
+    ui: &mut egui::Ui,
+    colors: &Palette,
+    title: &str,
+    text: &str,
+    yes: &str,
+    dangerous: bool,
+) -> bool {
     ui.heading(title);
     ui.label(text);
     let mut answer = false;
     ui.horizontal(|ui| {
-        answer = primary(ui, colors, yes);
+        answer = if dangerous {
+            danger(ui, colors, yes)
+        } else {
+            primary(ui, colors, yes)
+        };
         if ui.button("Cancel").clicked() {
             ui.close();
         }

@@ -4,7 +4,7 @@
 
 use super::browse::letter;
 use super::icons::{self, Glyph};
-use super::screens::{icon_button, message_line, primary};
+use super::screens::{ask, icon_button, just_opened, message_line, modal, Question};
 use super::theme::Palette;
 use super::view::Message;
 use crate::app::Secret;
@@ -147,35 +147,43 @@ impl Detail {
         message: Option<&Message>,
     ) -> Option<DetailAction> {
         let screen = ctx.content_rect().size();
-        let modal = egui::Modal::new(egui::Id::unique("entry-detail")).show(ctx, |ui| {
-            ui.set_width(WIDTH.min(screen.x - 48.0));
+        let fresh = just_opened(ctx, "entry-detail");
+        let window = modal(ctx, "entry-detail").show(ctx, |ui| {
+            ui.set_width(WIDTH.min(screen.x - 80.0));
             let mut action = self.head(ui, colors);
             if let Some(message) = message {
                 message_line(ui, colors, message);
             }
             ui.separator();
-            egui::ScrollArea::vertical()
-                .max_height(screen.y - 160.0)
-                .min_scrolled_height(screen.y - 160.0)
-                .show(ui, |ui| {
-                    let chosen = if self.confirming {
-                        self.confirm(ui, colors)
-                    } else {
-                        self.body(ui, colors)
-                    };
-                    action = chosen.or(action.take());
-                });
+            let mut scroll = egui::ScrollArea::vertical()
+                .max_height(screen.y - 188.0)
+                .min_scrolled_height(screen.y - 188.0);
+            if fresh {
+                scroll = scroll.vertical_scroll_offset(0.0);
+            }
+            scroll.show(ui, |ui| action = self.body(ui, colors).or(action.take()));
             action
         });
-        // Esc or a click outside: first back out of the question, then close.
-        if !modal.should_close() {
-            return modal.inner;
+        // Only the window on top takes Esc, so this is false while the question is open.
+        let closed = window.should_close();
+        if !self.confirming {
+            return if closed {
+                Some(DetailAction::Close)
+            } else {
+                window.inner
+            };
         }
-        if std::mem::take(&mut self.confirming) {
-            None
-        } else {
-            Some(DetailAction::Close)
-        }
+        let text = format!("Permanently delete the entry '{}'?", self.name);
+        let question = Question {
+            id: "confirm-delete",
+            text: &text,
+            yes: "Delete",
+            no: "Cancel",
+            dangerous: true,
+        };
+        let answer = ask(ctx, colors, &question)?;
+        self.confirming = false;
+        answer.then_some(DetailAction::Delete)
     }
 
     fn head(&mut self, ui: &mut egui::Ui, colors: &Palette) -> Option<DetailAction> {
@@ -205,20 +213,6 @@ impl Detail {
                     ui.add(Label::new(RichText::new(&self.name).heading()).truncate());
                 });
             });
-        });
-        action
-    }
-
-    fn confirm(&mut self, ui: &mut egui::Ui, colors: &Palette) -> Option<DetailAction> {
-        ui.label(format!("Permanently delete the entry '{}'?", self.name));
-        let mut action = None;
-        ui.horizontal(|ui| {
-            if primary(ui, colors, "Delete") {
-                action = Some(DetailAction::Delete);
-            }
-            if ui.button("Cancel").clicked() {
-                self.confirming = false;
-            }
         });
         action
     }

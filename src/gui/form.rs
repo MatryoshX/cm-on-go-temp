@@ -5,7 +5,7 @@ use super::browse::letter;
 use super::generate_panel::GeneratePanel;
 use super::icons::{self, Glyph};
 use super::picker::{self, Picked};
-use super::screens::{icon_button, message_line, primary};
+use super::screens::{ask, icon_button, just_opened, message_line, modal, primary, Question};
 use super::secret::SecretInput;
 use super::theme::Palette;
 use super::view::Message;
@@ -230,35 +230,34 @@ impl EntryForm {
         message: Option<&Message>,
     ) -> Option<FormAction> {
         let screen = ctx.content_rect().size();
-        let modal = egui::Modal::new(egui::Id::unique("entry-form")).show(ctx, |ui| {
-            ui.set_width(WIDTH.min(screen.x - 48.0));
-            if self.asking {
-                self.confirm(ui, colors)
-            } else if self.picker.is_some() {
-                self.pick(ui, colors, screen.y - 200.0);
+        let fresh = just_opened(ctx, "entry-form");
+        let window = modal(ctx, "entry-form").show(ctx, |ui| {
+            ui.set_width(WIDTH.min(screen.x - 80.0));
+            if self.picker.is_some() {
+                self.pick(ui, colors, screen.y - 228.0);
                 None
             } else {
-                self.entry(ui, colors, message, screen.y - 200.0)
+                self.entry(ui, colors, message, screen.y - 228.0, fresh)
             }
         });
-        if modal.should_close() {
-            return self.back();
+        let closed = window.should_close();
+        let mut action = window.inner;
+        if closed && !self.asking {
+            action = self.back();
         }
-        modal.inner
-    }
-
-    fn confirm(&mut self, ui: &mut egui::Ui, colors: &Palette) -> Option<FormAction> {
-        ui.label("Discard what you typed?");
-        let mut action = None;
-        ui.horizontal(|ui| {
-            if primary(ui, colors, "Discard") {
-                action = Some(FormAction::Close);
-            }
-            if ui.button("Keep editing").clicked() {
-                self.asking = false;
-            }
-        });
-        action
+        if !self.asking {
+            return action;
+        }
+        let question = Question {
+            id: "confirm-discard",
+            text: "Discard what you typed?",
+            yes: "Discard",
+            no: "Keep editing",
+            dangerous: false,
+        };
+        let discard = ask(ctx, colors, &question)?;
+        self.asking = false;
+        discard.then_some(FormAction::Close)
     }
 
     fn pick(&mut self, ui: &mut egui::Ui, colors: &Palette, height: f32) {
@@ -282,6 +281,7 @@ impl EntryForm {
         colors: &Palette,
         message: Option<&Message>,
         height: f32,
+        fresh: bool,
     ) -> Option<FormAction> {
         let mut action = None;
         ui.horizontal(|ui| {
@@ -297,11 +297,13 @@ impl EntryForm {
             });
         });
         ui.separator();
-        let entered = egui::ScrollArea::vertical()
+        let mut scroll = egui::ScrollArea::vertical()
             .max_height(height)
-            .min_scrolled_height(height)
-            .show(ui, |ui| self.inputs(ui, colors))
-            .inner;
+            .min_scrolled_height(height);
+        if fresh {
+            scroll = scroll.vertical_scroll_offset(0.0);
+        }
+        let entered = scroll.show(ui, |ui| self.inputs(ui, colors)).inner;
         // Outside the scrolling part, so that an error and the buttons are always in view.
         ui.separator();
         if let Some(message) = message {
@@ -384,7 +386,7 @@ impl EntryForm {
                     .clicked()
                 {
                     self.reveal = false;
-                    self.generator.close();
+                    self.generator.reset();
                 }
             }
         });
@@ -416,13 +418,17 @@ impl EntryForm {
                         ui.add_space(ui.text_style_height(&egui::TextStyle::Body) + 8.0);
                         let label = format!("Generate a {}", noun(kind));
                         if icon_button(ui, colors, Glyph::Generate, &label).clicked() {
-                            self.generator.open(kind, &mut self.secrets[at]);
+                            self.generator.generate(kind, &mut self.secrets[at]);
                         }
                     });
                 }
             });
         });
-        self.generator.show(ui, colors, kind, &mut self.secrets[at]);
+        // The options only set how the next value is made; the button above makes it.
+        if kind != Secret::Key && ui.button("Options").clicked() {
+            self.generator.toggle();
+        }
+        self.generator.show(ui, colors, kind);
         if self.stored[at] {
             ui.weak(format!("Leave empty to keep the stored {}.", noun(kind)));
             ui.checkbox(&mut self.remove[at], format!("Remove the {}", noun(kind)));

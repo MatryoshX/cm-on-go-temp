@@ -30,3 +30,13 @@ fn a_refused_combination_keeps_the_field_and_says_why() {
     assert_eq!(field.as_str(), "kept");
     assert!(matches!(panel.result, Some(Err(_))));
 }
+
+#[test]
+fn showing_the_options_leaves_the_field_alone() {
+    let mut panel = GeneratePanel::default();
+    let field = SecretInput::long();
+    panel.toggle();
+    assert!(panel.open && panel.result.is_none() && field.is_empty());
+    panel.toggle();
+    assert!(!panel.open);
+}

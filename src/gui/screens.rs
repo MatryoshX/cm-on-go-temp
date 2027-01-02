@@ -374,6 +374,71 @@ pub fn primary(ui: &mut egui::Ui, colors: &Palette, text: &str) -> bool {
     ui.add(Button::new(text).fill(colors.accent)).clicked()
 }
 
+/// The one highlighted button of a question that destroys or replaces something.
+pub fn danger(ui: &mut egui::Ui, colors: &Palette, text: &str) -> bool {
+    let text = RichText::new(text).color(colors.on_accent);
+    ui.add(Button::new(text).fill(colors.danger)).clicked()
+}
+
+/// The space between the edge of a floating window and what it shows.
+const MODAL_PADDING: i8 = 20;
+
+/// A floating window over what is already on screen.
+pub fn modal(ctx: &egui::Context, id: &'static str) -> egui::Modal {
+    let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(MODAL_PADDING);
+    egui::Modal::new(egui::Id::unique(id)).frame(frame)
+}
+
+/// True in the first frame of something that was not drawn in the one before. Call it in every
+/// frame in which the thing is drawn.
+pub fn just_opened(ctx: &egui::Context, id: &'static str) -> bool {
+    let now = ctx.cumulative_pass_nr();
+    let id = egui::Id::unique((id, "last-drawn"));
+    let last = ctx.data_mut(|data| {
+        let last = data.get_temp::<u64>(id);
+        data.insert_temp(id, now);
+        last
+    });
+    last.is_none_or(|last| last + 1 < now)
+}
+
+/// A question on top of another window, which stays visible behind it.
+pub struct Question<'a> {
+    pub id: &'static str,
+    pub text: &'a str,
+    pub yes: &'a str,
+    pub no: &'a str,
+    /// "Yes" destroys something.
+    pub dangerous: bool,
+}
+
+/// `Some(true)` for "yes", `Some(false)` for "no", Esc, or a click outside. "No" has the
+/// keyboard focus at first.
+pub fn ask(ctx: &egui::Context, colors: &Palette, question: &Question) -> Option<bool> {
+    let first = just_opened(ctx, question.id);
+    let shown = modal(ctx, question.id).show(ctx, |ui| {
+        ui.set_width(320.0_f32.min(ctx.content_rect().width() - 64.0));
+        ui.label(question.text);
+        let mut answer = None;
+        ui.horizontal(|ui| {
+            let button = if question.dangerous { danger } else { primary };
+            if button(ui, colors, question.yes) {
+                answer = Some(true);
+            }
+            let no = ui.button(question.no);
+            if first {
+                no.request_focus();
+            }
+            if no.clicked() {
+                answer = Some(false);
+            }
+        });
+        answer
+    });
+    let closed = shown.should_close();
+    shown.inner.or(closed.then_some(false))
+}
+
 /// What an installation did, for the message line.
 pub fn installed(done: &Installed) -> String {
     let replaced = if done.replaced {

@@ -25,6 +25,15 @@ use zeroize::Zeroizing;
 /// A backup is far smaller; this only stops a wrongly chosen huge file from being read.
 const MAX_BACKUP_BYTES: u64 = 8 * 1024 * 1024;
 
+/// Closing the window while something typed is not saved.
+#[derive(Clone, Copy, PartialEq)]
+enum Closing {
+    No,
+    Asking,
+    /// Answered: the next close request goes through.
+    Confirmed,
+}
+
 /// A line under the screen: the outcome of the last action.
 pub struct Message {
     pub text: String,
@@ -52,6 +61,7 @@ pub struct App {
     instance: Option<InstanceLock>,
     /// The add or edit form was open at the last look.
     had_form: bool,
+    closing: Closing,
 }
 
 impl App {
@@ -63,6 +73,7 @@ impl App {
         Self {
             lock_on_minimize: session.lock_on_minimize(),
             had_form: false,
+            closing: Closing::No,
             places: screens::Places::new(session.path(), None),
             instance: None,
             idle: IdleLock::new(session.idle(), Instant::now()),
@@ -113,6 +124,7 @@ impl App {
             self.idle.note_input(now);
             self.finish(done);
         }
+        self.guard_close(ctx);
         let minimized =
             self.lock_on_minimize && ctx.input(|input| input.viewport().minimized == Some(true));
         let Some(session) = self.worker.session() else {
@@ -146,7 +158,65 @@ impl App {
             self.message = Some(Message::error(notice));
         }
         self.forget_typed(ctx);
+        // A lock may just have dropped what the question was about.
+        if self.closing == Closing::Asking && !self.unsaved() {
+            self.closing = Closing::No;
+        }
         ctx.request_repaint_after(wake.saturating_duration_since(now));
+    }
+
+    /// Typed in a form and not yet stored anywhere.
+    fn unsaved(&self) -> bool {
+        match &self.screen {
+            Screen::Unlocked(browser) => {
+                browser.form.as_ref().is_some_and(|form| form.changed())
+                    || matches!(&browser.page, Page::Password(form) if form.has_input())
+            }
+            Screen::Create(form) => !form.password.is_empty() || !form.repeat.is_empty(),
+            _ => false,
+        }
+    }
+
+    /// Holds the window open while a call is running, and asks before typed input is lost.
+    fn guard_close(&mut self, ctx: &egui::Context) {
+        if !ctx.input(|input| input.viewport().close_requested()) {
+            return;
+        }
+        if self.worker.busy() {
+            self.message = Some(info(
+                "Still working: close the window again when this has finished.",
+            ));
+        } else if self.closing != Closing::Confirmed && self.unsaved() {
+            self.closing = Closing::Asking;
+        } else {
+            return;
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        // It may have been closed from the taskbar while minimized.
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        ctx.request_repaint();
+    }
+
+    fn ask_close(&mut self, ctx: &egui::Context, colors: &theme::Palette) {
+        if self.closing != Closing::Asking {
+            return;
+        }
+        let question = screens::Question {
+            id: "confirm-close",
+            text: "Close without saving? What you typed will be lost.",
+            yes: "Close without saving",
+            no: "Keep editing",
+            dangerous: false,
+        };
+        match screens::ask(ctx, colors, &question) {
+            Some(true) => {
+                self.closing = Closing::Confirmed;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Some(false) => self.closing = Closing::No,
+            None => {}
+        }
     }
 
     /// egui keeps the undo history of a text box, which holds copies of what was typed, also
@@ -421,7 +491,11 @@ impl App {
             return;
         };
         // The form and the windows of the pages handle their own keys.
-        if self.worker.busy() || browser.form.is_some() || browser.dialog.is_some() {
+        if self.worker.busy()
+            || self.closing == Closing::Asking
+            || browser.form.is_some()
+            || browser.dialog.is_some()
+        {
             return;
         }
         let detail = browser.detail.is_some();
@@ -717,6 +791,7 @@ impl App {
             self.apply(ui.ctx(), frame, action);
             ui.ctx().request_repaint();
         }
+        self.ask_close(ui.ctx(), colors);
         self.forget_typed(ui.ctx());
     }
 }
